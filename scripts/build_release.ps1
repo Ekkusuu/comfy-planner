@@ -10,7 +10,8 @@
 #      Microsoft signature (the file changes over time, so there is no pinned hash)
 #   4. stages the program in dist\ComfyPlanner-<version>\ : the files git tracks (working-tree copies, so
 #      uncommitted edits are included) minus tests, docs and sources that are not needed at runtime, plus
-#      ui\dist, the exe and its DLLs, uv.exe and a VERSION file
+#      ui\dist, the exes (Comfy Planner.exe and comfy-planner-mcp.exe, the stdio bridge for AI agents) and the WebView2
+#      DLLs, uv.exe and a VERSION file
 #   5. runs Inno Setup (installer\comfy-planner.iss) on that folder; the bootstrapper is passed in separately
 #      (/DWebView2Setup), so it is inside the installer but never copied to the install folder
 #
@@ -203,7 +204,7 @@ foreach ($path in $tracked) {
 Write-Host "Staged $count tracked files"
 
 Copy-Item -LiteralPath (Join-Path $root 'ui\dist') -Destination (Join-Path $stage 'ui\dist') -Recurse
-foreach ($name in @('Comfy Planner.exe', 'Microsoft.Web.WebView2.Core.dll', 'WebView2Loader.dll')) {
+foreach ($name in @('Comfy Planner.exe', 'comfy-planner-mcp.exe', 'Microsoft.Web.WebView2.Core.dll', 'WebView2Loader.dll')) {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination $stage
 }
 Copy-Item -LiteralPath $uvExe -Destination $stage
