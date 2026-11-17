@@ -12,6 +12,10 @@
 // Command line:
 //   "Comfy Planner.exe"          start (or focus) the app, starting the server if needed
 //   "Comfy Planner.exe" --quit   ask a running instance to quit (used for testing)
+//   "Comfy Planner.exe" --background
+//                                start the tray icon and the server but do not open the window (comfy-planner-mcp.exe
+//                                uses this to start the app for an AI agent). If the app is already running this
+//                                does nothing: it does not open the window and does not start a second copy.
 
 using System;
 using System.Diagnostics;
@@ -42,11 +46,16 @@ namespace ComfyPlanner
         private static void Main(string[] args)
         {
             bool quit = false;
+            bool background = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (string.Equals(args[i], "--quit", StringComparison.OrdinalIgnoreCase))
                 {
                     quit = true;
+                }
+                else if (string.Equals(args[i], "--background", StringComparison.OrdinalIgnoreCase))
+                {
+                    background = true;
                 }
             }
 
@@ -62,6 +71,10 @@ namespace ComfyPlanner
             Mutex mutex = new Mutex(true, MutexName, out created);
             if (!created)
             {
+                if (background)
+                {
+                    return; // already running: a background start must not pop the window up
+                }
                 // This process was just started by the user, so it may hand the foreground right to the first one.
                 AllowSetForegroundWindow(-1);
                 Signal(OpenEventName);
@@ -74,7 +87,7 @@ namespace ComfyPlanner
             // The project folder is always the folder that contains the exe.
             string root = Path.GetDirectoryName(Application.ExecutablePath);
 
-            using (TrayContext context = new TrayContext(root))
+            using (TrayContext context = new TrayContext(root, background))
             {
                 Application.Run(context);
             }
@@ -139,10 +152,12 @@ namespace ComfyPlanner
         private volatile string[] _balloon;    // queued { title, text } balloon
         private bool _quitting;
         private bool _firstStart;              // no .venv yet: the first "uv sync" sets the environment up (one time)
+        private readonly bool _background;     // started with --background: no window when the server is up
 
-        public TrayContext(string root)
+        public TrayContext(string root, bool background)
         {
             _root = root;
+            _background = background;
             _logsDir = Path.Combine(_root, "data\\logs");
             _logPath = Path.Combine(_logsDir, "app.log");
 
@@ -155,7 +170,7 @@ namespace ComfyPlanner
                 // Logging is best effort; the app can still run.
             }
 
-            Log("launcher started from " + _root);
+            Log("launcher started from " + _root + (_background ? " (background: no window)" : ""));
 
             // Named events: the thread pool just flags them, the UI timer does the work.
             _openEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.OpenEventName);
@@ -392,7 +407,7 @@ namespace ComfyPlanner
 
                 // Best effort: if ComfyUI is down, ask the app to start it. The UI shows the real state.
                 TryStartComfy(health);
-                open = true;
+                open = !_background;
             }
             catch (Exception ex)
             {
