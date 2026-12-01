@@ -72,6 +72,8 @@ h1, h2, h3, p { margin: 0; }
 }
 .head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .head h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+/* a head that stays at the top while its page scrolls (under the "can't reach" banner, when that is there) */
+.head.sticks { position: sticky; top: var(--stick-top, 0px); z-index: 28; flex-wrap: wrap; row-gap: 8px; margin: -14px -4px; padding: 14px 4px; background: var(--bg); }
 .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); flex: none; }
 .dot.off { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
@@ -117,9 +119,10 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .lbl-row > span:first-child { font-weight: 500; }
 
 .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-lg); background: var(--bg); border: 1px solid var(--line); }
-.seg button { height: 26px; padding: 0 11px; border-radius: 7px; color: var(--muted); font-size: 13px; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
-.seg button:hover { color: var(--text); }
-.seg button[aria-pressed='true'], .seg button[aria-checked='true'] { background: var(--raised); color: var(--text); }
+.seg button, .seg a { height: 26px; padding: 0 11px; border-radius: 7px; color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+.seg button:hover, .seg a:hover { color: var(--text); }
+.seg button[aria-pressed='true'], .seg button[aria-checked='true'], .seg a[aria-current] { background: var(--raised); color: var(--text); }
+.seg .n { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 
 .switch { width: 34px; height: 20px; border-radius: 99px; background: var(--raised); border: 1px solid var(--line2); position: relative; transition: background 0.25s var(--ease), border-color 0.25s var(--ease); flex: none; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.3s var(--ease), background 0.25s var(--ease); }

@@ -190,9 +190,9 @@
 
 <section class="stack lg">
   <div class="section-head lc-head">
-    <h2>LoRAs</h2>
-    <InfoTip title="LoRAs" text="Small add-on models that give a workflow a style, character or pose. The app finds them in ComfyUI's loras folders and builds a card for each, with trigger words and a suggested weight, so the planner can pick them. Give them tags of your own to find them again." />
-    {#if entries.length}<span class="n">{approved} of {entries.length} approved</span><InfoTip text="Only approved cards are used when planning. Open a LoRA to check its card and approve it." label="About approved LoRAs" />{/if}
+    <h2 class="sr">LoRAs</h2>
+    {#if entries.length}<span class="n">{approved} of {entries.length} approved</span>{/if}
+    <InfoTip title="LoRAs" text="Small add-on models that give a workflow a style, character or pose. The app finds them in ComfyUI's loras folders and builds a card for each, with trigger words and a suggested weight, so the planner can pick them. Only approved cards are used when planning: open a LoRA to check its card and approve it. Give LoRAs tags of your own to find them again." />
     <div class="lc-acts">
     {#if loraMissing.length}
       <button class="btn" onclick={buildMissing} disabled={queuing} title="Write draft cards for the LoRAs that have none"><Icon name="spark" />Build {loraMissing.length} missing {loraMissing.length === 1 ? 'card' : 'cards'}</button>
@@ -224,9 +224,9 @@
           <input class="field" type="search" aria-label="Search LoRAs" placeholder="Search name, words, tags" bind:value={q} autocomplete="off" spellcheck="false" />
         </div>
         {#if segments.length}
-          <div class="seg lc-seg" role="group" aria-label="Filter by status">
+          <div class="seg" role="group" aria-label="Filter by status">
             {#each segments as seg (seg.value)}
-              <button type="button" aria-pressed={chosenStatus === seg.value} onclick={() => setStatus(seg.value)}>{seg.text}<span class="lc-n">{seg.count}</span></button>
+              <button type="button" aria-pressed={chosenStatus === seg.value} onclick={() => setStatus(seg.value)}>{seg.text}<span class="n">{seg.count}</span></button>
             {/each}
           </div>
         {/if}
@@ -356,8 +356,6 @@
   .lc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
   .lc-tools { container-type: inline-size; }
   /* one toolbar, every control 32px tall; it wraps by group when the page is narrow */
-  .lc-seg button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .lc-n { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
   /* Kind, Family, Tags and Sort stay together: beside the search on a wide page, otherwise on their own row, sort at its right end */
   .lc-pickers { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lc-sort { margin-left: auto; display: inline-flex; }
@@ -371,7 +369,7 @@
   .lc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-chip :global(svg.i) { width: 12px; height: 12px; flex: none; color: var(--muted); }
   .lc-chip:hover { border-color: var(--line2); color: var(--text); }
-  .lc-bulk { position: sticky; top: 10px; z-index: 25; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-pop); }
+  .lc-bulk { position: sticky; top: calc(var(--stick-top, 0px) + 70px); z-index: 25; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-pop); }
   .lc-bulk strong { font-weight: 600; font-size: 13.5px; }
 
   .lc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 14px; }
