@@ -1,7 +1,9 @@
 """MCP server: lets an AI agent drive Comfy Planner.
 
-A thin layer over what the app already does. The server runs inside the FastAPI app, over Streamable HTTP at /mcp, so an agent
-connects to http://127.0.0.1:8765/mcp and nothing else has to run. Every tool that changes something calls the app's own route in
+A thin layer over what the app already does. The server runs inside the FastAPI app, over Streamable HTTP at /mcp
+(http://127.0.0.1:8765/mcp). Agents normally reach it through comfy-planner-mcp.exe (launcher/McpBridge.cs), a stdio MCP server
+that starts the app when it is not running and passes the calls on to /mcp; an agent that is happy to connect to a running app
+can use the URL directly. Every tool that changes something calls the app's own route in
 process (`AgentApi.call`), so the validation, the errors, the GPU line and the content rules are exactly the UI's. Reads shape
 the same data into a short answer; nothing here repeats planning, queue or card logic.
 

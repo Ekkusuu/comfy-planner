@@ -50,15 +50,32 @@ To update, run the new setup over the old install. Your settings and data are ke
 
 ## Use it from an AI agent
 
-Add the app's MCP endpoint to your agent (the app has to be running):
+Agents can plan, generate and manage the queue through MCP. Add `comfy-planner-mcp.exe`, which sits next to `Comfy Planner.exe`, as a local (stdio) MCP server. The agent starts it, it starts Comfy Planner in the background if the app is not running (no window, tray icon only), and it passes the agent's calls on to the app. The default install folder is `%LOCALAPPDATA%\Programs\Comfy Planner`; use the full path, for example `C:\Users\<you>\AppData\Local\Programs\Comfy Planner\comfy-planner-mcp.exe`.
 
 ```json
 {
   "mcpServers": {
-    "comfy-planner": { "type": "http", "url": "http://127.0.0.1:8765/mcp" }
+    "comfy-planner": { "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\Comfy Planner\\comfy-planner-mcp.exe" }
   }
 }
 ```
+
+In opencode (`opencode.json`):
+
+```json
+{
+  "mcp": {
+    "comfy-planner": {
+      "type": "local",
+      "command": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\Comfy Planner\\comfy-planner-mcp.exe"]
+    }
+  }
+}
+```
+
+If the app is not running, the first call waits until it is up, about 10 seconds. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout. The bridge writes its log to `data\logs\mcp-bridge.log`. Closing the agent does not stop the app. Close the agent before updating Comfy Planner, because it keeps the exe open.
+
+If the app is already running, an agent that supports remote servers can also connect to `http://127.0.0.1:8765/mcp` (`"type": "http"`, or `"type": "remote"` in opencode), but then it fails when the app is not running.
 
 ## Known issues
 
@@ -79,7 +96,7 @@ git clone https://github.com/Ekkusuu/comfy-planner
 cd comfy-planner
 copy config\app.example.toml config\app.toml
 .\start.ps1                      # installs dependencies, builds the UI, serves http://127.0.0.1:8765
-launcher\build.ps1               # builds Comfy Planner.exe
+launcher\build.ps1               # builds Comfy Planner.exe and comfy-planner-mcp.exe
 scripts\build_release.ps1        # builds the setup (needs Inno Setup 6)
 uv run pytest -q                 # runs the tests
 ```
