@@ -353,6 +353,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .q.dragging { opacity: 0.45; }
 .thumb { width: 44px; height: 56px; border-radius: var(--r-sm); object-fit: cover; display: block; background: var(--raised); }
 .thumb.ph { display: grid; place-items: center; color: var(--faint); }
+.q-main { min-width: 0; }
 .q .t { font-weight: 500; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q .s { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q .s.err { color: var(--red); }
@@ -377,15 +378,17 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 
 /* The running row on the Queue page: the image being generated is the row, with the text and actions beside it. */
 .q-stage { container-type: inline-size; --stage-h: clamp(300px, 52vh, 512px); --stage-room: 50cqw; } /* 512px: ComfyUI's preview size, so the picture is never enlarged */
-.q-full .q.stage { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 20px; padding: 12px; }
+.q-full .q.stage { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto; align-items: start; column-gap: 20px; padding: 12px; }
 .q.stage .stage-pic { grid-column: 1; grid-row: 1 / -1; }
+/* the words run the picture's full height, so the finished images can sit along its lower edge */
+.q.stage .q-main { align-self: stretch; display: flex; flex-direction: column; }
 .stage-pic { position: relative; width: min(calc(var(--stage-h) * var(--ar)), var(--stage-room), 512px); aspect-ratio: var(--ar); border-radius: var(--r-lg); overflow: hidden; background: var(--raised); transition: width 0.45s var(--ease); }
 .stage-pic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s var(--ease); }
 .stage-pic.between img { opacity: 0.5; }
 .stage-pic.waiting { width: min(220px, var(--stage-room)); aspect-ratio: auto; min-height: 200px; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
 .stage-pic.waiting svg.i { width: 24px; height: 24px; color: var(--faint); }
 .q.stage .t { white-space: normal; font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-.q.stage .bx-title { align-items: flex-start; white-space: normal; font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; }
+.q.stage .bx-title { align-self: flex-start; align-items: flex-start; white-space: normal; font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; }
 .q.stage .bx-chev { margin-top: 3px; }
 .q.stage .s, .q.stage .bx-line { margin-top: 4px; }
 .q.stage .q-ask { grid-column: 2 / -1; grid-row: 2; margin-top: 14px; }
