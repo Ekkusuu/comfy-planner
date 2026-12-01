@@ -1,18 +1,20 @@
 <script>
-  import { tick, untrack } from 'svelte'
+  import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import FieldChip from './FieldChip.svelte'
   import DropZone from './DropZone.svelte'
   import InfoTip from './InfoTip.svelte'
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
+  import Menu from './Menu.svelte'
   import { api } from './api.js'
   import { live, toast, toastError, workflowTitle, workflowLabel, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
   import { displayName } from './names.js'
-  import { pop, dismissable, autogrow } from './motion.js'
+  import { autogrow } from './motion.js'
 
-  // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise)
-  let { job, wf, delay = 0, onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
+  // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise).
+  // batchRequest: the request of the batch card this card is open in, which already shows it.
+  let { job, wf, delay = 0, batchRequest = '', onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
   const enterAfter = untrack(() => delay) // the entrance happens once: a later change of `delay` must not hide the card again
 
   const F = $derived(job.fields ?? {})
@@ -38,29 +40,14 @@
 
   let detailsOpen = $state(false)
 
-  // ----- the actions menu: opens on its first item; arrows, Home and End move; Esc goes back to the button; Tab leaves -----
-  let menuOpen = $state(false)
-  let menuBtn = $state()
-  let menuList = $state()
-  async function openMenu() {
-    menuOpen = true
-    await tick()
-    menuList?.querySelector('button')?.focus()
-  }
-  function closeMenu(refocus = false) {
-    if (!menuOpen) return
-    menuOpen = false
-    if (refocus) menuBtn?.focus()
-  }
-  function menuKey(e) {
-    if (e.key === 'Tab') return closeMenu(true) // the browser then moves on from the button
-    const items = [...menuList.querySelectorAll('button')]
-    const at = items.indexOf(document.activeElement)
-    const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key]
-    if (to === undefined) return
-    e.preventDefault()
-    items[to].focus()
-  }
+  // ----- the head: what the job is of leads; the workflow and the image count sit under it -----
+  const actions = [
+    { label: 'Duplicate', icon: 'copy', run: () => onduplicate(job) },
+    { label: 'Delete', icon: 'trash', danger: true, moves: true, run: (byKeyboard) => onremove(job, byKeyboard) },
+  ]
+  const words = (s) => (s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  // the request is shown when it says more than the title above it, or than the batch around it
+  const asked = $derived([job.description, batchRequest].some((s) => words(s) === words(meta.request)) ? '' : (meta.request ?? ''))
 
   // ----- saving: one request at a time per card; the backend keeps the fields a request doesn't mention -----
   let chain = Promise.resolve()
@@ -133,6 +120,9 @@
   const ratingInPrompts = $derived(!!sceneRating && prompts.some((p) => p.split(',').map((t) => t.trim().toLowerCase()).includes(sceneRating)))
   const gaps = $derived(meta.wildcard_gaps ?? [])
   const sceneTitle = $derived('The concrete scene the prompts were written from. The rating is the tag written into the prompt; edit a prompt to remove it.')
+  // why the prompts read as they do (their reasons, the scene, the wildcards): one toggle for all of it
+  let showWhy = $state(false)
+  const explained = $derived(!!scene || gaps.length > 0 || (F.prompts?.items ?? []).some((it) => it?.reason || it?.tagcheck?.length || it?.ideas?.used?.length))
   const promptsChange = (value, locks) => ({ raw: { value, locks, source: 'auto', reason: F.prompts?.reason ?? '' } })
   const savePrompts = (value, locks) => save({ prompts: promptsChange(value, locks) })
   const lockPrompt = (i, locked) => enqueue(() => api.setLocks(job.id, { prompts: [i], locked }))
@@ -198,40 +188,35 @@
 <section class="job arrive" class:busy style="animation-delay:{enterAfter}ms" data-job={job.id}>
   {#if busy}<span class="prog indet topbar" aria-hidden="true"><i></i></span>{/if}
   <div class="jh">
-    <h3 title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</h3>
-    {#if fresh}
-      <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
-    {:else}
-      <FieldChip type="count" ghost lockable={false} display="{job.count} {job.count === 1 ? 'image' : 'images'}" value={job.count} min={1} max={maxImages} step={1} onsave={(v) => setCount(v)} />
-    {/if}
-    {#if !fresh}
-      <InfoTip title="Auto and locked" text="Grey chips were chosen by the LLM (or are the workflow's defaults). Mint chips with a lock are yours: click a chip to change it and it locks, and a re-plan leaves it alone. Click the lock to hand it back. The line under each prompt says why it differs from the others." label="About auto and locked values" />
-    {/if}
-    <span class="spacer"></span>
-    {#if busy}
-      <span class="working">{fresh ? 'Planning' : 'Re-planning around your locks'}</span>
-    {:else}
-      {#if blocking.length}<span class="badge draft"><Icon name="alert" />Needs attention</span>{/if}
-      {#if canReplan}
-        <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
-      {/if}
-      <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
-      <div class="menu-wrap" use:dismissable={(e) => closeMenu(e.type === 'keydown')}>
-        <button class="icon-btn" bind:this={menuBtn} aria-label="Job actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen ? closeMenu() : openMenu())}><Icon name="more" /></button>
-        {#if menuOpen}
-          <div class="menu" role="menu" aria-label="Job actions" tabindex="-1" bind:this={menuList} onkeydown={menuKey} transition:pop>
-            <button role="menuitem" tabindex="-1" onclick={() => { closeMenu(true); onduplicate(job) }}><Icon name="copy" />Duplicate</button>
-            <button role="menuitem" tabindex="-1" class="danger" onclick={(e) => { closeMenu(); onremove(job, e.detail === 0) }}><Icon name="trash" />Delete</button>
-          </div>
+    <div class="jt">
+      <h3 title={job.description ? undefined : workflowTitle(job.workflow_id)}>{job.description || workflowLabel(job.workflow_id)}</h3>
+      <div class="jm">
+        {#if job.description}<span class="jwf" title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>{/if}
+        {#if fresh}
+          <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
+        {:else}
+          <FieldChip type="count" ghost lockable={false} display="{job.count} {job.count === 1 ? 'image' : 'images'}" value={job.count} min={1} max={maxImages} step={1} onsave={(v) => setCount(v)} />
+          <InfoTip title="Auto and locked" text="Grey chips were chosen by the LLM (or are the workflow's defaults). Mint chips with a lock are yours: click a chip to change it and it locks, and a re-plan leaves it alone. Click the lock to hand it back. Why these prompts says what each one was written for." label="About auto and locked values" />
         {/if}
       </div>
-    {/if}
+    </div>
+    <div class="ja">
+      {#if busy}
+        <span class="working">{fresh ? 'Planning' : 'Re-planning around your locks'}</span>
+      {:else}
+        {#if blocking.length}<span class="badge draft"><Icon name="alert" />Needs attention</span>{/if}
+        {#if canReplan}
+          <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
+        {/if}
+        <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
+        <Menu label="Job actions" items={actions} />
+      {/if}
+    </div>
   </div>
 
-  {#if job.description}<p class="desc">{job.description}</p>{/if}
-  {#if meta.request}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{meta.request}</span></p>{/if}
+  {#if asked}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{asked}</span></p>{/if}
   {#if job.error && job.status === 'draft'}
-    <div class="need"><span class="msg"><Icon name="alert" />{job.error}</span>{#if canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}</div>
+    <div class="need"><span class="msg"><Icon name="alert" />{job.error}</span></div>
   {/if}
 
   {#if fresh}
@@ -287,34 +272,35 @@
       {#each otherIssues as issue}
         <div class="need">
           <span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{#if issue.field !== 'job'}<b>{LABELS[issue.field] ?? issue.field}</b>{/if}{issue.message}</span>
-          {#if issue.code === 'llm_failed' && canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}
           {#if issue.code === 'no_card'}<a class="pick" href="#/library">Open Library</a><a class="pick" href="#/settings">Open Settings</a>{/if}
         </div>
       {/each}
 
-      {#if prompts.length}
-        <PromptList {prompts} locks={plocks} items={F.prompts?.items ?? []} prefix={qualityPrefix(job.workflow_id)} onchange={savePrompts} onlock={lockPrompt} />
+      {#each promptIssues as issue}
+        <div class="need"><span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{issue.message}</span></div>
+      {/each}
+
+      {#if explained}
+        <button class="more why-toggle" aria-expanded={showWhy} onclick={() => (showWhy = !showWhy)}><Icon name="chevron" />Why {prompts.length === 1 ? 'this prompt' : 'these prompts'}</button>
       {/if}
-      {#if scene}
+      {#if showWhy && scene}
         <div class="job-scene" title={sceneTitle}>
           {#if sceneRating}<span class="job-scene-rating">{sceneRating}</span>{/if}
           <span class="job-scene-text"><b>Scene</b> {sceneLine}</span>
           {#if sceneRating}<span class="job-scene-hint">{ratingInPrompts ? 'rating tag in the prompt' : 'rating not in the prompt'}</span>{/if}
         </div>
       {/if}
-      {#if gaps.length}
+      {#if showWhy && gaps.length}
         <div class="job-scene" title="None of your enabled wildcard lists has entries for this part of the picture, so the model wrote it. Import or switch on a list that has some to draw from your own.">
           <span class="job-scene-hint">No wildcard list covers {new Intl.ListFormat('en').format(gaps)}; the model wrote {gaps.length === 1 ? 'it' : 'them'}.</span>
         </div>
       {/if}
-      {#each promptIssues as issue}
-        <div class="need">
-          <span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{issue.message}</span>
-          {#if issue.code === 'llm_failed' && canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}
-        </div>
-      {/each}
+      {#if prompts.length}
+        <PromptList {prompts} why={showWhy} locks={plocks} items={F.prompts?.items ?? []} prefix={qualityPrefix(job.workflow_id)} onchange={savePrompts} onlock={lockPrompt} />
+      {/if}
 
       {#if wf}
+        <button class="more" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevron" />Settings and reasons</button>
         <div class="details" class:open={detailsOpen}>
           <div>
             <dl class="dl">
@@ -422,7 +408,6 @@
             </dl>
           </div>
         </div>
-        <button class="more" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevron" />Settings and reasons</button>
       {/if}
     </div>
   {/if}

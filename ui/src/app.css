@@ -125,8 +125,16 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 
 /* ---------- job card ---------- */
 .job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; scroll-margin-block: 24px; }
-.jh { display: flex; align-items: center; gap: 10px; min-height: 32px; }
-.jh h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the head wraps: the actions go under the title when the card is narrow */
+.jh { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; min-height: 32px; }
+.jh h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.jt { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.jt h3 { padding-top: 5px; max-width: 64ch; }
+.jm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+.jm .jwf { overflow-wrap: anywhere; margin-right: 4px; }
+.jm .chip { height: 24px; padding: 0 6px; font-size: 12.5px; }
+.jm > :first-child:is(.chip-wrap, .chip) { margin-left: -6px; }
+.ja { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; min-height: 32px; }
 .count { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .chips + .chips { margin-top: 6px; }
@@ -206,6 +214,8 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 
 /* details disclosure */
 .more { display: flex; align-items: center; gap: 6px; height: 36px; color: var(--muted); font-size: 13px; transition: color 0.2s var(--ease); }
+.why-toggle { margin-top: 6px; }
+.why-toggle + .job-scene { padding-top: 0; }
 .more:hover { color: var(--text); }
 .more svg.i { width: 14px; height: 14px; transition: transform 0.35s var(--ease); }
 .open > .more svg.i, .more[aria-expanded='true'] svg.i { transform: rotate(180deg); }
@@ -225,9 +235,8 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 
 /* what the planner says about a card: description, reasons, issues */
 .job { position: relative; }
-.job .desc { margin-top: 6px; color: var(--text-soft); font-size: 13.5px; line-height: 1.55; max-width: 88ch; }
 /* the request this job was planned from (one request can make several jobs) */
-.job .asked { margin-top: 4px; display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; line-height: 1.5; max-width: 88ch; }
+.job .asked { margin-top: 6px; display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; line-height: 1.5; max-width: 88ch; }
 .job .asked-label { flex: none; color: var(--faint); }
 .job .asked-text { min-width: 0; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
 .whys { display: grid; gap: 2px; margin-top: 4px; }
@@ -294,12 +303,15 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .reveal > div > .composer { margin-bottom: 2px; }
 
 /* menu */
-.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 160px; padding: 4px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); transform-origin: calc(100% - 14px) 0; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: max-content; min-width: 160px; padding: 4px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); transform-origin: calc(100% - 14px) 0; }
 .menu button { width: 100%; height: 32px; padding: 0 10px; border-radius: var(--r-md); display: flex; align-items: center; gap: 9px; text-align: left; font-size: 13px; transition: background 0.15s var(--ease); }
 .menu button:hover, .menu button:focus-visible { background: var(--raised); }
 .menu button:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
 .menu button.danger { color: var(--red); }
 .menu button svg.i { width: 14px; height: 14px; color: var(--muted); }
+.menu button:disabled { color: var(--muted); cursor: default; }
+.menu button:disabled:hover { background: none; }
+.menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: calc(100% - 14px) 100%; }
 .menu button.danger svg.i { color: var(--red); }
 .menu-wrap { position: relative; }
 

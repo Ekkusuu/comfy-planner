@@ -1,7 +1,8 @@
 <script>
   // The prompts of a job, one row per image, cut to two lines. A click on a cut prompt shows all of it; a click on a whole one,
   // or the pencil, edits it. Saving a change locks it; closing it unchanged saves nothing. The padlock locks a single prompt,
-  // and a re-plan then keeps it word for word. Under each prompt: the one-line reason from the prompt writer.
+  // and a re-plan then keeps it word for word. A long job shows its first three prompts until you ask for all of them.
+  // With `why` on, each prompt says why it reads as it does.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { autogrow, clamped } from './motion.js'
@@ -9,7 +10,7 @@
 
   // onchange(prompts, locks): you edited a prompt. onlock(index, locked): you toggled one padlock.
   // prefix: the workflow's quality tags; a prompt holding nothing else is still to be written.
-  let { prompts, locks, items = [], prefix = '', onchange, onlock } = $props()
+  let { prompts, locks, items = [], prefix = '', why = false, onchange, onlock } = $props()
 
   let editing = $state(-1)
   let draft = $state('')
@@ -18,6 +19,21 @@
   let whole = $state({}) // index -> shown in full
   let root
   const flag = (i) => !!locks[i]
+
+  const FIRST = 3
+  const long = $derived(prompts.length > FIRST + 1) // hiding a single one would save nothing
+  let all = $state(false)
+  // a prompt still to be written is never tucked away (and stays shown once it is written)
+  $effect(() => {
+    if (prompts.some((p, i) => i >= FIRST && isUnwritten(p, prefix))) all = true
+  })
+  const rows = $derived(long && !all ? prompts.slice(0, FIRST) : prompts)
+  async function showAll(e) {
+    const button = e.currentTarget
+    all = !all
+    await tick()
+    if (!all) button.scrollIntoView({ block: 'nearest' }) // the list above it got shorter
+  }
 
   const HOW = { llm: 'chosen by the LLM', phrase: 'your request mentions it', meaning: 'close in meaning to your request', keyword: 'matches your request', slot: 'an open part of the picture' }
   // The tooltip of "From your wildcards": which lists the ideas came from and why.
@@ -64,7 +80,7 @@
 </script>
 
 <div class="prompts" bind:this={root}>
-  {#each prompts as text, i}
+  {#each rows as text, i}
     <div class="p" class:locked={flag(i)} class:editing={editing === i}>
       <span class="n">{i + 1}</span>
       <div class="pb">
@@ -77,9 +93,11 @@
             onclick={() => (hidden(i) ? (whole[i] = true) : startEdit(i))}>{#if isUnwritten(text, prefix)}{#if text.trim()}<span class="pre">{text.trim()}</span>{' '}{/if}<span class="ph">Write a prompt</span>{:else}{text}{/if}</button>
           {#if whole[i]}<button class="less" onclick={() => { whole[i] = false; back(i) }}>Show less</button>{/if}
         {/if}
-        {#if items[i]?.reason}<span class="r">{items[i].reason}</span>{/if}
-        {#if items[i]?.tagcheck?.length}<span class="tagcheck-line" title={tagWhy(items[i].tagcheck)}><Icon name="check" />Tag check: {tagLine(items[i].tagcheck)}</span>{/if}
-        {#if items[i]?.ideas?.used?.length}<span class="wc-from" title={listsNote(items[i].ideas)}><Icon name="book" />From your wildcards: {items[i].ideas.used.join(', ')}</span>{/if}
+        {#if why}
+          {#if items[i]?.reason}<span class="r">{items[i].reason}</span>{/if}
+          {#if items[i]?.tagcheck?.length}<span class="tagcheck-line" title={tagWhy(items[i].tagcheck)}><Icon name="check" />Tag check: {tagLine(items[i].tagcheck)}</span>{/if}
+          {#if items[i]?.ideas?.used?.length}<span class="wc-from" title={listsNote(items[i].ideas)}><Icon name="book" />From your wildcards: {items[i].ideas.used.join(', ')}</span>{/if}
+        {/if}
       </div>
       <span class="pa">
         <button class="editbtn" onclick={() => startEdit(i)} disabled={editing === i} title="Edit this prompt" aria-label="Edit prompt {i + 1}"><Icon name="pencil" /></button>
@@ -89,9 +107,13 @@
       </span>
     </div>
   {/each}
+  {#if long}
+    <button class="more all" aria-expanded={all} onclick={showAll}><Icon name="chevron" />{all ? `Show the first ${FIRST}` : `Show all ${prompts.length}`}</button>
+  {/if}
 </div>
 
 <style>
+  .all { margin-left: 28px; } /* in line with the prompts' text */
   .wc-from { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
   .tagcheck-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
   .tagcheck-line :global(svg.i) { width: 12px; height: 12px; margin-top: 2.5px; flex: none; }
