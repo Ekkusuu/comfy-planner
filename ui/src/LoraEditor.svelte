@@ -1,6 +1,6 @@
 <script>
   // The LoRA card: build or re-generate it, review the diff, edit the fields, approve.
-  import { untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import CardLoadFailed from './CardLoadFailed.svelte'
@@ -10,11 +10,12 @@
   import LoraCover from './LoraCover.svelte'
   import TagEditor from './TagEditor.svelte'
   import { api } from './api.js'
-  import { live, toast, toastError, refreshLoras, changeLoraTags } from './store.svelte.js'
+  import { live, toast, toastError, refreshLoras, changeLoraTags, cardDrafts } from './store.svelte.js'
   import { isBuilding, buildText, clone, same } from './cards.js'
   import { tagsInUse } from './loraCatalogue.js'
+  import { takeFocus } from './motion.js'
 
-  let { entry } = $props() // list entry: { key, state, size, ... }
+  let { entry, onclose } = $props() // entry: list entry { key, state, size, ... }; onclose: close the sheet (after "Discard")
 
   // The editor belongs to one LoRA file. `entry` is replaced whenever the Library list refreshes (a Rescan, a cover
   // arriving), so everything below depends on the file name only: a refresh must not reload the card or drop edits.
@@ -31,14 +32,22 @@
   const hasCard = $derived(!!data?.card)
   const canBuild = $derived(entry.state !== 'removed' && entry.state !== 'missing')
 
+  let stashAs = '' // the card the draft belongs to, for cardDrafts
+  /** The server's card replaces the one shown. Unsaved edits stay: the ones on screen, or the ones left behind earlier. */
+  function show(out, edits) {
+    data = out
+    draft = out.card ? (edits ?? clone(out.card)) : null
+  }
   async function load(file = key) {
     const mine = ++loads
     loadError = null
     try {
       const out = await api.card('loras', file)
       if (mine !== loads) return // another LoRA was opened, or a newer load started
-      data = out
-      draft = out.card ? clone(out.card) : null
+      stashAs = `lora:${file}`
+      const edits = dirty ? draft : cardDrafts.get(stashAs)
+      cardDrafts.delete(stashAs)
+      show(out, edits)
     } catch (e) {
       if (mine === loads) loadError = e?.message || String(e)
     }
@@ -63,13 +72,12 @@
     }
   })
 
-  async function run(fn, done) {
+  async function run(fn, done, keepEdits = false) {
     busy = true
     try {
       const out = await fn()
       if (out && out.kind) {
-        data = out
-        draft = out.card ? clone(out.card) : null
+        show(out, keepEdits && dirty ? draft : null)
         refreshLoras() // the Library list and the request box show the card's status too
       }
       if (done) toast(done)
@@ -92,8 +100,36 @@
     return api.approveCard('loras', entry.key)
   }, 'Approved')
   const accept = () => run(() => api.acceptCard('loras', entry.key), 'Using the re-generated card')
-  const reject = () => run(() => api.rejectCard('loras', entry.key))
+  const reject = () => run(() => api.rejectCard('loras', entry.key), undefined, true) // keeping the current card keeps your edits to it
   const discard = () => (draft = clone(data.card))
+
+  // ----- leaving with unsaved edits: the save bar asks -----
+  let asking = $state(false)
+  let saveBtn = $state()
+  /** The sheet wants to close: true when it may. With unsaved edits, the save bar asks first. */
+  export function mayClose() {
+    if (!dirty) return true
+    asking = true
+    return false
+  }
+  /** Take the question back (Esc, or "Keep editing"). True when there was one. */
+  export function keepEditing() {
+    if (!asking || !dirty) return false
+    asking = false
+    tick().then(() => saveBtn?.focus())
+    return true
+  }
+  /** Drop the edits without asking: the LoRA is being deleted. */
+  export function forget() {
+    if (dirty) discard()
+  }
+  function discardAndClose() {
+    discard()
+    asking = false
+    onclose()
+  }
+  // leaving the page with the sheet open (a mouse's Back button) keeps the edits for the next visit
+  onDestroy(() => dirty && cardDrafts.set(stashAs, $state.snapshot(draft)))
 
   // ----- cover and the user's tags: kept apart from the card, so they never change its status or get lost on a re-generate -----
   const COVER_FROM = { user: 'Your choice', file: 'A preview file next to the LoRA', civitai: 'The preview picture from Civitai' }
@@ -274,10 +310,17 @@
 
     {#if dirty}
       <div class="savebar">
-        <span class="muted">You have unsaved edits</span>
-        <span class="spacer"></span>
-        <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-        <button class="btn primary" onclick={save} disabled={busy}>Save edits</button>
+        {#if asking}
+          <span role="alert">Discard your edits?</span>
+          <span class="spacer"></span>
+          <button class="btn" use:takeFocus onclick={keepEditing}>Keep editing</button>
+          <button class="btn danger armed" onclick={discardAndClose}>Discard</button>
+        {:else}
+          <span class="muted">You have unsaved edits</span>
+          <span class="spacer"></span>
+          <button class="btn" onclick={discard} disabled={busy}>Discard</button>
+          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save edits</button>
+        {/if}
       </div>
     {/if}
   {/if}

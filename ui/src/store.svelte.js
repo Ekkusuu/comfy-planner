@@ -384,6 +384,10 @@ export function batchThumb(jobs) {
 // A "pending prefill" from the gallery ("Use as new job"), consumed by the Plan page.
 export const prefill = $state({ recipe: null })
 
+// ---------- edits not saved yet, kept while you are on another page ----------
+export const unsaved = $state({ settings: {} }) // settings changed in the form: key -> its value there
+export const cardDrafts = new Map() // 'workflow:<id>' | 'lora:<file>' -> a card as edited
+
 // ---------- deleting a card, with a way back ----------
 export const leaving = $state([]) // ids of cards taken off the screen whose Undo is still up
 /** Take a card away at once, and delete it on the server only when the Undo toast goes. Returns the toast's id.

@@ -10,7 +10,7 @@
   import Settings from './pages/Settings.svelte'
   import Guide from './pages/Guide.svelte'
   import Setup from './pages/Setup.svelte'
-  import { route, boot, activeCount, toasts, dismiss, holdToast, releaseToast } from './store.svelte.js'
+  import { route, boot, activeCount, toasts, dismiss, holdToast, releaseToast, unsaved } from './store.svelte.js'
   import { pop } from './motion.js'
 
   const nav = [
@@ -25,6 +25,7 @@
   const wheel = (e) => {
     if (e.target instanceof HTMLInputElement && e.target.type === 'number' && e.target === document.activeElement) e.target.blur()
   }
+  const editing = $derived(Object.keys(unsaved.settings).length > 0) // settings changed and not saved
   const pages = { plan: Plan, queue: Queue, gallery: Gallery, library: Library, how: Guide, settings: Settings, setup: Setup }
   const Page = $derived(pages[route.name])
 </script>
@@ -44,8 +45,9 @@
     <a class="nav" class:on={route.name === 'how'} href="#/how" aria-label="How it works" aria-current={route.name === 'how' ? 'page' : undefined}>
       <Icon name="book" /><span class="lbl">How it works</span>
     </a>
-    <a class="nav" class:on={route.name === 'settings'} href="#/settings" aria-label="Settings" aria-current={route.name === 'settings' ? 'page' : undefined}>
+    <a class="nav" class:on={route.name === 'settings'} href="#/settings" aria-label={editing ? 'Settings, unsaved changes' : 'Settings'} aria-current={route.name === 'settings' ? 'page' : undefined}>
       <Icon name="settings" /><span class="lbl">Settings</span>
+      {#if editing}<span class="unsaved" title="Unsaved changes"><span class="dot"></span></span>{/if}
     </a>
   </nav>
 
