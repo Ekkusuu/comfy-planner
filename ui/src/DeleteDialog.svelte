@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte'
   import { api } from './api.js'
   import { fade, pop } from './motion.js'
+  import { modal } from './modal.js'
   import { afterDelete, toast, toastError } from './store.svelte.js'
 
   let { kind, target, name, ondone, onclose } = $props() // kind: lora | workflow | wildcard; target: its key; name: how to call it
@@ -17,8 +18,6 @@
   let busy = $state(false)
   let ticked = $state({}) // model id -> also delete this model file
   let cancelJobs = $state(false) // also cancel the queued jobs that use it
-  let box = $state()
-  let cancelBtn = $state()
 
   const offered = $derived((plan?.models ?? []).filter((m) => m.removable))
   const kept = $derived((plan?.models ?? []).filter((m) => !m.removable))
@@ -38,7 +37,6 @@
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
   onMount(async () => {
-    cancelBtn?.focus()
     try {
       plan = await api.deletePlan(kind, target)
     } catch (e) {
@@ -59,25 +57,12 @@
       try { plan = await api.deletePlan(kind, target) } catch {} // what is left to delete may have changed
     }
   }
-  /** Esc closes the dialog (and nothing behind it); Tab stays inside it. */
-  function onkey(e) {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      if (!busy) onclose()
-    } else if (e.key === 'Tab') {
-      const list = [...box.querySelectorAll('button:not(:disabled), input:not(:disabled)')]
-      const at = list.indexOf(document.activeElement)
-      if (!list.length) return
-      if (e.shiftKey && at <= 0) (e.preventDefault(), list.at(-1).focus())
-      else if (!e.shiftKey && at === list.length - 1) (e.preventDefault(), list[0].focus())
-    }
-  }
+  const close = () => !busy && onclose()
 </script>
 
-<div class="dd-wrap" transition:fade={{ duration: 160 }}>
-  <button class="dd-scrim" tabindex="-1" aria-label="Close" onclick={() => !busy && onclose()}></button>
-  <div class="dd" bind:this={box} role="alertdialog" aria-modal="true" aria-labelledby="dd-title" aria-describedby="dd-intro" onkeydown={onkey} transition:pop={{ duration: 220, y: 8 }}>
+<div class="dd-wrap" use:modal={{ onescape: close }} transition:fade={{ duration: 160 }}>
+  <button class="dd-scrim" tabindex="-1" aria-label="Close" onclick={close}></button>
+  <div class="dd" role="alertdialog" aria-modal="true" aria-labelledby="dd-title" aria-describedby="dd-intro" transition:pop={{ duration: 220, y: 8 }}>
     <div class="dd-head">
       <span class="dd-icon"><Icon name="trash" /></span>
       <h3 id="dd-title">Delete {WHAT[kind]} <span class="mono dd-name">{name}</span>?</h3>
@@ -161,7 +146,7 @@
     <div class="dd-foot">
       <span class="muted dd-total">{plan && sending.length ? `${count(sending.length, 'file', 'files')} · ${size(total)}` : ''}</span>
       <span class="spacer"></span>
-      <button class="btn" bind:this={cancelBtn} onclick={onclose} disabled={busy}>Cancel</button>
+      <button class="btn" data-focus onclick={onclose} disabled={busy}>Cancel</button>
       <button class="btn danger armed" onclick={confirm} disabled={busy || !plan || !!plan.blocked}>
         {#if busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>Deleting{:else}<Icon name="trash" />Delete{/if}
       </button>

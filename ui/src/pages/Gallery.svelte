@@ -1,11 +1,11 @@
 <script>
-  import { tick } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import { api } from '../api.js'
   import { live, route, go, toast, toastError, prefill, removeImages, refreshImages, refreshWorkflows } from '../store.svelte.js'
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
   import { pop, fade, collapse } from '../motion.js'
+  import { modal } from '../modal.js'
 
   const jobFilter = $derived(route.query.job ? Number(route.query.job) : null)
   const groupKey = $derived(route.query.group || null) // an open folder: a batch ("b12") or a hand-made job with several images ("j5")
@@ -70,27 +70,22 @@
 
   // ----- viewer -----
   let sel = $state(null) // image id
-  let opener = null
-  let closeBtn = $state()
   const idx = $derived(items.findIndex((i) => i.id === sel))
   const cur = $derived(idx >= 0 ? items[idx] : null)
   const r = $derived(cur?.recipe ?? {})
   // what you typed on the Plan page, for images from planned jobs
   const asked = $derived(cur ? live.jobs.find((j) => j.id === cur.job_id)?.meta?.request ?? '' : '')
 
-  async function openImage(im, e) {
-    opener = e?.currentTarget ?? document.activeElement
-    sel = im.id
-    await tick()
-    closeBtn?.focus()
-  }
-  function close() {
-    sel = null
-    opener?.focus?.()
-  }
+  const close = () => (sel = null)
   const step = (d) => {
     const n = items[idx + d]
     if (n) sel = n.id
+  }
+  // Esc withdraws the innermost thing first: the LoRA list, the delete question, then the viewer (modal.js sends it here)
+  function viewerEscape() {
+    if (pickingLora) pickingLora = false
+    else if (confirming) confirming = false
+    else close()
   }
   function onkey(e) {
     if (sel === null) {
@@ -98,20 +93,12 @@
       else if (e.key === 'Escape' && selecting) endSelect()
       return
     }
-    if (e.key === 'Escape') pickingLora ? (pickingLora = false) : confirming ? (confirming = false) : close()
-    else if (e.target.closest?.('input, textarea')) return // typing in the LoRA finder: Delete and the arrow keys are for the text
-    else if (e.key === 'Delete') confirming ? removeCurrent() : (confirming = true)
+    if (e.target.closest?.('input, textarea')) return // typing in the LoRA finder: Delete and the arrow keys are for the text
+    if (e.key === 'Delete') confirming ? removeCurrent() : (confirming = true)
     else if (e.key === 'ArrowLeft') step(-1)
     else if (e.key === 'ArrowRight') step(1)
     else if (e.key === 'Home') step(-idx)
     else if (e.key === 'End') step(items.length - 1 - idx)
-    else if (e.key === 'Tab') {
-      const f = [...document.querySelectorAll('.viewer button:not(:disabled), .viewer [href]')]
-      if (!f.length) return
-      const first = f[0], last = f[f.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
   }
   $effect(() => {
     if (sel !== null && idx < 0) sel = null // filtered away
@@ -162,7 +149,6 @@
     try {
       await api.deleteImage(gone)
       sel = next?.id ?? null
-      if (!next) opener?.focus?.()
       forget([gone])
       toast(deletedText(1))
     } catch (e) {
@@ -367,7 +353,7 @@
           {@const ar = ratio(im)}
           {@const on = picked.includes(im.id)}
           <button class="tile" class:picked={on} style="--ar:{ar};--w:{Math.round(ar * 220)}" out:collapse
-            onclick={(e) => (selecting ? toggleTile(im) : openImage(im, e))}
+            onclick={() => (selecting ? toggleTile(im) : (sel = im.id))}
             aria-pressed={selecting ? on : undefined}
             aria-label="{selecting ? 'Select' : 'Open'} image {im.id}: {im.recipe.prompt?.slice(0, 80) ?? ''}">
             <img src={api.thumbUrl(im.id)} alt="" loading="lazy" decoding="async" onload={(e) => onThumb(im, e)} />
@@ -380,7 +366,7 @@
 </main>
 
 {#if cur}
-  <div class="viewer" role="dialog" aria-modal="true" aria-label="Image {cur.id}" transition:fade={{ duration: 220 }}>
+  <div class="viewer" role="dialog" aria-modal="true" aria-label="Image {cur.id}" use:modal={{ onescape: viewerEscape }} transition:fade={{ duration: 220 }}>
     <button class="scrim" tabindex="-1" aria-label="Close" onclick={close}></button>
     <div class="vframe" transition:pop={{ y: 10, scale: 0.98, duration: 320 }}>
       <div class="stage" onwheel={onwheel}>
@@ -394,7 +380,7 @@
             <h2>{r.workflow_title ?? 'Image'}</h2>
             <p class="muted">{when(cur.finished_at)} · job {cur.job_id}, image {cur.idx}</p>
           </div>
-          <button class="icon-btn" bind:this={closeBtn} onclick={close} aria-label="Close"><Icon name="x" /></button>
+          <button class="icon-btn" data-focus onclick={close} aria-label="Close"><Icon name="x" /></button>
         </div>
         <div class="rbody">
           {#if asked}<section><h4>You asked</h4><p class="prompt asked">{asked}</p></section>{/if}

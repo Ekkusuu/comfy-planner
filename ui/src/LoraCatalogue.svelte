@@ -14,6 +14,7 @@
   import { isBuilding } from './cards.js'
   import { live, toast, toastError, refreshLoras, changeLoraTags } from './store.svelte.js'
   import { fade, dismissable } from './motion.js'
+  import { modal } from './modal.js'
   import { facet, loraName, matchesQuery, passes, searchText, sorted, statusOf, STATUS_TEXT, SORTS, tagsInUse } from './loraCatalogue.js'
 
   const STATE_TEXT = { new: 'New file', changed: 'File changed', removed: 'File removed', missing: 'File not found' }
@@ -31,7 +32,6 @@
   let scanning = $state(false)
   let queuing = $state(false)
   let tagBusy = $state(false)
-  let closeBtn = $state(null)
   let deleting = $state(null) // the LoRA whose delete dialog is open
 
   const entries = $derived(live.loras)
@@ -93,18 +93,14 @@
   }
 
   // ----- opening the editor, Select mode -----
-  async function openEditor(key) {
-    openKey = openKey === key ? null : key
-    if (!openKey) return
+  function openEditor(key) {
+    openKey = key
     shownKey = key
-    await tick()
-    closeBtn?.focus()
   }
-  function closeEditor() {
-    const key = openKey
-    openKey = null
-    if (key) tick().then(() => document.querySelector(`[data-lora="${CSS.escape(key)}"]`)?.focus())
-  }
+  const closeEditor = () => (openKey = null)
+  // Esc leaves a field alone while you type in it
+  const typing = (e) => !!e.target.closest?.('input, textarea, select')
+  const sheetEscape = (e) => !typing(e) && closeEditor()
   /** The delete dialog closes and the LoRA is gone from the list: close its editor too. */
   function deleted() {
     const key = deleting
@@ -175,11 +171,9 @@
       queuing = false
     }
   }
-  /** Esc closes the editor; typing in a field is left alone. */
+  /** Esc leaves Select mode. */
   function onkey(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input, textarea, select')) return
-    if (openKey !== null) closeEditor()
-    else if (selecting) toggleSelecting()
+    if (e.key === 'Escape' && !e.defaultPrevented && !typing(e) && selecting) toggleSelecting()
   }
 </script>
 
@@ -325,14 +319,14 @@
 </section>
 
 {#if openKey !== null && lora}
-  <div class="sheetbox" transition:fade={{ duration: 180 }}>
+  <div class="sheetbox" use:modal={{ onescape: sheetEscape }} transition:fade={{ duration: 180 }}>
     <button class="sheet-scrim" tabindex="-1" aria-label="Close" onclick={closeEditor}></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="LoRA {loraName(lora.key)}">
       <div class="sheet-head">
         <h3 class="mono" title={lora.key}>{lora.key}</h3>
         <span class="spacer"></span>
         <button class="icon-btn danger" onclick={() => (deleting = lora.key)} aria-label="Delete {loraName(lora.key)}" title="Delete this LoRA and its files"><Icon name="trash" /></button>
-        <button class="icon-btn" bind:this={closeBtn} onclick={closeEditor} aria-label="Close details"><Icon name="x" /></button>
+        <button class="icon-btn" data-focus onclick={closeEditor} aria-label="Close details"><Icon name="x" /></button>
       </div>
       <LoraEditor entry={lora} />
     </div>
