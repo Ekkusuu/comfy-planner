@@ -7,6 +7,7 @@
   import SettingRow from '../SettingRow.svelte'
   import SaveBar from '../SaveBar.svelte'
   import TagInput from '../TagInput.svelte'
+  import UpdateState from '../UpdateState.svelte'
 
   const KEYS = [
     'comfy_url', 'comfy_install_dir', 'comfy_cli',
@@ -122,8 +123,11 @@
     copiedTimer = setTimeout(() => (copied = ''), 1600)
   }
   // About: the update check button. The result is {current, latest, newer, url, notes, checked_at} or {current, error}.
+  // Until you press it, a version found by the check at start is offered here too.
   let checking = $state(false)
   let update = $state(null)
+  const offer = $derived(update ? (update.newer ? update : null) : live.offer)
+  const updating = $derived(!!live.update && live.update.state !== 'idle') // under way, asking, or failed
   async function checkUpdates() {
     checking = true
     try {
@@ -406,7 +410,7 @@
 
     <section class="stack" id="set-about">
       <div class="gh"><h2 tabindex="-1">About</h2>
-        <p>To update, download the new installer and run it. Your settings and data are kept.</p></div>
+        <p>Updating keeps your settings and data.</p></div>
       <dl class="dl cfg">
         <dt>Application</dt><dd>Comfy Planner</dd>
         <dt>Version</dt><dd class="mono" data-testid="app-version">{server.version}</dd>
@@ -415,15 +419,16 @@
       </dl>
       <div class="card">
         <SettingRow label="Updates" id="s-upd"
-          hint="One anonymous request to GitHub, only when you press the button.">
-          <button class="btn" id="s-upd" onclick={checkUpdates} disabled={checking || !server.update_repo}><Icon name={checking ? 'loader' : 'retry'} />Check for updates</button>
+          hint="GitHub is asked anonymously, and only when you press a button.">
+          <button class="btn" id="s-upd" onclick={checkUpdates} disabled={checking || updating || !server.update_repo}><Icon name={checking ? 'loader' : 'retry'} />Check for updates</button>
           {#if !server.update_repo}
             <p class="upd">Update checking is turned off (update_repo is empty in config/app.toml).</p>
-          {:else if update?.error}
+          {:else if !updating && update?.error}
             <p class="upd err" role="status">{update.error}</p>
-          {:else if update?.newer}
-            <p class="upd" role="status">Version {update.latest} is available. <a href={update.url} target="_blank" rel="noopener noreferrer">Open the release page</a></p>
-            {#if update.notes}<p class="notes">{update.notes}</p>{/if}
+          {:else if updating || offer}
+            <!-- its next step is the page's mint button while no change waits to be saved -->
+            <div class="upd-state"><UpdateState {offer} mint={!dirty.length && !bad.length} /></div>
+            {#if !updating && offer.notes}<p class="notes">{offer.notes}</p>{/if}
           {:else if update}
             <p class="upd" role="status">You have the latest version ({update.current}).</p>
           {/if}
@@ -480,10 +485,11 @@
   .code pre { flex: 1; min-width: 0; margin: 0; padding: 4px 0; line-height: 20px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
   .code .icon-btn.done { color: var(--mint); }
   .limits { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; max-width: 64ch; }
-  .limits a, .dl.cfg dd a, .upd a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
-  .limits a:hover, .dl.cfg dd a:hover, .upd a:hover { text-decoration-color: var(--text-soft); }
+  .limits a, .dl.cfg dd a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+  .limits a:hover, .dl.cfg dd a:hover { text-decoration-color: var(--text-soft); }
   .upd { font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; color: var(--muted); }
   .upd.err { color: var(--red); }
+  .upd-state { width: 100%; max-width: 60ch; padding-top: 2px; color: var(--text-soft); }
   .notes { max-width: 60ch; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
   .files { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; width: 100%; }
   .fname { color: var(--muted); }
