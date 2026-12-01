@@ -167,7 +167,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .p:last-child { border-bottom: 0; }
 .p .n { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-top: 2px; }
 .p .t { color: var(--text-soft); font-size: 13.5px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: text; min-width: 0; word-break: break-word; text-align: left; border-radius: 4px; }
-.p .t.empty { color: var(--faint); }
+.p .t.blank { color: var(--faint); }
 .p textarea { display: block; width: 100%; background: transparent; border: 0; outline: none; resize: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.55; padding: 0; margin: 0; overflow: hidden; caret-color: var(--mint); }
 .p.editing { box-shadow: inset 0 -1px 0 var(--mint-line); }
 .p.locked .t { color: var(--text); }

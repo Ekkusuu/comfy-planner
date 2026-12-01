@@ -54,7 +54,7 @@
         {#if editing === i}
           <textarea rows="1" aria-label="Prompt {i + 1}" bind:value={draft} use:autogrow use:focusEnd onblur={commit} onkeydown={key}></textarea>
         {:else}
-          <button class="t" class:empty={!text.trim()} onclick={() => startEdit(i)} aria-label="Edit prompt {i + 1}">{text.trim() ? text : 'Write a prompt'}</button>
+          <button class="t" class:blank={!text.trim()} onclick={() => startEdit(i)} aria-label="Edit prompt {i + 1}">{text.trim() ? text : 'Write a prompt'}</button>
         {/if}
         {#if items[i]?.reason}<span class="r">{items[i].reason}</span>{/if}
         {#if items[i]?.tagcheck?.length}<span class="tagcheck-line" title={tagWhy(items[i].tagcheck)}><Icon name="check" />Tag check: {tagLine(items[i].tagcheck)}</span>{/if}
