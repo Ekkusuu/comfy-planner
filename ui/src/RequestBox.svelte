@@ -65,7 +65,8 @@
     needed = 0
     broken = false
     if (id) getWorkflow(id).then((w) => { if (current?.id === id) needed = w.slots?.input_images?.length ?? 1 }).catch(toastError)
-    else if (current) images = [] // not before the workflows have loaded: a saved draft keeps its images until then
+    // not before the workflows have loaded (a saved draft keeps its images until then), nor while you browse the tiles
+    else if (current && !open) images = []
   })
   $effect(() => {
     // the draft follows the box; an empty box leaves nothing behind
@@ -80,13 +81,24 @@
     requestAnimationFrame(regrow) // a restored long text gets its height once the box is laid out
   })
 
-  async function choose(id) {
+  let line = $state() // the chosen workflow's one line, which opens the tiles again
+  /** A click, Enter or Space on a tile picks it and folds the list. The arrow keys only move the choice: the list stays. */
+  async function choose(id, browsing = false) {
     chosen = id
     localStorage.setItem(KEY, id)
+    if (browsing) return
     await new Promise((r) => setTimeout(r, 380)) // let the tick land before the tiles fold away
     open = false
     await tick()
-    if (!text.trim()) area?.focus({ preventScroll: true })
+    ;(text.trim() ? line : area)?.focus({ preventScroll: true })
+  }
+  /** Esc in the list folds it and goes back to the chosen workflow's line. */
+  async function tilesKey(e) {
+    if (e.key !== 'Escape' || !current) return
+    e.preventDefault()
+    open = false
+    await tick()
+    line?.focus({ preventScroll: true })
   }
 
   function regrow() {
@@ -95,7 +107,7 @@
   async function submit() {
     if (!canPlan) return
     const request = text.trim()
-    const sent = [...images]
+    const sent = edits ? [...images] : []
     if (await onplan(request, current.id, sent)) {
       text = ''
       images = []
@@ -205,7 +217,7 @@
     <div class="wf">
       <div class="wf-head">
         {#if current}
-          <button type="button" class="sel" class:open aria-expanded={open} aria-controls="rq-tiles" title={open ? 'Close the list' : 'Change the workflow'} onclick={() => (open = !open)}>
+          <button type="button" class="sel" class:open bind:this={line} aria-expanded={open} aria-controls="rq-tiles" title={open ? 'Close the list' : 'Change the workflow'} onclick={() => (open = !open)} onkeydown={(e) => open && tilesKey(e)}>
             <span class="mini">
               {#if current.cover_image_id !== null && !broken}
                 <img src={api.thumbUrl(current.cover_image_id, 384)} alt="" decoding="async" onerror={() => (broken = true)} />
@@ -223,7 +235,7 @@
       </div>
       <div class="reveal" class:open id="rq-tiles">
         <div>
-          <div class="tiles">
+          <div class="tiles" onkeydown={tilesKey} role="presentation">
             <WorkflowPicker workflows={usable} value={chosen} onchange={choose} />
             {#if skipped}
               <p class="skipped">{skipped} {skipped === 1 ? 'workflow isn’t' : 'workflows aren’t'} listed: {skipped === 1 ? 'it is' : 'they are'} not runnable or {skipped === 1 ? 'has' : 'have'} no approved card. <a href="#/library">See why in Library</a></p>
