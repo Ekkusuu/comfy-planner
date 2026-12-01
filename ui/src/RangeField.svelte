@@ -15,6 +15,6 @@
 
 <style>
   .range { display: flex; gap: 10px; flex-wrap: wrap; }
-  label { display: grid; gap: 4px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
   .field { width: 92px; }
 </style>

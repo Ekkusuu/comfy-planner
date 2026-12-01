@@ -1,18 +1,19 @@
 <script>
   // The workflow card: build or re-generate it, review the diff, edit the fields, approve.
-  import { untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import CardLoadFailed from './CardLoadFailed.svelte'
   import CardDiff from './CardDiff.svelte'
   import ListField from './ListField.svelte'
   import RangeField from './RangeField.svelte'
+  import SaveBar from './SaveBar.svelte'
   import { api } from './api.js'
   import { wheelScroll } from './wheelScroll.js'
-  import { live, toast, toastError, refreshWorkflowCards } from './store.svelte.js'
+  import { live, toast, toastError, refreshWorkflowCards, cardDrafts } from './store.svelte.js'
   import { isBuilding, buildText, clone, same, slotRows } from './cards.js'
 
-  let { wf } = $props() // list entry: { id, title, ... }
+  let { wf, onclose } = $props() // wf: list entry { id, title, ... }; onclose: close the sheet (after "Discard")
 
   // Everything below depends on the workflow's id only, not on the list entry, which is replaced on every refresh.
   const id = $derived(wf.id)
@@ -29,14 +30,22 @@
   const hasHires = $derived(!!draft?.settings?.hires)
   const sizeLine = { format: (z) => `${z.w}x${z.h}${z.label ? ' ' + z.label : ''}`, parse: (l) => { const m = l.match(/^(\d+)\s*[x×]\s*(\d+)\s*(.*)$/i); return m ? { w: +m[1], h: +m[2], label: m[3].trim() } : null } }
 
+  let stashAs = '' // the card the draft belongs to, for cardDrafts
+  /** The server's card replaces the one shown. Unsaved edits stay: the ones on screen, or the ones left behind earlier. */
+  function show(out, edits) {
+    data = out
+    draft = out.card ? (edits ?? clone(out.card)) : null
+  }
   async function load(which = id) {
     const mine = ++loads
     loadError = null
     try {
       const out = await api.card('workflows', which)
       if (mine !== loads) return // another workflow was opened, or a newer load started
-      data = out
-      draft = out.card ? clone(out.card) : null
+      stashAs = `workflow:${which}`
+      const edits = dirty ? draft : cardDrafts.get(stashAs)
+      cardDrafts.delete(stashAs)
+      show(out, edits)
     } catch (e) {
       if (mine === loads) loadError = e?.message || String(e)
     }
@@ -62,13 +71,12 @@
     }
   })
 
-  async function run(fn, done) {
+  async function run(fn, done, keepEdits = false) {
     busy = true
     try {
       const out = await fn()
       if (out && out.kind) {
-        data = out
-        draft = out.card ? clone(out.card) : null
+        show(out, keepEdits && dirty ? draft : null)
         refreshWorkflowCards() // the Library list and the request box show the card's status too
       }
       if (done) toast(done)
@@ -85,14 +93,48 @@
       toastError(e)
     }
   }
-  const save = () => run(() => api.saveCard('workflows', wf.id, draft), 'Saved')
-  const approve = () => run(async () => {
-    if (dirty) await api.saveCard('workflows', wf.id, draft)
-    return api.approveCard('workflows', wf.id)
-  }, 'Approved')
+  const save = () => run(() => api.saveCard('workflows', wf.id, draft), 'Changes saved')
+  let buildBtn = $state()
+  async function approve(e) {
+    const pressed = e.currentTarget
+    await run(async () => {
+      if (dirty) await api.saveCard('workflows', wf.id, draft)
+      return api.approveCard('workflows', wf.id)
+    }, 'Approved')
+    await tick()
+    if (!pressed.isConnected) buildBtn?.focus() // the button went with the draft status: the focus stays beside where it was
+  }
   const accept = () => run(() => api.acceptCard('workflows', wf.id), 'Using the re-generated card')
-  const reject = () => run(() => api.rejectCard('workflows', wf.id))
+  const reject = () => run(() => api.rejectCard('workflows', wf.id), undefined, true) // keeping the current card keeps your edits to it
   const discard = () => (draft = clone(data.card))
+
+  // ----- leaving with unsaved edits: the save bar asks -----
+  let asking = $state(false)
+  let saveBtn = $state()
+  /** The sheet wants to close: true when it may. With unsaved edits, the save bar asks first. */
+  export function mayClose() {
+    if (!dirty) return true
+    asking = true
+    return false
+  }
+  /** Take the question back (Esc, or "Keep editing"). True when there was one. */
+  export function keepEditing() {
+    if (!asking || !dirty) return false
+    asking = false
+    tick().then(() => saveBtn?.focus())
+    return true
+  }
+  /** Drop the edits without asking: the card is being deleted. */
+  export function forget() {
+    if (dirty) discard()
+  }
+  function discardAndClose() {
+    discard()
+    asking = false
+    onclose()
+  }
+  // leaving the page with the sheet open (a mouse's Back button) keeps the edits for the next visit
+  onDestroy(() => dirty && cardDrafts.set(stashAs, $state.snapshot(draft)))
   const addExample = () => (draft.examples = [...draft.examples, ''])
   const dropExample = (i) => (draft.examples = draft.examples.filter((_, n) => n !== i))
   const grow = (node) => {
@@ -121,12 +163,12 @@
       <span class="status err"><Icon name="alert" />{build.message}</span>
     {/if}
     <span class="spacer"></span>
-    <button class="btn" onclick={startBuild} disabled={building || busy} class:primary={!hasCard}>
+    <button class="btn" class:primary={!hasCard} bind:this={buildBtn} onclick={startBuild} disabled={building || busy}>
       {#if hasCard}<Icon name="retry" />Re-generate{:else}<Icon name="spark" />Build card{/if}
     </button>
-    {#if hasCard}
-      <button class="btn" class:primary={data.status === 'draft' && !data.pending} onclick={approve} disabled={busy || data.status === 'approved'}>
-        <Icon name="check" />{data.status === 'approved' ? 'Approved' : 'Approve'}
+    {#if hasCard && data.status !== 'approved'}
+      <button class="btn" class:primary={data.status === 'draft' && !data.pending && !dirty} onclick={approve} disabled={busy}>
+        <Icon name="check" />Approve
       </button>
     {/if}
     <InfoTip text="Build card: the LLM reads this workflow and writes a draft. Re-generate: it writes a fresh one next to your current card so you can compare." label="Build and re-generate" />
@@ -144,7 +186,7 @@
           <h4 class="hx">A re-generated card is ready<InfoTip text="Compare it with your current card. Keep current changes nothing; Use re-generated replaces it, and the card goes back to draft until you approve it." label="About re-generated cards" /></h4>
           <span class="spacer"></span>
           <button class="btn" onclick={reject} disabled={busy}>Keep current</button>
-          <button class="btn primary" onclick={accept} disabled={busy}>Use re-generated</button>
+          <button class="btn" class:primary={!dirty} onclick={accept} disabled={busy}>Use re-generated</button>
         </div>
         <CardDiff before={data.card} after={data.pending} />
         {#if data.pending.needs_attention.length}<p class="attn"><Icon name="alert" />The LLM couldn’t write: {data.pending.needs_attention.join(', ')}.</p>{/if}
@@ -155,11 +197,12 @@
     {/if}
 
     <div class="cf">
+      <p class="cf-note">The planner reads this card to decide when to use the workflow and how to prompt it.</p>
       <section class="cf-sec">
         <div class="cf-grid">
-          <span class="lb"><label for="c-purpose">Purpose</label><InfoTip text="What this workflow is for, in a sentence. The planner reads it to decide when to use the workflow." /></span>
+          <span class="lb"><label for="c-purpose">Purpose</label></span>
           <textarea id="c-purpose" class="textarea" rows="2" bind:value={draft.purpose} use:grow></textarea>
-          <span class="lb"><label for="c-best">Best for</label><InfoTip text="The kinds of images it does best. Tells the planner what this workflow is for, so the prompts and settings suit it." /></span>
+          <span class="lb"><label for="c-best">Best for</label></span>
           <input id="c-best" class="field" bind:value={draft.best_for} />
           <span class="lb"><label for="c-family">Family</label><InfoTip text="The kind of base model the workflow uses. A LoRA only works with workflows of the same family." /></span>
           <select id="c-family" class="select" style="max-width:220px" bind:value={draft.family}>
@@ -169,9 +212,9 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Prompt style<InfoTip text="How the prompt writer should phrase prompts for this workflow." /></h4>
+        <h4 class="hx">Prompt style</h4>
         <div class="cf-grid">
-          <span class="lb">Kind<InfoTip text="How prompts should be written: short comma-separated tags, full sentences, or a mix." /></span>
+          <span class="lb">Kind</span>
           <div class="seg" role="radiogroup" aria-label="Prompt kind" style="justify-self:start">
             {#each [['tags', 'Tags'], ['sentences', 'Sentences'], ['mixed', 'Mixed']] as [k, label]}
               <button role="radio" aria-checked={draft.prompt_style.kind === k} onclick={() => (draft.prompt_style.kind = k)}>{label}</button>
@@ -179,25 +222,25 @@
           </div>
           <span class="lb"><label for="c-prefix">Quality prefix</label><InfoTip text="Tags every prompt for this workflow starts with, like “masterpiece, best quality”." /></span>
           <input id="c-prefix" class="field mono" bind:value={draft.prompt_style.quality_prefix} placeholder="Tags every prompt starts with" />
-          <span class="lb"><label for="c-rules">Rules</label><InfoTip text="House rules for the prompt writer on this workflow, one per line." /></span>
+          <span class="lb"><label for="c-rules">Rules</label></span>
           <ListField id="c-rules" bind:value={draft.prompt_style.rules} rows={4} placeholder="One rule per line" />
         </div>
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Settings<InfoTip text="Ranges the planner stays inside when it picks values for this workflow." /></h4>
+        <h4 class="hx">Settings<InfoTip text="Ranges the planner stays inside when it picks values for this workflow. Recommended is the starting value, min and max the safe range. Hires denoise says how much the second, larger pass may change the picture, from 0 to 1." /></h4>
         <div class="cf-grid">
-          <span class="lb">CFG<InfoTip text="How strictly the image follows the prompt. Recommended is the starting value; min and max are the safe range." /></span><RangeField bind:value={draft.settings.cfg} />
-          <span class="lb">Steps<InfoTip text="How many refinement passes. More is slower, with diminishing returns." /></span><RangeField bind:value={draft.settings.steps} />
+          <span class="lb">CFG</span><RangeField bind:value={draft.settings.cfg} />
+          <span class="lb">Steps</span><RangeField bind:value={draft.settings.steps} />
           {#if hasHires}
-            <span class="lb">Hires steps<InfoTip text="Passes in the second, larger redraw." /></span><RangeField bind:value={draft.settings.hires.steps} />
-            <span class="lb">Hires denoise<InfoTip text="How much the hires pass may change the image, from 0 to 1. Low stays closer to the first pass." /></span><RangeField bind:value={draft.settings.hires.denoise} />
+            <span class="lb">Hires steps</span><RangeField bind:value={draft.settings.hires.steps} />
+            <span class="lb">Hires denoise</span><RangeField bind:value={draft.settings.hires.denoise} />
           {/if}
-          <span class="lb"><label for="c-samplers">Samplers</label><InfoTip text="The sampling methods that work well here. The planner picks from this list." /></span>
+          <span class="lb"><label for="c-samplers">Samplers</label></span>
           <ListField id="c-samplers" mode="commas" bind:value={draft.settings.samplers} mono placeholder="euler, er_sde" />
-          <span class="lb"><label for="c-sched">Schedulers</label><InfoTip text="How noise is removed across the steps. The planner picks from this list." /></span>
+          <span class="lb"><label for="c-sched">Schedulers</label></span>
           <ListField id="c-sched" mode="commas" bind:value={draft.settings.schedulers} mono placeholder="simple" />
-          <span class="lb"><label for="c-sizes">Sizes</label><InfoTip text="Image sizes this workflow suits, one per line, with an optional name." /></span>
+          <span class="lb"><label for="c-sizes">Sizes</label></span>
           <ListField id="c-sizes" bind:value={draft.settings.sizes} rows={2} mono format={sizeLine.format} parse={sizeLine.parse} placeholder="1024x1536 portrait" />
           <span class="lb">Pixel budget<InfoTip text="The smallest and largest total pixels (width × height) the model handles well." /></span>
           <div class="range">
@@ -208,7 +251,7 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Warnings<InfoTip text="Things the planner must not break, like “CFG must stay at 1”." /></h4>
+        <h4 class="hx">Warnings</h4>
         <ListField bind:value={draft.warnings} rows={2} placeholder="One warning per line, for example “CFG must stay at 1”" />
       </section>
 
@@ -232,7 +275,7 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Read from the workflow<InfoTip text="Facts the app read from the workflow file. Slots are the inputs it can change per job, like prompt, seed and size." /></h4>
+        <h4 class="hx">Read from the workflow</h4>
         <dl class="dl facts">
           <dt>Models</dt><dd class="mono">{draft.models.join(' · ') || 'None found'}</dd>
           {#if draft.default_loras.length}<dt>Own LoRAs</dt><dd class="mono">{draft.default_loras.map((l) => `${l.name}${l.weight != null ? ' @ ' + l.weight : ''}`).join(' · ')}</dd>{/if}
@@ -261,12 +304,7 @@
     </div>
 
     {#if dirty}
-      <div class="savebar">
-        <span class="muted">You have unsaved edits</span>
-        <span class="spacer"></span>
-        <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-        <button class="btn primary" onclick={save} disabled={busy}>Save edits</button>
-      </div>
+      <SaveBar {asking} {busy} bind:save={saveBtn} onsave={save} ondiscard={discard} onkeep={keepEditing} onleave={discardAndClose} />
     {/if}
   {/if}
 {/if}
@@ -277,21 +315,21 @@
 
 <style>
   .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .bar h4 { margin: 0; font-size: 13.5px; font-weight: 600; }
-  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .bar h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
   .status.err { color: var(--red); }
-  .attn { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: 13px; }
+  .attn { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: var(--fs-md); }
   .pending { padding: 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--mint-dim); }
   .ex { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 6px; align-items: start; }
   .range { display: flex; gap: 10px; flex-wrap: wrap; }
-  .range label { display: grid; gap: 4px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .range label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
   .range .field { width: 120px; }
   .facts { padding: 0; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; }
   .facts dd { overflow-wrap: anywhere; color: var(--text-soft); }
-  .notes { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
+  .notes { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--fs-sm)/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
   .slots-wrap { overflow-x: auto; margin-top: 8px; }
-  .slots { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .slots th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+  .slots { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  .slots th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--fs-xs); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
   .slots td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .slots tr:last-child td { border-bottom: 0; }
   .slots td:first-child { white-space: nowrap; color: var(--text-soft); }

@@ -1,7 +1,8 @@
 <script>
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
+  import CoverBadge from '../CoverBadge.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
   import CardEditor from '../CardEditor.svelte'
   import LoraCatalogue from '../LoraCatalogue.svelte'
@@ -9,12 +10,13 @@
   import Wildcards from '../Wildcards.svelte'
   import { api } from '../api.js'
   import { isBuilding } from '../cards.js'
+  import { displayName } from '../names.js'
   import { fade } from '../motion.js'
-  import { live, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp } from '../store.svelte.js'
+  import { modal } from '../modal.js'
+  import { live, route, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp, startComfy, ui, restorePlace } from '../store.svelte.js'
 
   let open = $state(null) // workflow id
   let shown = $state(null) // last opened id, kept while the side sheet fades out
-  let closeBtn = $state()
   let queuing = $state(false)
   let importing = $state(false)
   let saved = $state(null) // [{name, path}] or null while loading
@@ -22,6 +24,21 @@
   let checking = $state(false)
   let broken = $state({}) // image id -> its cover failed to load
   let deleting = $state(null) // the workflow whose delete dialog is open: { id, title }
+
+  // One section at a time, each with its own address (#/library, #/library/loras, #/library/wildcards). All three stay in the
+  // page, so a search or an open folder is still there when you come back to its section.
+  const section = $derived(['loras', 'wildcards'].includes(route.arg) ? route.arg : 'workflows')
+  let wildcardCount = $state() // the Wildcards section says how many lists there are
+  const sections = $derived([
+    { id: 'workflows', href: '#/library', label: 'Workflows', count: live.ready ? live.workflows.length : undefined },
+    { id: 'loras', href: '#/library/loras', label: 'LoRAs', count: live.ready && live.loras.length ? live.loras.length : undefined },
+    { id: 'wildcards', href: '#/library/wildcards', label: 'Wildcards', count: wildcardCount },
+  ])
+  // each section is where you left it, also when you come back from another page
+  $effect(() => {
+    section
+    untrack(restorePlace)
+  })
 
   const ready = $derived(live.workflows.filter((w) => w.runnable).length)
   const down = $derived(live.health !== null && !comfyUp())
@@ -31,28 +48,28 @@
   const cardChip = (id) => {
     if (isBuilding(live.cardBuilds[`workflow:${id}`])) return { text: 'Writing', busy: true }
     const status = cardOf(id)?.status
-    return status === 'approved' ? { text: 'Approved', cls: 'ok' } : status === 'draft' ? { text: 'Draft', cls: 'draft' } : { text: 'No card' }
+    return status === 'approved' ? { text: 'Approved', tone: 'ok' } : status === 'draft' ? { text: 'Draft', tone: 'draft' } : { text: 'No card' }
   }
   const wfMissing = $derived(live.workflows.filter((w) => w.runnable && !cardOf(w.id)?.status))
 
-  async function openSheet(id) {
+  function openSheet(id) {
     open = id
     shown = id
-    await tick()
-    closeBtn?.focus()
   }
+  let editor = $state() // the open card editor
+  /** Close the sheet, unless the editor has unsaved edits to ask about first. */
   function closeSheet() {
-    const id = open
+    if (editor && !editor.mayClose()) return
     open = null
-    if (id) tick().then(() => document.querySelector(`[data-wf="${CSS.escape(id)}"]`)?.focus())
   }
-  /** Esc closes the side sheet or the import list and hands focus back to what opened it; typing in a field is left alone. */
+  // Esc leaves a field alone while you type in it
+  const typing = (e) => !!e.target.closest?.('input, textarea, select')
+  const sheetEscape = (e) => !editor?.keepEditing() && !typing(e) && closeSheet()
+  /** Esc closes the import list. */
   function onkey(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input, textarea, select')) return
-    if (open !== null) closeSheet()
-    else if (importing) importing = false
+    if (e.key === 'Escape' && !e.defaultPrevented && !typing(e)) importing = false
   }
-  // Models may have been added since the last visit: check again on arrival (quietly) and on the button.
+  // Models may have been added since the last visit: scan again on arrival (quietly) and on the button.
   onMount(() => {
     recheckWorkflows()
     refreshWorkflowCards()
@@ -70,13 +87,14 @@
       queuing = false
     }
   }
-  async function recheck() {
+  async function rescan() {
     checking = true
     const err = await recheckWorkflows()
     checking = false
     if (err) toastError(err)
-    else toast('Checked against ComfyUI')
+    else toast('Workflows rescanned')
   }
+  let importPanel = $state()
   async function showImport() {
     importing = !importing
     if (importing) {
@@ -84,6 +102,20 @@
       try { saved = await api.savedWorkflows() } catch (e) { saved = []; toastError(e) }
     }
   }
+  /** Open the list from somewhere else than its own button (which is then gone): the focus goes with it. */
+  async function openImport() {
+    if (!importing) showImport()
+    await tick()
+    importPanel?.focus({ preventScroll: true })
+  }
+  // a link can open the import list (?import=1) or one workflow's card (?workflow=id): Plan's next step does
+  $effect(() => {
+    const { workflow, import: wantsImport } = route.query
+    if (!wantsImport && !(workflow && live.workflows.some((w) => w.id === workflow))) return
+    untrack(() => (wantsImport ? openImport() : openSheet(workflow)))
+    history.replaceState(null, '', '#/library') // done once: coming back doesn't open it again
+    route.query = {}
+  })
   const importedFor = (path) => live.workflows.find((w) => w.source_path === path)
   async function doImport(item) {
     busyPath = item.path
@@ -91,7 +123,8 @@
       const wf = await api.importWorkflow(item.path)
       await refreshWorkflows()
       refreshWorkflowCards()
-      toast(wf.runnable ? `${wf.title} is ready` : `${wf.title} imported, but it can’t run yet`)
+      const name = displayName(wf.title).label
+      toast(wf.runnable ? `${name} is ready` : `${name} imported, but it can’t run yet`)
     } catch (e) {
       toastError(e)
     } finally {
@@ -103,7 +136,9 @@
   function deleted() {
     const id = deleting.id
     deleting = null
-    if (open === id) open = null
+    if (open !== id) return
+    editor?.forget()
+    open = null
   }
   const missingText = (m) => (m.input ? `${m.value}` : `${m.class}`)
 </script>
@@ -111,28 +146,47 @@
 <svelte:window onkeydown={onkey} />
 
 <main class="page">
-  <div class="head"><h1>Library</h1><span class="spacer"></span><ComfyStatus /></div>
+  <div class="head sticks">
+    <h1>Library</h1>
+    <nav class="seg sections" aria-label="Library sections">
+      {#each sections as s (s.id)}
+        <a href={s.href} aria-current={section === s.id ? 'page' : undefined}>{s.label}{#if s.count !== undefined}<span class="n">{s.count}</span>{/if}</a>
+      {/each}
+    </nav>
+    <span class="spacer"></span>
+    <ComfyStatus start={!(importing && down && section === 'workflows')} />
+  </div>
 
-  <section class="stack lg">
+  <section class="stack lg" hidden={section !== 'workflows'}>
     <div class="section-head">
-      <h2>Workflows</h2>
-      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it." />
-      {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span><InfoTip text="Ready means every model file the workflow needs is on disk. Missing files means ComfyUI can't find one; add it, then press Re-check." label="What ready means" />{/if}
+      <h2 class="sr">Workflows</h2>
+      {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span>{/if}
+      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Rescan." />
       <span class="spacer"></span>
       {#if wfMissing.length}
         <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
       {/if}
-      <button class="btn" onclick={recheck} disabled={checking || down} title="Check the models again, after adding files or restarting ComfyUI">
-        <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Re-check
-      </button>
+      {#if live.workflows.length}
+        {#if down}<span class="waits" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
+        <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title="Check the model files again, after adding some or restarting ComfyUI">
+          <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
+        </button>
+      {/if}
       <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
     </div>
 
     <div class="reveal" class:open={importing}>
       <div>
-        <div class="composer" style="gap:6px">
+        <div class="composer" style="gap:6px" tabindex="-1" bind:this={importPanel} aria-label="Import a workflow" role="group">
           <h3>Saved in ComfyUI</h3>
-          {#if down}<p class="muted" style="font-size:13px">ComfyUI is offline. Importing needs it running, so it can check your model files.</p>{/if}
+          {#if down}
+            <div class="off">
+              <p class="muted">ComfyUI is offline. Importing needs it running, so it can check your model files.</p>
+              <button class="btn sm" class:primary={!live.workflows.length} onclick={startComfy} disabled={ui.starting}>
+                {#if ui.starting}<span class="spin" style="display:grid"><Icon name="loader" /></span>Starting{:else}<Icon name="play" />Start ComfyUI{/if}
+              </button>
+            </div>
+          {/if}
           {#if saved === null}
             <p class="muted">Looking for workflows…</p>
           {:else if !saved.length}
@@ -143,9 +197,9 @@
                 {@const have = importedFor(item.path)}
                 <li>
                   <span class="nm">{item.name}</span>
-                  {#if have}<span class="muted" style="font-size:12.5px">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
+                  {#if have}<span class="muted" style="font-size:var(--fs-sm)">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
                   <button class="btn sm" disabled={busyPath !== null || down} onclick={() => doImport(item)}>
-                    {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Update' : 'Import'}{/if}
+                    {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Re-import' : 'Import'}{/if}
                   </button>
                 </li>
               {/each}
@@ -157,29 +211,37 @@
 
     {#if !live.ready}
       <div class="skeleton" aria-hidden="true"></div>
+    {:else if !live.workflows.length && live.offline}
+      <!-- not known, so nothing is claimed: the banner says why -->
     {:else if !live.workflows.length}
-      <div class="empty fade-in">
-        <div class="glyph"><Icon name="box" /></div>
-        <h3>No workflows yet</h3>
-        <p>Import a workflow you saved in ComfyUI. The app keeps its own converted copy and never changes your original.</p>
-        <button class="btn primary" onclick={showImport}><Icon name="import" />Import</button>
-      </div>
+      {#if !importing}
+        <div class="empty fade-in">
+          <div class="glyph"><Icon name="box" /></div>
+          <h3>No workflows yet</h3>
+          <p>Import a workflow you saved in ComfyUI. The app keeps its own converted copy and never changes your original.</p>
+          <button class="btn primary" onclick={openImport}><Icon name="import" />Import</button>
+        </div>
+      {/if}
     {:else}
       <div class="wfgrid">
         {#each live.workflows as w (w.id)}
           {@const chip = cardChip(w.id)}
+          {@const nm = displayName(w.title)}
           <div class="wf-cell">
             <button class="wf" class:open={open === w.id} data-wf={w.id} onclick={() => openSheet(w.id)} aria-haspopup="dialog">
               <span class="cover">
-                <span class="chip-card {chip.cls ?? ''}">{#if chip.busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}{chip.text}</span>
+                <CoverBadge tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
                 {#if w.cover_image_id !== null && !broken[w.cover_image_id]}
                   <img src={api.thumbUrl(w.cover_image_id)} alt="" loading="lazy" decoding="async" onerror={() => (broken[w.cover_image_id] = true)} />
                 {:else}
                   <span class="ph"><Icon name="image" /><span>No images yet</span></span>
                 {/if}
               </span>
-              <span class="meta">
-                <span class="wf-title" title={w.title}>{w.title}</span>
+              <span class="meta" title={w.title}>
+                <span class="wf-name">
+                  <span class="wf-title">{nm.name}</span>
+                  {#if nm.variant}<span class="wf-variant">{nm.variant}</span>{/if}
+                </span>
                 <span class="sub">
                   <span class="kind">{w.kind === 'edit' ? 'Image edit' : 'Text to image'}</span>
                   <span class="spacer"></span>
@@ -191,27 +253,28 @@
                 </span>
               </span>
             </button>
-            <button class="wf-del" aria-label="Delete {w.title}" title="Delete this workflow" onclick={() => (deleting = { id: w.id, title: w.title })}><Icon name="trash" /></button>
+            <button class="wf-del" aria-label="Delete {nm.label}" title="Delete this workflow" onclick={() => (deleting = { id: w.id, title: nm.label })}><Icon name="trash" /></button>
           </div>
         {/each}
       </div>
     {/if}
   </section>
 
-  <LoraCatalogue />
+  <div hidden={section !== 'loras'}><LoraCatalogue /></div>
 
-  <Wildcards />
+  <div hidden={section !== 'wildcards'}><Wildcards bind:count={wildcardCount} /></div>
 </main>
 
 {#if open !== null && wf}
-  <div class="sheetbox" transition:fade={{ duration: 180 }}>
+  {@const nm = displayName(wf.title)}
+  <div class="sheetbox" use:modal={{ onescape: sheetEscape }} transition:fade={{ duration: 180 }}>
     <button class="sheet-scrim" tabindex="-1" aria-label="Close" onclick={closeSheet}></button>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Workflow {wf.title}">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Workflow {nm.label}">
       <div class="sheet-head">
-        <h3 title={wf.title}>{wf.title}</h3>
+        <div class="sheet-name" title={wf.title}><h3>{nm.name}</h3>{#if nm.variant}<p>{nm.variant}</p>{/if}</div>
         <span class="spacer"></span>
-        <button class="icon-btn danger" onclick={() => (deleting = { id: wf.id, title: wf.title })} aria-label="Delete {wf.title}" title="Delete this workflow"><Icon name="trash" /></button>
-        <button class="icon-btn" bind:this={closeBtn} onclick={closeSheet} aria-label="Close details"><Icon name="x" /></button>
+        <button class="icon-btn danger" onclick={() => (deleting = { id: wf.id, title: nm.label })} aria-label="Delete {nm.label}" title="Delete this workflow"><Icon name="trash" /></button>
+        <button class="icon-btn" data-focus onclick={closeSheet} aria-label="Close details"><Icon name="x" /></button>
       </div>
       {#if !wf.runnable}
         <div class="miss">
@@ -222,7 +285,7 @@
           </ul>
         </div>
       {/if}
-      <CardEditor {wf} />
+      <CardEditor bind:this={editor} {wf} onclose={() => (open = null)} />
     </div>
   </div>
 {/if}
@@ -232,6 +295,11 @@
 {/if}
 
 <style>
+  section[hidden] { display: none; } /* .stack would show it */
+  .sections { margin-left: 10px; }
+  .waits { color: var(--muted); font-size: var(--fs-sm); }
+  .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
   .imports li { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
   .imports li:first-child { border-top: 0; }
@@ -239,12 +307,12 @@
 
   .wfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
   .wf-cell { position: relative; min-width: 0; display: grid; }
-  .wf-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: rgba(10, 10, 11, 0.78); backdrop-filter: blur(6px); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
+  .wf-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
   .wf-del :global(svg.i) { width: 13px; height: 13px; }
   .wf-cell:hover .wf-del, .wf-del:focus-visible { opacity: 1; }
   .wf-del:hover, .wf-del:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
   @media (hover: none) { .wf-del { opacity: 1; } }
-  .wf { display: grid; grid-template-rows: auto auto; align-content: start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); overflow: hidden; transition: border-color 0.25s var(--ease), transform 0.15s var(--ease); }
+  .wf { display: grid; grid-template-rows: auto 1fr; align-content: start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); overflow: hidden; transition: border-color 0.25s var(--ease), transform 0.15s var(--ease); }
   .wf:hover { border-color: var(--line2); }
   .wf.open { border-color: var(--mint-line); }
   .wf:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
@@ -253,18 +321,18 @@
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); animation: fadein 0.45s var(--ease) backwards; }
   .wf:hover .cover img { transform: scale(1.03); }
   .cover::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 var(--line); pointer-events: none; }
-  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: 12.5px; background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%); }
+  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: var(--fs-sm); background: var(--ph-glow); }
   .ph :global(svg.i) { width: 22px; height: 22px; }
-  .meta { display: grid; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
-  .wf-title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the name and, under it, the variant that tells workflows apart: in full, on as many lines as it needs */
+  .meta { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
+  .wf-name { display: grid; gap: 2px; align-content: start; min-width: 0; }
+  .wf-title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+  .wf-variant { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
   .sub { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
-  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
+  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
   .state.warn { color: var(--amber); }
 
-  .miss p { color: var(--amber); font-size: 13.5px; margin-bottom: 6px; }
-  .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: 13px; }
-  .chip-card { position: absolute; top: 10px; left: 10px; z-index: 1; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: rgba(10, 10, 11, 0.78); backdrop-filter: blur(6px); border: 1px solid var(--line2); color: var(--muted); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
-  .chip-card.draft { color: var(--amber); }
-  .chip-card.ok { color: var(--mint); }
+  .miss p { color: var(--amber); font-size: var(--fs-md); margin-bottom: 6px; }
+  .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: var(--fs-md); }
 </style>

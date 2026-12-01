@@ -1,19 +1,30 @@
 // Shared live state: routing, ComfyUI health, jobs + progress from the SSE stream, toasts.
-import { api } from './api.js'
+import { api, onReach } from './api.js'
+import { displayName } from './names.js'
 
 // ---------- routing (hash) ----------
 export const route = $state({ name: 'plan', arg: null, query: {} })
 
 const titles = { plan: 'Plan', queue: 'Queue', gallery: 'Gallery', library: 'Library', how: 'How it works', settings: 'Settings', setup: 'Set up' }
+// A view is a page, a Library section, or a folder or job in the Gallery. Leaving one notes how far it was scrolled.
+history.scrollRestoration = 'manual' // the browser would put it back before the page has its content: restorePlace does it
+const places = new Map() // view -> scrollY when it was left
+let view = ''
 function parseHash() {
   const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?')
   const [name, arg] = path.split('/')
   const next = Object.hasOwn(titles, name) ? name : 'plan'
-  if (next !== route.name) scrollTo(0, 0) // a new page starts at the top, not where the last one was scrolled
+  const query = Object.fromEntries(new URLSearchParams(qs))
+  const to = [next, arg, next === 'gallery' && (query.group || query.job)].filter(Boolean).join('/')
+  if (to !== view) {
+    if (view) places.set(view, scrollY) // read now, while the old view is still on screen
+    view = to
+    scrollTo(0, 0) // a view starts at its top, unless it puts its place back
+  }
   route.name = next
   document.title = `${titles[next]} · Comfy Planner`
   route.arg = arg || null
-  route.query = Object.fromEntries(new URLSearchParams(qs))
+  route.query = query
 }
 parseHash()
 addEventListener('hashchange', parseHash)
@@ -21,30 +32,78 @@ export const go = (name, query) => {
   const qs = query ? '?' + new URLSearchParams(query) : ''
   location.hash = `#/${name}${qs}`
 }
+/** Scroll back to where this view was left, once the page is tall enough (its lists may still be arriving). Moving about
+ *  yourself in the meantime wins. */
+export function restorePlace() {
+  const y = places.get(view)
+  if (!y) return
+  const ways = ['wheel', 'pointerdown', 'keydown']
+  const stop = () => {
+    watch.disconnect()
+    clearTimeout(timer)
+    for (const type of ways) removeEventListener(type, stop)
+  }
+  const back = () => {
+    stop()
+    scrollTo(0, y)
+  }
+  const watch = new ResizeObserver(() => document.documentElement.scrollHeight - innerHeight >= y && back())
+  const timer = setTimeout(back, 1500) // a page that is shorter than it was goes as far as it can
+  for (const type of ways) addEventListener(type, stop, { passive: true })
+  watch.observe(document.body)
+}
 
 // ---------- toasts ----------
 export const toasts = $state([])
 let toastId = 0
+const timers = new Map() // toast id -> the timer that takes it away
+/** Say something at the bottom of the window. An error stays until you close it. Anything else leaves by itself (opt.ms),
+ *  but not while the pointer or the focus is on it. opt.action: { label, run }. opt.onleave runs when the toast goes
+ *  without its action having been used. Returns the toast's id. */
 export function toast(text, opt = {}) {
-  const t = { id: ++toastId, text, kind: opt.kind || 'ok', action: opt.action }
+  const kind = opt.kind || 'ok'
+  if (kind === 'err') {
+    const same = toasts.find((t) => t.kind === 'err' && t.text === text)
+    if (same) return same.id // a repeating failure is said once
+    const errors = toasts.filter((t) => t.kind === 'err')
+    if (errors.length >= 3) dismiss(errors[0].id) // never a wall of them
+  }
+  const ms = kind === 'err' ? 0 : opt.ms || (opt.action ? 6000 : 3200)
+  const t = { id: ++toastId, text, kind, ms, action: opt.action, onleave: opt.onleave }
   toasts.push(t)
-  setTimeout(() => dismiss(t.id), opt.ms || (opt.action ? 6000 : 3200))
+  releaseToast(t.id)
+  return t.id
 }
-export const toastError = (e) => toast(e?.message || String(e), { kind: 'err', ms: 6000 })
-export function dismiss(id) {
+export const toastError = (e) => toast(e?.message || String(e), { kind: 'err' })
+/** For something a page loads by itself: when the app is out of reach, the banner has already said so. */
+export const toastLoadError = (e) => e?.offline || toastError(e)
+/** Keep a toast on screen (someone is on it). */
+export const holdToast = (id) => clearTimeout(timers.get(id))
+/** Start its time again. */
+export function releaseToast(id) {
+  holdToast(id)
+  const ms = toasts.find((t) => t.id === id)?.ms
+  if (ms) timers.set(id, setTimeout(() => dismiss(id), ms))
+}
+export function dismiss(id, used = false) {
   const i = toasts.findIndex((t) => t.id === id)
-  if (i >= 0) toasts.splice(i, 1)
+  if (i < 0) return
+  const [t] = toasts.splice(i, 1)
+  holdToast(id)
+  timers.delete(id)
+  if (!used) t.onleave?.()
 }
 
 // ---------- live state ----------
 export const live = $state({
   health: null, // /api/health or null while unknown
-  jobs: [], // /api/jobs (with image_counts)
-  images: [], // finished images, newest first
+  offline: false, // the app itself can't be reached (not ComfyUI): what is on screen may be old, and empty lists mean nothing
+  jobs: [], // /api/jobs/changes (with image_counts and cover_image_id)
+  imagesStamp: 0, // goes up when images finish or are deleted, so the Gallery loads what it shows again
   workflows: [],
   options: { available: false, samplers: [], schedulers: [], loras: [] },
   config: { max_images_per_job: 16, max_images_per_request: 200, hires_default: true, card_families: [], lora_kinds: [] },
-  progress: {}, // job_id -> { idx, frac, node }
+  progress: {}, // job_id -> { idx, frac, value, max, node }: value of max are the steps of the node at work
   preview: {}, // job_id -> number of the newest step preview of the image being generated (the picture is fetched by number)
   plans: {}, // plan id -> /api/plans/{id} record (status queued|waiting|loading|planning|done|failed|cancelled; queue_position 1 = next up in the line)
   cardBuilds: {}, // 'workflow:<id>' | 'lora:<file>' -> latest build state { stage, message, ... }
@@ -63,19 +122,41 @@ export async function refreshHealth() {
     live.health = null
   }
 }
-export async function refreshJobs() {
-  try {
-    live.jobs = await api.jobs()
-  } catch {}
+// The job list arrives whole once, then as changes. One request runs at a time, so answers can't overtake each other.
+let jobsRev = '' // hand it back to get only what changed since that answer
+let jobsLast = Promise.resolve()
+let jobsNext = null // a fetch that has not started yet: calls made meanwhile share it
+let jobsWhole = false
+/** Bring the job list up to date. `whole`: take all of it again (an edit shown on screen was refused). */
+export function refreshJobs(whole = false) {
+  jobsWhole ||= whole
+  if (!jobsNext) {
+    jobsNext = jobsLast = jobsLast.then(async () => {
+      jobsNext = null
+      const since = jobsWhole ? '' : jobsRev
+      jobsWhole = false
+      try {
+        applyJobs(await api.jobChanges(since))
+      } catch {
+        if (!since) jobsRev = '' // the whole list is still owed
+      }
+    })
+  }
+  return jobsNext
+}
+function applyJobs({ rev, full, jobs, gone }) {
+  jobsRev = rev
+  if (full) live.jobs = jobs
+  else if (jobs.length || gone.length) {
+    const byId = new Map(live.jobs.map((j) => [j.id, j]))
+    for (const id of gone) byId.delete(id)
+    for (const j of jobs) byId.set(j.id, j)
+    live.jobs = [...byId.values()].sort((a, b) => a.position - b.position || a.id - b.id)
+  }
 }
 export async function refreshPlans() {
   try {
     for (const p of await api.plans(5)) live.plans[p.id] = p
-  } catch {}
-}
-export async function refreshImages() {
-  try {
-    live.images = await api.images(300)
   } catch {}
 }
 export async function refreshWorkflows() {
@@ -143,7 +224,7 @@ const debounce = (fn, ms) => {
   }
 }
 const softJobs = debounce(refreshJobs, 120)
-const softImages = debounce(refreshImages, 200)
+const softImages = debounce(() => live.imagesStamp++, 200)
 const softHealth = debounce(refreshHealth, 300)
 const softLoras = debounce(refreshLoras, 300)
 const softCards = debounce(() => {
@@ -188,6 +269,8 @@ function onEvent(ev) {
       const p = live.progress[ev.job_id] || (live.progress[ev.job_id] = { idx: ev.idx, frac: 0, node: null })
       p.idx = ev.idx
       p.frac = ev.max ? ev.value / ev.max : 0
+      p.value = ev.value
+      p.max = ev.max
       p.node = ev.node
       break
     }
@@ -203,8 +286,7 @@ function onEvent(ev) {
 }
 
 let source
-export function connect() {
-  if (source) return
+function listen() {
   source = new EventSource('/api/events')
   source.onmessage = (m) => {
     try {
@@ -213,6 +295,11 @@ export function connect() {
   }
   // EventSource reconnects by itself; re-sync everything once it does.
   source.onopen = resync
+  source.onerror = refreshHealth // a dropped stream is the first sign that the app is gone
+}
+export function connect() {
+  if (source) return
+  listen()
   // The app window suspends this page while it is hidden in the tray, so events can be missed: re-sync when it is shown.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) resync()
@@ -221,10 +308,27 @@ export function connect() {
 
 function resync() {
   refreshJobs()
-  refreshImages()
+  live.imagesStamp++
   refreshHealth()
   refreshCardBuilds()
   refreshPlans()
+}
+
+onReach((answered) => {
+  if (answered !== live.offline) return // nothing changed
+  live.offline = !answered
+  if (answered) reload()
+})
+/** The app is back (it may have been restarted): load everything the pages show again. */
+function reload() {
+  if (source?.readyState === EventSource.CLOSED) listen()
+  resync()
+  refreshWorkflows()
+  refreshWorkflowCards()
+  refreshConfig()
+  refreshOptions()
+  refreshLoras()
+  live.wildcardsStamp++
 }
 
 // ---------- first-run setup ----------
@@ -252,7 +356,7 @@ async function checkSetup() {
 
 export async function boot() {
   connect()
-  await Promise.all([refreshHealth(), refreshJobs(), refreshImages(), refreshWorkflows(), refreshOptions(), refreshConfig(), refreshCardBuilds(), refreshPlans(), refreshWorkflowCards()])
+  await Promise.all([refreshHealth(), refreshJobs(), refreshWorkflows(), refreshOptions(), refreshConfig(), refreshCardBuilds(), refreshPlans(), refreshWorkflowCards()])
   live.ready = true
   checkSetup()
   refreshLoras() // covers on the job cards; not waited for, the first scan can take a while
@@ -270,18 +374,11 @@ export const runningJobs = () => live.jobs.filter((j) => j.status === 'running')
 export const queuedJobs = () => live.jobs.filter((j) => j.status === 'queued')
 export const activeCount = () => runningJobs().length + queuedJobs().length
 
-/** Drop deleted images from the gallery now; workflow covers may have changed too. */
-export function removeImages(ids) {
-  const gone = new Set(ids)
-  live.images = live.images.filter((i) => !gone.has(i.id))
+/** Images were deleted (or may have been, in part): the Gallery, the job rows and the workflow covers catch up. */
+export function imagesDeleted() {
+  live.imagesStamp++
+  refreshJobs()
   refreshWorkflows()
-}
-
-/** First finished image per job, for thumbnails. */
-export function thumbFor(jobId) {
-  let best = null
-  for (const im of live.images) if (im.job_id === jobId && (!best || im.idx < best.idx)) best = im
-  return best
 }
 
 export const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
@@ -290,12 +387,34 @@ export const jobTitle = (job) => {
   const p = job.fields?.prompts?.value?.[0]
   return p ? clip(p, 56) : 'Untitled job'
 }
+/** The workflow's full title as imported: for tooltips. */
 export const workflowTitle = (id) => (id ? live.workflows.find((w) => w.id === id)?.title || id : 'No workflow yet')
+/** The same on one line, as it reads on screen. */
+export const workflowLabel = (id) => (id ? displayName(workflowTitle(id)).label : workflowTitle(id))
 
 export const isActivePlan = (p) => !!p && p.status !== 'done' && p.status !== 'failed' && p.status !== 'cancelled'
 /** Every planning run that is still working or waiting in the line, in the order submitted (the first is the one being worked on). */
 export const activePlans = () => Object.values(live.plans).filter(isActivePlan).sort((a, b) => a.id - b.id)
 export const blockingIssues = (job) => (job.issues ?? []).filter((i) => i.severity === 'blocking')
+
+// ---------- what the planner may use ----------
+/** A card of this status is one the planner reads: approved, or a draft when drafts are allowed. */
+export const cardUsable = (status) => status === 'approved' || (live.config.allow_draft_cards && status === 'draft')
+/** Workflows the planner can work on (runnable, with a usable card), each with what its card says it is for. */
+export const planWorkflows = () =>
+  live.workflows.flatMap((w) => {
+    const c = live.workflowCards.find((c) => c.key === w.id)
+    return w.runnable && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
+  })
+
+// ---------- prompts that are still to be written ----------
+/** The quality tags the workflow's card starts every prompt with ('' when it has none). */
+export const qualityPrefix = (workflowId) => live.workflowCards.find((c) => c.key === workflowId)?.quality_prefix ?? ''
+const bare = (s) => (s ?? '').replace(/[\s,]+/g, '').toLowerCase()
+/** Nothing of its own yet: blank, or only that prefix (spaces and commas aside). Such a prompt names no subject. */
+export const isUnwritten = (text, prefix) => !bare(text) || bare(text) === bare(prefix)
+/** Number (from 0) of the job's first unwritten prompt, or -1. A job with one can't be run. */
+export const unwrittenAt = (job) => (job.fields?.prompts?.value ?? []).findIndex((p) => isUnwritten(p, qualityPrefix(job.workflow_id)))
 
 // ---------- batches: the jobs one request made ----------
 /** Group a list of jobs for display. Jobs from one request that gave several jobs become one {batch: true, id, key, request, jobs};
@@ -338,17 +457,40 @@ export const imageTotals = (jobs) => ({
   done: jobs.reduce((n, j) => n + (j.image_counts?.done ?? 0), 0),
   total: jobs.reduce((n, j) => n + j.count, 0),
 })
-/** A batch's cover: the first finished image of its first job that has one. */
-export function batchThumb(jobs) {
-  for (const j of jobs) {
-    const t = thumbFor(j.id)
-    if (t) return t
-  }
-  return null
-}
+/** A batch's cover: the first finished image of its first job that has one (its image id, or null). */
+export const batchCover = (jobs) => jobs.find((j) => j.cover_image_id)?.cover_image_id ?? null
 
 // A "pending prefill" from the gallery ("Use as new job"), consumed by the Plan page.
 export const prefill = $state({ recipe: null })
+
+// ---------- edits not saved yet, kept while you are on another page ----------
+export const unsaved = $state({ settings: {} }) // settings changed in the form: key -> its value there
+export const cardDrafts = new Map() // 'workflow:<id>' | 'lora:<file>' -> a card as edited
+
+// ---------- deleting a card, with a way back ----------
+export const leaving = $state([]) // ids of cards taken off the screen whose Undo is still up
+/** Take a card away at once, and delete it on the server only when the Undo toast goes. Returns the toast's id.
+ *  (An app closed in that moment keeps the card.) */
+export function deleteWithUndo(job) {
+  leaving.push(job.id)
+  const back = () => {
+    const i = leaving.indexOf(job.id)
+    if (i >= 0) leaving.splice(i, 1)
+  }
+  return toast('Job deleted', {
+    action: { label: 'Undo', run: back },
+    onleave: async () => {
+      try {
+        if (live.jobs.some((j) => j.id === job.id)) await api.deleteJob(job.id) // it may be gone already: its batch was removed
+        removeJob(job.id)
+      } catch (e) {
+        toastError(e)
+        await refreshJobs()
+      }
+      back()
+    },
+  })
+}
 
 // ---------- start ComfyUI ----------
 export const ui = $state({ starting: false })
@@ -362,7 +504,8 @@ export async function startComfy() {
       if (!comfyUp()) await new Promise((res) => setTimeout(res, 1500))
     }
     if (comfyUp()) toast('ComfyUI is ready')
-    else toast(r.exit_code ? `Could not start ComfyUI: ${r.output.trim().split('\n').pop()}` : 'ComfyUI is starting, give it a moment', { kind: 'err' })
+    else if (r.exit_code) toast(`Could not start ComfyUI: ${r.output.trim().split('\n').pop()}`, { kind: 'err' })
+    else toast('ComfyUI is starting, give it a moment', { ms: 6000 })
   } catch (e) {
     toastError(e)
   } finally {
@@ -388,6 +531,10 @@ export const removeJob = (id) => {
 const wfCache = new Map()
 /** Full workflow (with slots + defaults), cached per session. */
 export function getWorkflow(id, fresh = false) {
-  if (fresh || !wfCache.has(id)) wfCache.set(id, api.workflow(id))
+  if (fresh || !wfCache.has(id)) {
+    const asked = api.workflow(id)
+    asked.catch(() => wfCache.delete(id)) // a failure isn't kept: the next call asks again
+    wfCache.set(id, asked)
+  }
   return wfCache.get(id)
 }

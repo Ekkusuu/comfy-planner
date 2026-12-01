@@ -3,6 +3,8 @@
 A batch is one request that gave 2 or more images: its jobs carry the plan's id in `jobs.batch_id`. The Gallery shows a batch as
 one folder, and also a hand-made job with more than one image. The folder's key is "b<plan id>" for a batch and "j<job id>"
 for a single job; images of any other job are shown on their own."""
+from collections import Counter
+
 from app.config import Config
 from app.db import Database
 from app.queue.jobs import JobError, JobStore
@@ -28,18 +30,28 @@ class Groups:
 
     # ---------- the gallery ----------
 
-    def gallery(self, limit: int = 100, offset: int = 0) -> dict:
-        """The gallery's top level, newest first: {"entries": [...], "total": entries, "images": finished images}.
+    def gallery(self, limit: int = 100, offset: int = 0, q: str = "", workflows: tuple[str, ...] = (), favourites: bool = False) -> dict:
+        """The gallery's top level, newest first: {"entries": [...], "total": entries, "images": finished images, "singles": the
+        entries that are single images, "workflows": {workflow id: finished images made with it}}.
         An entry is a single image ({"type": "image", **image row}) or a folder ({"type": "group", key, title, request, count,
-        cover_image_id, cover_ratio, newest}); the cover is the first favourite of the folder, else its first image."""
-        rows = self.db.rows("""SELECT i.id, i.job_id, i.idx, i.rating, i.finished_at, j.batch_id, j.count AS job_count
+        cover_image_id, cover_ratio, newest}); the cover is the first favourite of the folder, else its first image.
+        With a filter (words in `q`, `workflows`, `favourites`) there are no folders: every image that passes all of them is an
+        entry of its own."""
+        rows = self.db.rows("""SELECT i.id, i.job_id, i.idx, i.rating, i.finished_at, j.batch_id, j.count AS job_count, j.workflow_id
                                FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'done'""")
+        about = {"images": len(rows), "workflows": dict(Counter(r["workflow_id"] for r in rows if r["workflow_id"]))}
+        order = lambda r: (r["finished_at"] or "", r["id"])
+        if q.split() or workflows or favourites:
+            found = [r for r in rows if (not workflows or r["workflow_id"] in workflows) and (not favourites or r["rating"] == 1)]
+            found = sorted(self._saying(found, q), key=order, reverse=True)
+            page = [r["id"] for r in found[offset:offset + limit]]
+            full = {r["id"]: r for r in self._images(page)}
+            return {"entries": [{"type": "image", **full[i]} for i in page], "total": len(found), "singles": len(found), **about}
         folders: dict[str, list[dict]] = {}
         singles = []
         for r in rows:
             key = f"b{r['batch_id']}" if r["batch_id"] is not None else f"j{r['job_id']}" if r["job_count"] > 1 else None
             (folders.setdefault(key, []) if key else singles).append(r)
-        order = lambda r: (r["finished_at"] or "", r["id"])
         entries = [(max(map(order, members)), "group", key, members) for key, members in folders.items()]
         entries += [(order(r), "image", r["id"], r) for r in singles]
         entries.sort(key=lambda e: e[0], reverse=True)
@@ -61,7 +73,19 @@ class Groups:
             ratio = recipe["width"] / recipe["height"] if recipe.get("width") and recipe.get("height") else None
             out.append({"type": "group", "key": key, "count": len(data), "cover_image_id": covers[key]["id"], "cover_ratio": ratio,
                         "newest": newest[0], **titles[key]})
-        return {"entries": out, "total": len(entries), "images": len(rows)}
+        return {"entries": out, "total": len(entries), "singles": len(singles), **about}
+
+    def _saying(self, rows: list[dict], q: str) -> list[dict]:
+        """The images that have every word of `q` somewhere in what they say: the prompt (as sent and as written), what their job
+        is of, and the request that made it. Not case sensitive; all of them when `q` has no word."""
+        words = q.casefold().split()
+        if not words:
+            return rows
+        said = {r.pop("id"): " ".join(str(v) for v in r.values() if v).casefold() for r in self.db.rows(
+            """SELECT i.id, json_extract(i.recipe, '$.prompt') AS prompt, json_extract(i.recipe, '$.prompt_template') AS template,
+                      j.description, json_extract(j.meta, '$.request') AS request, p.request AS batch_request
+               FROM images i JOIN jobs j ON j.id = i.job_id LEFT JOIN plans p ON p.id = j.batch_id WHERE i.status = 'done'""")}
+        return [r for r in rows if all(word in said[r["id"]] for word in words)]
 
     def get(self, key: str) -> dict:
         """One folder with its finished images in the order they were planned."""
@@ -71,11 +95,11 @@ class Groups:
         images = self.db.rows(f"{IMAGE_ROWS} WHERE i.status = 'done' AND {where} ORDER BY i.job_id, i.idx", (param,))
         return {"key": key, "count": len(images), "images": images, **titles[key]}
 
-    def delete(self, key: str) -> int:
-        """Delete every finished image of a folder (files, rows, thumbnails). The jobs stay. Returns how many."""
+    async def delete(self, key: str) -> int:
+        """Delete every finished image of a folder (files to the Recycle Bin, then rows and thumbnails). The jobs stay.
+        Returns how many."""
         images = self.get(key)["images"]
-        for image in images:
-            self.store.delete_image(image["id"])
+        await self.store.delete_images(images)
         return len(images)
 
     def _recipes(self, ids: list[int]) -> list[dict]:

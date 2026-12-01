@@ -53,13 +53,14 @@ export function collapse(node, { duration = 380, gap = 8 } = {}) {
   }
 }
 
-/** Run `fn` when a pointer goes down or Escape is pressed outside `node`. */
+/** Run `fn` when a pointer goes down outside `node`, or Escape is pressed inside it. With `fn` null nothing is dismissed
+ *  and Escape goes on to whoever else wants it (a closed menu inside an overlay). */
 export function dismissable(node, fn) {
   const down = (e) => {
-    if (!node.contains(e.target)) fn(e)
+    if (!node.contains(e.target)) fn?.(e)
   }
   const key = (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && fn) {
       e.stopPropagation()
       fn(e)
     }
@@ -74,6 +75,44 @@ export function dismissable(node, fn) {
     },
   }
 }
+
+/** Report whether a line-clamped element is cutting its text off, now and whenever its size or text changes:
+ *  use:clamped={{ text, report: (cut) => … }} */
+export function clamped(node, param) {
+  const measure = () => param.report(node.scrollHeight > node.clientHeight + 1)
+  const ro = new ResizeObserver(measure)
+  ro.observe(node) // fires once at the start too
+  return {
+    update(next) { param = next; measure() },
+    destroy: () => ro.disconnect(),
+  }
+}
+
+/** Scroll an element that is not wholly in view (or sits behind a sticky head: see its scroll margin) so that it starts at
+ *  the top. */
+export function intoView(node) {
+  const { top, bottom } = node.getBoundingClientRect()
+  const clear = parseFloat(getComputedStyle(node).scrollMarginTop) || 0
+  if (top < clear || bottom > innerHeight) node.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' })
+}
+
+/** Play the .arrive entrance of an element again. */
+export function arriveAgain(node) {
+  node.classList.remove('arrive')
+  node.style.animationDelay = '120ms'
+  void node.offsetWidth // the browser has to see it without the class before the animation restarts
+  node.classList.add('arrive')
+}
+
+/** Call `load` when the element comes within a screen of the bottom of the window (also if it is there already). */
+export function nearEnd(node, load) {
+  const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && load(), { rootMargin: '0px 0px 800px' })
+  io.observe(node)
+  return { destroy: () => io.disconnect() }
+}
+
+/** Give an element the focus when it appears: the safe answer of a question that just opened. */
+export const takeFocus = (node) => node.focus({ preventScroll: true })
 
 /** Textarea that grows with its content. */
 export function autogrow(node) {

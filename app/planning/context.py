@@ -122,7 +122,9 @@ class PlanContext:
 
     @property
     def lora_files(self) -> list[str]:
-        return self.options("LoraLoaderModelOnly", "lora_name")
+        """The LoRA files ComfyUI lists, under the app's names: card keys and jobs write a subfolder with a forward slash, ComfyUI
+        on Windows with a backslash (graph.as_listed turns a job's name back before it is sent)."""
+        return [str(n).replace("\\", "/") for n in self.options("LoraLoaderModelOnly", "lora_name")]
 
     # ---------- cards ----------
 

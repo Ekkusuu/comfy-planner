@@ -11,27 +11,26 @@
   import BatchCard from '../BatchCard.svelte'
   import RequestBox from '../RequestBox.svelte'
   import PlanStatus from '../PlanStatus.svelte'
+  import PlanStart from '../PlanStart.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
+  import RunSummary from '../RunSummary.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, upsertJob, removeJob, getWorkflow, refreshJobs, refreshPlans, prefill, runningJobs, queuedJobs, activePlans, isActivePlan, blockingIssues, groupJobs, queueEntries, entryState } from '../store.svelte.js'
-  import { leave } from '../motion.js'
+  import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { leave, intoView, arriveAgain } from '../motion.js'
+  import { displayName } from '../names.js'
 
-  const drafts = $derived(live.jobs.filter((j) => j.status === 'ready' || j.status === 'draft' || j.status === 'planning'))
+  const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
   const runnable = $derived(live.workflows.filter((w) => w.runnable))
   const cards = $derived(groupJobs(drafts)) // a request that gave several jobs is one batch card
   const sideJobs = $derived(queueEntries().filter((e) => ['running', 'queued'].includes(entryState(e))).slice(0, 6))
-  // first-run hint: shown until dismissed once
-  let hint = $state(localStorage.getItem('cp.hint.how') !== '1')
-  function dismissHint() {
-    hint = false
-    localStorage.setItem('cp.hint.how', '1')
-  }
+  const plannable = $derived(planWorkflows().length > 0) // without one, the page shows the next step instead of the request box
   const maxImages = $derived(live.config.max_images_per_job)
 
   let wfs = $state({}) // full workflows by id (slots + defaults)
   $effect(() => {
+    if (live.offline) return // asked again once the app answers
     for (const id of new Set(drafts.map((j) => j.workflow_id).filter(Boolean))) {
-      if (!wfs[id]) getWorkflow(id).then((w) => (wfs[id] = w)).catch(toastError)
+      if (!wfs[id]) getWorkflow(id).then((w) => (wfs[id] = w)).catch(toastLoadError)
     }
   })
 
@@ -45,7 +44,7 @@
   const pickedWf = $derived(runnable.find((w) => w.id === pick))
   const pickedFull = $derived(pick ? wfs[pick] : null)
   $effect(() => {
-    if (pick && !wfs[pick]) getWorkflow(pick).then((w) => (wfs[pick] = w)).catch(toastError)
+    if (!live.offline && pick && !wfs[pick]) getWorkflow(pick).then((w) => (wfs[pick] = w)).catch(toastLoadError)
   })
   const neededImages = $derived(pickedFull?.slots?.input_images ?? [])
   const canCreate = $derived(!!pickedWf && !busy && (!pickedWf.kind || pickedWf.kind !== 'edit' || (neededImages.length > 0 && !!images[0])))
@@ -78,7 +77,7 @@
     f.seed = auto(d.seed ?? Math.floor(Math.random() * 1e12))
     f.loras = auto((d.loras ?? []).filter((l) => l.name).map((l) => ({ name: l.name, weight: l.weight ?? 1 })), 'the workflow’s own LoRA')
     // a new job starts from the card's quality tags, never from the sample prompt saved in the workflow
-    const prefix = live.workflowCards.find((c) => c.key === wf.id)?.quality_prefix ?? ''
+    const prefix = qualityPrefix(wf.id)
     f.prompts = auto(Array(n).fill(prefix ? `${prefix}, ` : ''))
     if (input?.length) f.input_images = { value: input, source: 'locked', reason: 'set by hand' }
     return f
@@ -88,11 +87,11 @@
     if (!canCreate) return
     busy = true
     try {
-      const wf = await getWorkflow(pick)
+      const wf = (wfs[pick] = await getWorkflow(pick))
       const job = await api.createJob({ workflow_id: pick, count, fields: defaultFields(wf, count, wf.kind === 'edit' ? images.slice(0, neededImages.length) : null) })
-      upsertJob(job)
       adding = false
       images = []
+      welcome(job, 470) // the panel folds first: the card moves up while it does
     } catch (e) {
       toastError(e)
     } finally {
@@ -102,20 +101,38 @@
 
   async function duplicate(job) {
     try {
-      const copy = await api.createJob({ workflow_id: job.workflow_id, count: job.count, fields: job.fields, description: job.description })
-      upsertJob(copy)
+      welcome(await api.createJob({ workflow_id: job.workflow_id, count: job.count, fields: job.fields, description: job.description }))
     } catch (e) {
       toastError(e)
     }
   }
-  async function remove(job) {
-    try {
-      await api.deleteJob(job.id)
-      removeJob(job.id)
-    } catch (e) {
-      toastError(e)
-      refreshJobs()
-    }
+
+  // ----- bringing a card into view: new cards go to the end of the list, often below the window -----
+  let fresh = $state(null) // { id, delay }: the card just made, whose entrance waits until the page has moved to it
+  const delayOf = (id, i) => (fresh?.id === id ? fresh.delay : 80 + i * 110)
+  /** Show a job that was just made. `wait`: time for what is above it to settle. */
+  async function welcome(job, wait = 0) {
+    fresh = { id: job.id, delay: wait + 120 }
+    upsertJob(job)
+    if (wait) await new Promise((r) => setTimeout(r, wait))
+    reveal(job.id)
+  }
+  /** Scroll to a job's card (or the batch card it is in) and put the focus on its first prompt. `again`: replay its entrance. */
+  async function reveal(id, again = false) {
+    await tick()
+    const batch = live.jobs.find((j) => j.id === id)?.batch_id
+    const card = document.querySelector(`[data-job="${id}"]`) ?? document.querySelector(`[data-batch="${batch}"]`)
+    if (!card) return
+    intoView(card)
+    if (again) arriveAgain(card)
+    ;(card.querySelector('.p .t') ?? card.querySelector('.bx-toggle, button:not(:disabled)'))?.focus({ preventScroll: true })
+  }
+  /** Delete a card, with a few seconds to take it back. From the keyboard, the focus goes to Undo (the card is gone). */
+  async function remove(job, byKeyboard) {
+    const id = deleteWithUndo(job)
+    if (!byKeyboard) return
+    await tick()
+    document.querySelector(`[data-toast="${id}"] .act`)?.focus()
   }
 
   // ----- "Use as new job" from the gallery -----
@@ -129,8 +146,8 @@
       if (wf.slots.hires && r.hires != null) f.hires = auto(!!r.hires, 'from the image’s recipe')
       f.loras = auto(r.loras ?? [], 'from the image’s recipe')
       f.prompts = auto([r.prompt ?? ''], 'from the image’s recipe')
-      const job = await api.createJob({ workflow_id: r.workflow_id, count: 1, fields: f })
-      upsertJob(job)
+      wfs[r.workflow_id] = wf
+      welcome(await api.createJob({ workflow_id: r.workflow_id, count: 1, fields: f }))
       toast('Added to Plan')
     } catch (e) {
       toastError(e)
@@ -145,8 +162,7 @@
   })
 
   // ----- run -----
-  const complete = (j) => (j.fields.prompts?.value ?? []).every((p) => p.trim())
-  const canRun = (j) => j.status === 'ready' && !blockingIssues(j).length && complete(j)
+  const canRun = (j) => j.status === 'ready' && !blockingIssues(j).length && unwrittenAt(j) < 0
   const runnableDrafts = $derived(drafts.filter(canRun))
   const total = $derived(runnableDrafts.reduce((n, j) => n + j.count, 0))
   let running = $state(false)
@@ -164,21 +180,29 @@
       running = false
     }
   }
-  async function runBatch(batch) {
-    try {
-      const r = await api.queueBatch(batch.id)
-      await refreshJobs()
-      toast(`${r.queued} ${r.queued === 1 ? 'job' : 'jobs'} queued${r.skipped ? `, ${r.skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
-    } catch (e) {
-      toastError(e)
-      refreshJobs()
+  /** Run all of a batch: only the jobs the card counted as ready go to the queue (the others still need a prompt or a fix). */
+  async function runBatch(batch, ready) {
+    const skippedBefore = batch.jobs.length - ready.length
+    let queued = 0
+    let failed
+    for (const j of ready) {
+      try {
+        upsertJob(await api.queueJob(j.id))
+        queued++
+      } catch (e) {
+        failed = e
+      }
     }
+    if (failed) toastError(failed)
+    await refreshJobs()
+    const skipped = skippedBefore + ready.length - queued
+    if (queued) toast(`${queued} ${queued === 1 ? 'job' : 'jobs'} queued${skipped ? `, ${skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
   }
-  async function removeBatch(batch) {
+  async function deleteBatch(batch) {
     try {
       const r = await api.deleteBatch(batch.id)
       await refreshJobs()
-      toast(`${r.deleted} ${r.deleted === 1 ? 'card' : 'cards'} removed`)
+      toast(`${r.deleted} ${r.deleted === 1 ? 'job' : 'jobs'} deleted`)
     } catch (e) {
       toastError(e)
       refreshJobs()
@@ -209,8 +233,9 @@
   const working = $derived(shown.filter((p) => !inLine(p))) // full status: being worked on, or finished
   const waiting = $derived(shown.filter(inLine).sort((a, b) => a.queue_position - b.queue_position))
   const planning = $derived(activePlans().length > 0)
-  let box
-  const lastRequests = {} // plan id -> { request, images } of a request that goes back into the box if the plan fails
+  let box = $state() // the request box, while it is shown
+  const sent = {} // plan id -> { request, workflowId, images } of the requests made here, in case one fails
+  const restored = new Set() // plans whose request went back into the box
 
   function track(id) {
     if (!tracked.includes(id)) tracked.push(id)
@@ -223,15 +248,41 @@
     if (!live.plans[p.id] || isActivePlan(live.plans[p.id])) live.plans[p.id] = p
     track(p.id)
   }
-  async function startPlan(request, workflowId, images) {
+  /** Send a request to be planned. Returns the plan, or null when the app refused it (the reason is said). */
+  async function send(was) {
     try {
-      const p = await api.plan(request, workflowId, images)
-      lastRequests[p.id] = { request, images }
+      const p = await api.plan(was.request, was.workflowId, was.images)
+      sent[p.id] = was
       show(p)
-      return live.plans[p.id].status !== 'failed' // failed already: the text stays in the box
+      return live.plans[p.id]
     } catch (e) {
       toastError(e)
-      return false
+      return null
+    }
+  }
+  async function startPlan(request, workflowId, images) {
+    const p = await send({ request, workflowId, images })
+    return !!p && p.status !== 'failed' // failed already: the text stays in the box
+  }
+  /** The jobs a plan made or planned that are cards here. */
+  const cardsOf = (p) => drafts.filter((j) => p.job_ids?.includes(j.id))
+  /** What "Retry" does after a failed plan, or null when it can't be repeated from here. Cards the plan left unplanned are
+   *  planned again; a request that made no cards is sent again. */
+  function retryOf(p) {
+    const unplanned = cardsOf(p).filter((j) => j.status === 'draft')
+    const was = sent[p.id]
+    if (unplanned.length && p.kind !== 'tweak') {
+      return async () => {
+        if (!(await replan(unplanned))) return
+        if (was) box?.clear(was.request) // the cards carry the request now: the same words must not be planned twice
+        dismiss(p.id)
+      }
+    }
+    if (p.kind !== 'plan' || !was) return null
+    return async () => {
+      box?.clear(was.request) // it goes back there if the plan fails again
+      if (await send(was)) dismiss(p.id)
+      else box?.restore(was.request, was.images)
     }
   }
   /** Re-plan one job, or every job that can be (locked fields stay either way). */
@@ -240,9 +291,11 @@
       const p = jobs.length === 1 ? await api.replanJob(jobs[0].id) : await api.replan(jobs.map((j) => j.id))
       for (const j of jobs) upsertJob({ ...j, status: 'planning' })
       show(p)
+      return true
     } catch (e) {
       toastError(e)
       refreshJobs()
+      return false
     }
   }
   // plans that are working or waiting (also ones started in another window or before a reload) are shown
@@ -252,10 +305,10 @@
   // a request that failed goes back into the box, so fixing the cause and pressing Plan again is one step
   $effect(() => {
     for (const p of shown) {
-      const sent = lastRequests[p.id]
-      if (p.status === 'failed' && p.kind === 'plan' && sent) {
-        delete lastRequests[p.id]
-        box?.restore(sent.request, sent.images)
+      const was = sent[p.id]
+      if (p.status === 'failed' && p.kind === 'plan' && was && !restored.has(p.id)) {
+        restored.add(p.id)
+        box?.restore(was.request, was.images)
       }
     }
   })
@@ -265,11 +318,19 @@
     const t = setInterval(refreshPlans, 2000)
     return () => clearInterval(t)
   })
-  // a finished plan's summary fades after a while; a failed or stopped one stays until dismissed
+  // a finished plan's summary fades after a while, but not while the pointer or the focus is on it; a failed or stopped one
+  // stays until dismissed
   const fades = new Map() // plan id -> timer
+  const fadeSoon = (id) => fades.set(id, setTimeout(() => { fades.delete(id); dismiss(id) }, 15000))
+  const hold = (id) => clearTimeout(fades.get(id))
+  function release(p, node) {
+    if (p.status !== 'done' || node.matches(':hover') || node.contains(document.activeElement)) return
+    hold(p.id)
+    fadeSoon(p.id)
+  }
   $effect(() => {
     for (const p of shown) {
-      if (p.status === 'done' && !fades.has(p.id)) fades.set(p.id, setTimeout(() => { fades.delete(p.id); dismiss(p.id) }, 15000))
+      if (p.status === 'done' && !fades.has(p.id)) fadeSoon(p.id)
     }
   })
   onMount(() => () => fades.forEach(clearTimeout))
@@ -293,36 +354,41 @@
 
 <main class="page with-side">
   <div class="head"><h1>Plan</h1><span class="spacer"></span><ComfyStatus /></div>
+  <RunSummary />
 
   <div class="col">
-    {#if hint}
-      <div class="how-hint" out:leave>
-        <Icon name="book" />
-        <p>New here? Approve a workflow card in the Library, choose that workflow below, describe what you want, and run the jobs the LLM plans on it. <a href="#/how">See how it works</a></p>
-        <button class="icon-btn sm" onclick={dismissHint} aria-label="Dismiss this hint"><Icon name="x" /></button>
-      </div>
+    {#if plannable || !live.ready}
+      <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
+    {:else if !live.offline}
+      <PlanStart primary={total === 0} compact={drafts.length > 0} onadd={runnable.length && !drafts.length && !adding ? openPanel : null} />
     {/if}
-    <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
     <div class="plans">
       {#each working as p (p.id)}
-        <div out:leave><PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} /></div>
+        {@const made = cardsOf(p)}
+        <div out:leave role="presentation" onpointerenter={() => hold(p.id)} onfocusin={() => hold(p.id)}
+          onpointerleave={(e) => release(p, e.currentTarget)} onfocusout={(e) => { const node = e.currentTarget; setTimeout(() => node.isConnected && release(p, node)) }}>
+          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} jobs={made.length}
+            onshow={() => reveal(made[0].id, true)} onretry={p.status === 'failed' ? retryOf(p) : null} />
+        </div>
       {/each}
       {#each waiting as p (p.id)}
         <div out:leave><QueuedPlan plan={p} oncancel={() => stopPlan(p)} /></div>
       {/each}
     </div>
 
+    <!-- one block, so that an absent heading or a folded panel leaves no gap of its own behind -->
+    <div class="jobs">
     {#if drafts.length || adding}
-      <div class="section-head">
+      <div class="section-head sticks">
         <h2>Jobs</h2>
-        <InfoTip title="Jobs" text="A job is a workflow plus how many images you want and a prompt for each. Plan makes them from your request on the workflow you chose, or you can add one by hand. Run sends the ready ones to the queue, where ComfyUI makes them one at a time." />
+        <InfoTip title="Jobs" text="A job is a workflow plus how many images you want and a prompt for each. Plan makes them from your request, or you can add one by hand; Run sends them to the queue. Grey chips were chosen by the LLM or are the workflow’s defaults. Mint chips with a lock are yours: change a chip and it locks, and a re-plan leaves it alone. Click the lock to hand it back." />
         <span class="spacer"></span>
         {#if replannable.length}
           <button class="btn" onclick={() => replan(replannable)} title="Plan every job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan all</button>
         {/if}
         <button class="btn" id="add-job" onclick={() => (adding ? (adding = false) : openPanel())} aria-expanded={adding}><Icon name={adding ? 'x' : 'plus'} />{adding ? 'Close' : 'Add job by hand'}</button>
         {#if total > 0}
-          <button class="btn primary" onclick={runAll} disabled={running}><Icon name="play" />Run {total} {total === 1 ? 'image' : 'images'}</button>
+          <button class="btn primary" onclick={runAll} disabled={running}><Icon name="play" />Run all ({total} {total === 1 ? 'image' : 'images'})</button>
         {/if}
       </div>
     {/if}
@@ -332,7 +398,7 @@
         <div class="composer">
           {#if runnable.length}
             <div class="stack" style="gap:10px">
-              <div class="pick-head"><h3>Workflow</h3><InfoTip text="The workflow is the recipe ComfyUI follows. Pick one marked ready; each has its own look and settings, described by its card in the Library." label="About workflows" />{#if pickedWf}<span class="picked" title={pickedWf.title}>{pickedWf.title}</span>{/if}</div>
+              <div class="pick-head"><h3>Workflow</h3>{#if pickedWf}<span class="picked" title={pickedWf.title}>{displayName(pickedWf.title).label}</span>{/if}</div>
               <WorkflowPicker workflows={runnable} value={pick} onchange={(id) => { if (id !== pick) { pick = id; images = [] } }} />
               {#if notReady}<p class="hint">{notReady} {notReady === 1 ? 'workflow isn’t' : 'workflows aren’t'} ready to run. <a href="#/library">See why in Library</a></p>{/if}
             </div>
@@ -350,7 +416,7 @@
                 <input type="number" min="1" max={maxImages} aria-label="Images" bind:value={count} onchange={() => (count = Math.min(Math.max(Math.round(Number(count) || 1), 1), maxImages))} />
                 <button aria-label="More images" disabled={count >= maxImages} onclick={() => (count = Math.min(maxImages, count + 1))}><Icon name="plus" /></button>
               </div>
-              <span class="muted">{count === 1 ? 'image' : 'images'}</span><InfoTip text="How many images this job makes. Each one gets its own prompt, and you can write them after you create the job." label="About image count" />
+              <span class="muted">{count === 1 ? 'image' : 'images'}</span>
               <span class="spacer"></span>
               <button class="btn" onclick={create} disabled={!canCreate}>{busy ? 'Creating' : 'Create job'}</button>
             </div>
@@ -362,6 +428,7 @@
       </div>
     </div>
 
+    <div class="list">
     {#if !live.ready}
       <div class="skeleton" aria-hidden="true"></div>
     {:else if drafts.length}
@@ -370,16 +437,16 @@
           {#if card.batch}
             {@const planId = planOf(card)}
             <div class="card-slot" out:leave>
-              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} onremoveall={removeBatch}
+              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} ondeleteall={deleteBatch}
                 onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
             </div>
           {:else}
             {@const job = card.job}
             <div class="card-slot" out:leave>
               {#if wfs[job.workflow_id]}
-                <JobCard {job} wf={wfs[job.workflow_id]} delay={80 + i * 110} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={wfs[job.workflow_id]} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else if !job.workflow_id}
-                <JobCard {job} wf={null} delay={80 + i * 110} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={null} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else}
                 <div class="skeleton"></div>
               {/if}
@@ -387,18 +454,21 @@
           {/if}
         {/each}
       </div>
-    {:else if !adding}
+    {:else if !adding && !live.offline && plannable}
       <div class="empty fade-in">
         <div class="glyph"><Icon name="plan" /></div>
         <h3>No jobs yet</h3>
-        <p>Choose a workflow and describe what you want in the box above, then press Plan. Or build a job yourself: pick a workflow and how many images, then write a prompt for each.</p>
+        <p>Describe what you want in the box above and press Plan. The jobs appear here for you to check and run.</p>
         <button class="btn" onclick={openPanel}><Icon name="plus" />Add job by hand</button>
+        <a class="how" href="#/how">How it works</a>
       </div>
     {/if}
+    </div>
+    </div>
   </div>
 
   <aside class="side" aria-label="Queue">
-    <h2>Queue</h2>
+    {#if sideJobs.length || !live.offline}<h2>Queue</h2>{/if}
     {#if sideJobs.length}
       <div class="group">
         {#each sideJobs as entry (entry.key)}
@@ -410,13 +480,17 @@
         {/each}
       </div>
       <a class="side-link" href="#/queue">Open queue</a>
-    {:else}
-      <p class="muted" style="font-size:13px">Nothing running. Jobs you run show up here.</p>
+    {:else if !live.offline}
+      <p class="muted" style="font-size:var(--fs-sm)">Nothing running. Jobs you run show up here.</p>
     {/if}
   </aside>
 </main>
 
 <style>
   .plans { display: grid; gap: 8px; }
-  .plans:empty { display: none; }
+  .plans:not(:has(> *)) { display: none; }
+  .jobs > .reveal > div > :global(.composer) { margin: 28px 0 2px; }
+  .jobs > .section-head ~ .list { margin-top: 28px; }
+  /* nothing at all in it (the next step stands in for the request box): no gap for it either */
+  .jobs:not(:has(.section-head, .list > *, .reveal.open)) { display: none; }
 </style>

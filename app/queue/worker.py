@@ -5,7 +5,7 @@ import time
 from datetime import date
 
 from app.comfy.client import ComfyError, ComfyInterrupted, ComfyUnreachable
-from app.comfy.graph import GraphError, build_graph, negative_text
+from app.comfy.graph import GraphError, as_listed, build_graph, negative_text
 from app.config import Config
 from app.events import EventBus
 from app.library.workflows import WorkflowLibrary
@@ -131,6 +131,7 @@ class QueueWorker:
         self._emit("job", job_id=job["id"], status="running")
         wf = self.library.get(job["workflow_id"])
         api_graph = self.library.get_graph(job["workflow_id"])
+        listed = await self._lora_names() if any(i["recipe"].get("loras") for i in job["images"]) else []
         for image in job["images"]:
             fresh = self.store.get_job(job["id"], images=False)
             if fresh["status"] != "running":
@@ -138,7 +139,7 @@ class QueueWorker:
             if image["status"] != "pending":
                 continue
             await self._gpu_ready()
-            if not await self._run_image(job, image, wf, api_graph):
+            if not await self._run_image(job, image, wf, api_graph, listed):
                 self.store.requeue_job(job["id"])   # ComfyUI went away: try again later
                 self._emit("job", job_id=job["id"], status="queued")
                 return
@@ -155,7 +156,15 @@ class QueueWorker:
             if self._released.is_set():
                 return
 
-    async def _run_image(self, job: dict, image: dict, wf: dict, api_graph: dict) -> bool:
+    async def _lora_names(self) -> list[str]:
+        """The LoRA files as ComfyUI lists them ([] when it can't say: running the image then reports why)."""
+        try:
+            info = await self.comfy.object_info()
+        except ComfyError:
+            return []
+        return info.get("LoraLoaderModelOnly", {}).get("input", {}).get("required", {}).get("lora_name", [[]])[0]
+
+    async def _run_image(self, job: dict, image: dict, wf: dict, api_graph: dict, listed: list[str]) -> bool:
         """Generate one image. Returns False if ComfyUI is unreachable (image goes back to pending)."""
         store, job_id = self.store, job["id"]
         recipe = image["recipe"]
@@ -164,7 +173,8 @@ class QueueWorker:
         self.current = {"job_id": job_id, "image_id": image["id"], "idx": image["idx"], "prompt_id": None}
         self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="running")
         try:
-            graph = build_graph(api_graph, wf["slots"], recipe, self.config.safety_negative)
+            sent = {**recipe, "loras": as_listed(recipe.get("loras") or [], listed)}     # the stored recipe keeps our names
+            graph = build_graph(api_graph, wf["slots"], sent, self.config.safety_negative)
             recipe = {**recipe, "negative_sent": negative_text(wf["slots"], recipe, self.config.safety_negative) if wf["slots"].get("negative") else None}
             self._run_task = asyncio.ensure_future(self.comfy.run(graph, lambda e: self._on_event(job_id, image, e),
                                                          lambda data: self._on_preview(job_id, data)))

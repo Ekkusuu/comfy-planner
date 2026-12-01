@@ -11,6 +11,7 @@ from app.comfy.slots import detect_slots
 from app.config import Config
 from app.db import Database
 from app.events import EventBus
+from app.library import trash
 from app.library.workflows import WorkflowLibrary
 from app.planning import content_safety
 from app.queue.jobs import JobStore
@@ -47,6 +48,35 @@ def graphs(oi) -> dict:
 @pytest.fixture(scope="session")
 def slot_maps(graphs) -> dict:
     return {n: detect_slots(g) for n, g in graphs.items()}
+
+
+class FakeRecycleBin:
+    """Stands in for trash.trash_files in every test: it records the files and removes them, but only inside the test's
+    temp folder. `fail_on` names a file that Windows would refuse."""
+
+    def __init__(self, root: Path):
+        self.root, self.moved, self.fail_on = root, [], None
+
+    def __call__(self, paths):
+        done = []
+        for path in map(Path, paths):
+            assert self.root in path.parents, f"a test tried to move {path}"
+            if path.name == self.fail_on:
+                error = trash.TrashError(f"{path.name} could not be moved to the Recycle Bin.")
+                error.moved = done
+                raise error
+            path.unlink()
+            done.append(path)
+            self.moved.append(path)
+        return done
+
+
+@pytest.fixture(autouse=True)
+def recycle_bin(tmp_path, monkeypatch) -> FakeRecycleBin:
+    """No test may reach the real Recycle Bin."""
+    fake = FakeRecycleBin(tmp_path)
+    monkeypatch.setattr(trash, "trash_files", fake)
+    return fake
 
 
 class FakeComfy:

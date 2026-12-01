@@ -278,7 +278,8 @@ class PlanRunner:
             message = f"Unexpected error: {type(e).__name__}"
             log.error("planning crashed", exc_info=e)
         self._fail_open_jobs(plan_id, message)
-        self._set(plan_id, "failed", message, error=message, timings=timings)
+        self._set(plan_id, "failed", message, error=message, timings=timings,
+                  error_kind="server" if isinstance(e, LlmServerError) else None)
 
     def _summary(self, plan_id: int, start: str) -> str:
         """"Cancelled: 37 of 100 jobs planned" for the jobs this run made."""

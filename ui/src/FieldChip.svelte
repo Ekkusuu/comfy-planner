@@ -2,6 +2,8 @@
   // One job setting as a chip. Click opens a small editor; saving locks the value (mint), the lock icon unlocks it.
   import Icon from './Icon.svelte'
   import LoraCover from './LoraCover.svelte'
+  import LoraChooser from './LoraChooser.svelte'
+  import { displayName } from './names.js'
   import { pop, dismissable } from './motion.js'
 
   let {
@@ -15,13 +17,15 @@
     ghost = false,
     flag = false, // a clamp note or an issue sits on this field
     wide = false,
-    options = [], // select / lora-add
+    options = [], // select
+    family = null, // lora-add: the workflow's model family
+    taken = [], // lora-add: the LoRAs the job has
     min = 0, max = 100, step = 1,
     sizes = [],
     onsave, // (value, lock) => void
     onunlock, // () => void
     onremove, // lora only
-    entryOf = () => undefined, // lora, lora-add: file name -> the Library's entry for it (its cover)
+    entryOf = () => undefined, // lora: file name -> the Library's entry for it (its cover)
   } = $props()
 
   let open = $state(false)
@@ -38,9 +42,9 @@
     lock = lockable ? true : false
     if (type === 'size') d = { w: value?.width ?? '', h: value?.height ?? '' }
     else if (type === 'lora') d = { weight: value.weight }
-    else if (type === 'lora-add') d = { name: options[0] ?? '', weight: 0.8 }
+    else if (type === 'lora-add') d = { name: '', weight: 0.8 }
     else d = { v: value ?? '' }
-    right = wrap.getBoundingClientRect().left + 280 > innerWidth - 12
+    right = wrap.getBoundingClientRect().left + (type === 'lora-add' ? 336 : 280) > innerWidth - 12
     open = true
   }
   function close() {
@@ -66,8 +70,8 @@
       v = { name: value.name, weight: Number(d.weight) }
       if (!Number.isFinite(v.weight)) return
     } else if (type === 'lora-add') {
-      if (!String(d.name).trim()) return
-      v = { name: String(d.name).trim(), weight: Number(d.weight) || 0.8 }
+      if (!d.name) return
+      v = { name: d.name, weight: Number(d.weight) || 0.8 }
     }
     open = false
     onsave(v, lock)
@@ -95,7 +99,7 @@
   {/if}
 
   {#if open}
-    <div class="pop" class:right transition:pop role="dialog" aria-label="Edit {label || display}">
+    <div class="pop" class:right class:wide={type === 'lora-add'} transition:pop role="dialog" aria-label={type === 'lora-add' ? 'Add a LoRA' : `Edit ${label || display}`}>
     <form class="popform" use:focusFirst onsubmit={save}>
       {#if type === 'number' || type === 'count'}
         <label class="lbl-row"><span>{type === 'count' ? 'Images in this job' : label}</span>
@@ -119,26 +123,10 @@
         <div class="lbl-row"><span>Custom</span>
           <div class="pair"><input class="field num" type="number" min="64" max="4096" step="8" aria-label="Width" bind:value={d.w} />×<input class="field num" type="number" min="64" max="4096" step="8" aria-label="Height" bind:value={d.h} /></div></div>
       {:else if type === 'lora'}
-        <h4>{value.name}</h4>
+        <h4 title={value.name}>{displayName(value.name).name}</h4>
         <label class="lbl-row"><span>Weight</span><input class="field num" type="number" min="-2" max="2" step="0.05" bind:value={d.weight} /></label>
       {:else if type === 'lora-add'}
-        {#if options.length}
-          <fieldset class="lpick">
-            <legend>LoRA</legend>
-            <div class="lpick-list">
-              {#each options as o (o)}
-                <label class="lpick-row" class:on={d.name === o}>
-                  <input class="sr" type="radio" name="lora-pick" value={o} bind:group={d.name} />
-                  <span class="lcm lcm-lg"><LoraCover entry={entryOf(o)} /></span>
-                  <span class="lpick-name" title={o}>{o.replace(/\.(safetensors|ckpt|pt)$/i, '')}</span>
-                </label>
-              {/each}
-            </div>
-          </fieldset>
-        {:else}
-          <label class="lbl-row"><span>LoRA</span>
-            <input class="field" placeholder="file name.safetensors" bind:value={d.name} spellcheck="false" /></label>
-        {/if}
+        <LoraChooser {family} {taken} bind:value={d.name} />
         <label class="lbl-row"><span>Weight</span><input class="field num" type="number" min="-2" max="2" step="0.05" bind:value={d.weight} /></label>
       {/if}
 
@@ -148,7 +136,7 @@
         {/if}
         <span class="spacer"></span>
         {#if type === 'lora'}<button type="button" class="btn sm danger" onclick={() => { open = false; onremove() }}>Remove</button>{/if}
-        <button type="submit" class="btn sm">{type === 'lora-add' ? 'Add' : 'Save'}</button>
+        <button type="submit" class="btn sm" disabled={type === 'lora-add' && !d.name}>{type === 'lora-add' ? 'Add' : 'Save'}</button>
       </div>
     </form>
     </div>
@@ -159,17 +147,7 @@
   .popform { display: grid; gap: 12px; }
   .chip.ghost { background: transparent; color: var(--muted); padding: 0 8px; }
   .chip.ghost:hover, .chip.ghost.open { background: var(--raised); color: var(--text); }
-  .lcm { position: relative; flex: none; width: 20px; height: 20px; border-radius: 5px; overflow: hidden; margin-left: -4px; box-shadow: 0 0 0 1px var(--line2); }
+  .lcm { position: relative; flex: none; width: 20px; height: 20px; border-radius: var(--r-xs); overflow: hidden; margin-left: -4px; box-shadow: 0 0 0 1px var(--line2); }
   .lcm :global(svg.i) { width: 12px; height: 12px; }
-  .lcm-lg { width: 30px; height: 30px; margin-left: 0; }
-  .lcm-lg :global(svg.i) { width: 16px; height: 16px; }
-  .lpick { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; }
-  .lpick legend { padding: 0; margin-bottom: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
-  .lpick-list { display: grid; gap: 2px; max-height: 220px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
-  .lpick-row { display: flex; align-items: center; gap: 10px; padding: 3px 6px; border-radius: var(--r-md); border: 1px solid transparent; cursor: pointer; font-size: 13px; }
-  .lpick-row:hover { background: var(--raised); }
-  .lpick-row.on { background: var(--mint-dim); border-color: var(--mint-line); }
-  .lpick-row:has(input:focus-visible) { outline: 2px solid var(--mint); outline-offset: 1px; }
-  .lpick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .flag { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; margin-left: -1px; }
 </style>

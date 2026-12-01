@@ -1,11 +1,12 @@
 <script>
+  import { tick } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
   import QueueRow from '../QueueRow.svelte'
   import BatchRow from '../BatchRow.svelte'
   import { api } from '../api.js'
-  import { live, go, toastError, upsertJob, refreshJobs, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, upsertJob, refreshJobs, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
 
   // Rows: a single job, or one row for the jobs of a batch (a request that gave several jobs). A batch sits in the section its
   // state belongs to: running if any job runs, queued if any waits, otherwise done (all done) or failed/cancelled.
@@ -42,6 +43,32 @@
     } catch (err) { toastError(err) }
   }
 
+  // ----- the section heads: clear every done row, retry every job that failed (cancelled ones were your choice) -----
+  const failedJobs = $derived(problems.flatMap(jobsOf).filter((j) => j.status === 'failed'))
+  const countJobs = (n) => `${n} ${n === 1 ? 'job' : 'jobs'}`
+  let sweeping = $state(false)
+  async function sweep(items, act, said) {
+    sweeping = true
+    let done = 0
+    try {
+      for (const item of items) {
+        await act(item)
+        done++
+      }
+      toast(said)
+    } catch (err) {
+      toastError(err)
+    }
+    await refreshJobs()
+    sweeping = false
+    await tick()
+    // the section, and the button pressed, may be gone: go on from the first thing left to press
+    if (done && document.activeElement === document.body) document.querySelector('main button:not(:disabled), main a.btn')?.focus()
+  }
+  const clearDone = () => sweep([...done], (e) => (e.batch ? api.clearBatch(e.id) : api.clearJob(e.job.id)),
+    `${countJobs(done.flatMap(jobsOf).length)} cleared. The images stay in the Gallery.`)
+  const retryFailed = () => sweep([...failedJobs], (j) => api.retryJob(j.id, 'failed'), `${countJobs(failedJobs.length)} back in the queue`)
+
   // ----- reorder queued rows: arrows or drag. A batch moves with all of its queued jobs. -----
   const queuedIds = (e) => jobsOf(e).filter((j) => j.status === 'queued').map((j) => j.id)
   async function reorder(list) {
@@ -49,10 +76,14 @@
     // optimistic: give the rows their new positions now
     ids.forEach((id, n) => { const j = live.jobs.find((x) => x.id === id); if (j) j.position = n + 1 })
     live.jobs.sort((a, b) => a.position - b.position || a.id - b.id)
+    let refused = false
     try {
       await api.setOrder(ids)
-    } catch (err) { toastError(err) }
-    refreshJobs()
+    } catch (err) {
+      refused = true
+      toastError(err)
+    }
+    refreshJobs(refused) // a refused order is still on screen: only the whole list puts it right
   }
   function move(e, delta) {
     const list = [...queued]
@@ -81,10 +112,35 @@
     ondragend: () => (dragKey = overKey = null),
   })
   const openInGallery = (job) => go('gallery', { job: job.id })
+
+  // ----- pause and resume: entered from the page head, left from the banner under it -----
+  let pauseBtn = $state()
+  let resumeBtn = $state()
+  let switching = $state(false)
+  async function setPaused(on) {
+    switching = true
+    try {
+      const state = await (on ? api.pauseQueue() : api.resumeQueue())
+      if (live.health) live.health.queue = state
+    } catch (err) {
+      toastError(err)
+    } finally {
+      switching = false
+      await tick()
+      ;(paused ? resumeBtn : pauseBtn)?.focus() // the button just pressed is gone: its opposite takes the focus
+    }
+  }
 </script>
 
 <main class="page">
-  <div class="head"><h1>Queue</h1><span class="spacer"></span><ComfyStatus /></div>
+  <div class="head">
+    <h1>Queue</h1>
+    <span class="spacer"></span>
+    {#if !paused && (running.length || queued.length)}
+      <button class="btn sm" bind:this={pauseBtn} onclick={() => setPaused(true)} disabled={switching} title="The running job finishes. Nothing new starts until you resume."><Icon name="pause" />Pause queue</button>
+    {/if}
+    <ComfyStatus start={!down} />
+  </div>
 
   {#if down}
     <div class="banner" role="alert">
@@ -97,28 +153,34 @@
     <div class="banner"><Icon name="alert" /><div class="tx"><b>Paused for planning.</b><span>The local LLM is using the GPU. The queue continues when it has been unloaded.</span></div><InfoTip text="Your graphics card can run the planning LLM or ComfyUI, not both. The queue waits while the LLM plans, then carries on by itself." label="Why is the queue held?" /></div>
   {/if}
   {#if paused}
-    <div class="banner"><Icon name="alert" /><div class="tx"><b>The queue is paused.</b></div><InfoTip text="Nothing new starts while the queue is paused. Your jobs stay in order and wait." label="About the paused queue" /></div>
+    <div class="banner" role="status">
+      <Icon name="alert" />
+      <div class="tx"><b>The queue is paused.</b><span>{running.length ? 'The running job finishes. Nothing new starts until you resume.' : 'Nothing new starts until you resume. Your jobs keep their order.'}</span></div>
+      <button class="btn primary" bind:this={resumeBtn} onclick={() => setPaused(false)} disabled={switching}><Icon name="play" />Resume queue</button>
+    </div>
   {/if}
 
   {#if !live.ready}
     <div class="skeleton" aria-hidden="true"></div>
   {:else if empty}
+    {#if !live.offline}
     <div class="empty fade-in">
       <div class="glyph"><Icon name="queue" /></div>
       <h3>Nothing in the queue</h3>
       <p>Jobs you run from Plan wait here, and finished ones stay for reference.</p>
-      <a class="btn primary" href="#/plan"><Icon name="plan" />Go to Plan</a>
+      <a class="btn" class:primary={!paused} href="#/plan"><Icon name="plan" />Go to Plan</a>
     </div>
+    {/if}
   {:else}
     {#if running.length}
       <section class="q-full">
-        <div class="section-head"><h2>Running</h2><InfoTip text="ComfyUI makes one job at a time. The bar shows progress through the current image. A batch is one row: open it to see its jobs, cancel stops the rest of it." label="About running jobs" /></div>
+        <div class="section-head"><h2>Running</h2></div>
         {#each running as entry (entry.key)}
           <div class="q-stage">
             {#if entry.batch}
               <BatchRow batch={entry} full stage oncancel={cancel} onopen={openInGallery} />
             {:else}
-              <QueueRow job={entry.job} full stage oncancel={() => cancel(entry)} />
+              <QueueRow job={entry.job} full stage oncancel={() => cancel(entry)} onopen={openInGallery} />
             {/if}
           </div>
         {/each}
@@ -140,7 +202,11 @@
 
     {#if done.length}
       <section class="q-full">
-        <div class="section-head"><h2>Done</h2><span class="n">{done.length}</span><InfoTip text="X clears a job or a whole batch from this list. Its images stay in the Gallery." label="About clearing done jobs" /></div>
+        <div class="section-head">
+          <h2>Done</h2><span class="n">{done.length}</span>
+          <span class="spacer"></span>
+          <button class="btn sm" onclick={clearDone} disabled={sweeping}><Icon name="x" />Clear done</button>
+        </div>
         {#each done as entry (entry.key)}
           {#if entry.batch}
             <BatchRow batch={entry} full onclear={clear} onopen={openInGallery} />
@@ -153,7 +219,13 @@
 
     {#if problems.length}
       <section class="q-full">
-        <div class="section-head"><h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that failed. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" /></div>
+        <div class="section-head">
+          <h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that are missing. Retry all failed does that for every failed job and leaves the cancelled ones. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" />
+          <span class="spacer"></span>
+          {#if failedJobs.length}
+            <button class="btn sm" onclick={retryFailed} disabled={sweeping}><Icon name="retry" />Retry all failed</button>
+          {/if}
+        </div>
         {#each problems as entry (entry.key)}
           {#if entry.batch}
             <BatchRow batch={entry} full onretry={retry} onclear={clear} onopen={openInGallery} />
