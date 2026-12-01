@@ -7,6 +7,7 @@
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
   import { pop, fade, collapse, takeFocus, nearEnd } from '../motion.js'
   import { modal } from '../modal.js'
+  import { displayName } from '../names.js'
 
   const jobFilter = $derived(route.query.job ? Number(route.query.job) : null)
   const groupKey = $derived(route.query.group || null) // an open folder: a batch ("b12") or a hand-made job with several images ("j5")
@@ -119,6 +120,7 @@
   const idx = $derived(items.findIndex((i) => i.id === sel))
   const cur = $derived(idx >= 0 ? items[idx] : null)
   const r = $derived(cur?.recipe ?? {})
+  const made = $derived(r.workflow_title ? displayName(r.workflow_title) : { name: 'Image', variant: '' })
   // what you typed on the Plan page, for images from planned jobs
   const asked = $derived(cur ? live.jobs.find((j) => j.id === cur.job_id)?.meta?.request ?? '' : '')
 
@@ -314,7 +316,7 @@
     try {
       await api.setCover(coverOf.id, cur.id)
       await refreshWorkflows()
-      toast(`Cover for ${coverOf.title} updated`)
+      toast(`Cover for ${displayName(coverOf.title).label} updated`)
     } catch (e) {
       toastError(e)
     }
@@ -473,7 +475,8 @@
       <aside class="recipe">
         <div class="rh">
           <div style="min-width:0;flex:1">
-            <h2>{r.workflow_title ?? 'Image'}</h2>
+            <h2 title={r.workflow_title}>{made.name}</h2>
+            {#if made.variant}<p class="variant">{made.variant}</p>{/if}
             <p class="muted">{when(cur.finished_at)} · job {cur.job_id}, image {cur.idx}</p>
           </div>
           <button class="icon-btn" data-focus onclick={close} aria-label="Close"><Icon name="x" /></button>
@@ -485,7 +488,7 @@
           {#if r.negative}<section><h4>Negative</h4><p class="prompt dim">{r.negative}</p></section>{/if}
           {#if r.loras?.length}
             <section><h4>LoRAs</h4>
-              <div class="tags">{#each r.loras as l}<span class="chip">{l.name.replace(/\.(safetensors|ckpt|pt)$/i, '')} <span class="mono muted">{l.weight}</span></span>{/each}</div></section>
+              <div class="tags">{#each r.loras as l}<span class="chip" title={l.name}>{displayName(l.name).name} <span class="mono muted">{l.weight}</span></span>{/each}</div></section>
           {/if}
           <section><h4>Settings</h4>
             <dl class="dl tight">{#each rows as [k, v]}<dt>{k}</dt><dd class="mono">{v}</dd>{/each}</dl></section>
@@ -565,6 +568,7 @@
   .rh { display: flex; align-items: flex-start; gap: 8px; padding: 16px 12px 12px 18px; }
   .rh h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
   .rh p { font-size: 12.5px; }
+  .rh .variant { color: var(--text-soft); }
   .rbody { overflow: auto; padding: 4px 18px 16px; display: grid; gap: 18px; align-content: start; }
   .rbody h4 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
   .prompt { color: var(--text-soft); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }

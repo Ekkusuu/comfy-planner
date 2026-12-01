@@ -12,7 +12,8 @@
   import { api } from './api.js'
   import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
   import { autogrow } from './motion.js'
-  import { mentioned, pretty, scan, stem, typing, withoutMention } from './mentions.js'
+  import { mentioned, scan, stem, typing, withoutMention } from './mentions.js'
+  import { displayName } from './names.js'
 
   // onplan(request, workflowId, inputImages) -> Promise<boolean>: true when the plan was accepted (the box is cleared then).
   // `planning`: a plan is already running; the box stays open, and a new request joins the line behind it.
@@ -42,6 +43,7 @@
   const usable = $derived(planWorkflows())
   const skipped = $derived(live.workflows.length - usable.length)
   const current = $derived(usable.find((w) => w.id === chosen) ?? null)
+  const currentName = $derived(current ? displayName(current.title) : null)
   const edits = $derived(current?.kind === 'edit')
   const missingImages = $derived(edits && images.length < 1) // the first image is required, more are optional
   const canPlan = $derived(!!current && text.trim().length > 0 && uploading === 0 && !missingImages)
@@ -225,7 +227,7 @@
                 <Icon name={edits ? 'wand' : 'image'} />
               {/if}
             </span>
-            <span class="nm-wf">{current.title}</span>
+            <span class="nm-wf" title={current.title}>{currentName.name}{#if currentName.variant}<span class="variant">{currentName.variant}</span>{/if}</span>
             <span class="chev"><Icon name="chevron" /></span>
           </button>
         {:else}
@@ -280,9 +282,9 @@
       {#each chips as c (c.key)}
         <span class="at-chip" class:off={!c.ok} title={c.ok ? `${c.key} is used at its recommended weight` : `${c.key} is not used: ${c.why}`}>
           <span class="at-thumb"><LoraCover entry={c.entry} /></span>
-          <span class="at-nm">{pretty(c.key)}</span>
+          <span class="at-nm">{displayName(c.key).name}</span>
           {#if !c.ok}<span class="at-off">not used</span>{/if}
-          <button type="button" class="at-x" aria-label="Remove {pretty(c.key)} from the request" onclick={() => unname(c.key)}><Icon name="x" /></button>
+          <button type="button" class="at-x" aria-label="Remove {displayName(c.key).name} from the request" onclick={() => unname(c.key)}><Icon name="x" /></button>
         </span>
       {/each}
     </div>
@@ -338,6 +340,7 @@
   .mini img { width: 100%; height: 100%; object-fit: cover; }
   .mini :global(svg.i) { width: 14px; height: 14px; }
   .nm-wf { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
+  .variant { margin-left: 8px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
   .chev { display: grid; color: var(--faint); transition: transform 0.35s var(--ease), color 0.2s var(--ease); }
   .sel:hover .chev { color: var(--text-soft); }
   .sel.open .chev { transform: rotate(180deg); }

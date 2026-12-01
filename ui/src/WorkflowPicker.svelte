@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { api } from './api.js'
   import { wheelScroll } from './wheelScroll.js'
+  import { displayName } from './names.js'
 
   // A radio group of cover tiles in one horizontal, snapping row (scales to many workflows without growing taller).
   // onchange(id, browsing): browsing is true while the arrow keys move the choice, false for a click, Enter or Space.
@@ -11,20 +12,6 @@
   let scroller = $state(null)
   let broken = $state({}) // image id -> its cover failed to load
   let edge = $state({ start: false, end: false })
-
-  // the variant ("T2I + hires", "style LoRA") is shown only when two workflows share a name; the hover title has it all
-  const names = $derived(workflows.reduce((m, w) => m.set(parts(w.title).name, (m.get(parts(w.title).name) ?? 0) + 1), new Map()))
-
-  /** Readable two-part name: "Name - variant (note)" becomes name + variant; underscores become spaces. Display only. */
-  function parts(title) {
-    let t = title.replace(/(\d)_(\d)/g, '$1.$2').replace(/_/g, ' ').replace(/\s+/g, ' ').trim()
-    if (t === t.toLowerCase()) t = t.charAt(0).toUpperCase() + t.slice(1) // file-name style titles
-    const dash = t.match(/^(.+?)\s+[-–—]\s+(.+)$/)
-    if (dash) return { name: dash[1], variant: dash[2] }
-    const paren = t.match(/^(.+?)\s+\((.+)\)$/)
-    if (paren) return { name: paren[1], variant: paren[2] }
-    return { name: t, variant: '' }
-  }
 
   function measure() {
     if (!scroller) return
@@ -75,8 +62,7 @@
   <div class="rowwrap" class:start={edge.start} class:end={edge.end}>
     <div class="row" role="radiogroup" aria-label="Workflow" bind:this={scroller} onscroll={measure} use:wheelScroll>
       {#each workflows as w, i (w.id)}
-        {@const p = parts(w.title)}
-        {@const label = p.variant && names.get(p.name) > 1 ? `${p.name} · ${p.variant}` : p.name}
+        {@const nm = displayName(w.title)}
         {@const on = value === w.id}
         <button
           class="tile"
@@ -85,7 +71,8 @@
           aria-checked={on}
           tabindex={on || (!value && i === 0) ? 0 : -1}
           data-id={w.id}
-          aria-label={w.title}
+          aria-label={nm.label}
+          title={w.title}
           aria-description={w.purpose || undefined}
           onclick={() => onchange(w.id)}
           onkeydown={(e) => key(e, i)}
@@ -101,7 +88,8 @@
             <span class="tick"><Icon name="check" /></span>
           </span>
           <span class="meta">
-            <span class="name">{label}</span>
+            <span class="name">{nm.name}</span>
+            {#if nm.variant}<span class="variant">{nm.variant}</span>{/if}
             {#if w.best_for}<span class="use">{w.best_for}</span>{/if}
           </span>
         </button>
@@ -150,6 +138,7 @@
 
   .meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
   .name { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
+  .variant { font-size: 12px; line-height: 1.45; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .use { font-size: 12px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: pretty; }
   .tile.on .use, .tile:hover .use { color: var(--text-soft); }
   .tile.on .name, .tile:hover .name { color: var(--text); }

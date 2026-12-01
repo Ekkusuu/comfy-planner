@@ -9,6 +9,7 @@
   import Wildcards from '../Wildcards.svelte'
   import { api } from '../api.js'
   import { isBuilding } from '../cards.js'
+  import { displayName } from '../names.js'
   import { fade } from '../motion.js'
   import { modal } from '../modal.js'
   import { live, route, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp, startComfy, ui } from '../store.svelte.js'
@@ -106,7 +107,8 @@
       const wf = await api.importWorkflow(item.path)
       await refreshWorkflows()
       refreshWorkflowCards()
-      toast(wf.runnable ? `${wf.title} is ready` : `${wf.title} imported, but it can’t run yet`)
+      const name = displayName(wf.title).label
+      toast(wf.runnable ? `${name} is ready` : `${name} imported, but it can’t run yet`)
     } catch (e) {
       toastError(e)
     } finally {
@@ -196,6 +198,7 @@
       <div class="wfgrid">
         {#each live.workflows as w (w.id)}
           {@const chip = cardChip(w.id)}
+          {@const nm = displayName(w.title)}
           <div class="wf-cell">
             <button class="wf" class:open={open === w.id} data-wf={w.id} onclick={() => openSheet(w.id)} aria-haspopup="dialog">
               <span class="cover">
@@ -206,8 +209,11 @@
                   <span class="ph"><Icon name="image" /><span>No images yet</span></span>
                 {/if}
               </span>
-              <span class="meta">
-                <span class="wf-title" title={w.title}>{w.title}</span>
+              <span class="meta" title={w.title}>
+                <span class="wf-name">
+                  <span class="wf-title">{nm.name}</span>
+                  {#if nm.variant}<span class="wf-variant">{nm.variant}</span>{/if}
+                </span>
                 <span class="sub">
                   <span class="kind">{w.kind === 'edit' ? 'Image edit' : 'Text to image'}</span>
                   <span class="spacer"></span>
@@ -219,7 +225,7 @@
                 </span>
               </span>
             </button>
-            <button class="wf-del" aria-label="Delete {w.title}" title="Delete this workflow" onclick={() => (deleting = { id: w.id, title: w.title })}><Icon name="trash" /></button>
+            <button class="wf-del" aria-label="Delete {nm.label}" title="Delete this workflow" onclick={() => (deleting = { id: w.id, title: nm.label })}><Icon name="trash" /></button>
           </div>
         {/each}
       </div>
@@ -232,13 +238,14 @@
 </main>
 
 {#if open !== null && wf}
+  {@const nm = displayName(wf.title)}
   <div class="sheetbox" use:modal={{ onescape: sheetEscape }} transition:fade={{ duration: 180 }}>
     <button class="sheet-scrim" tabindex="-1" aria-label="Close" onclick={closeSheet}></button>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Workflow {wf.title}">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Workflow {nm.label}">
       <div class="sheet-head">
-        <h3 title={wf.title}>{wf.title}</h3>
+        <div class="sheet-name" title={wf.title}><h3>{nm.name}</h3>{#if nm.variant}<p>{nm.variant}</p>{/if}</div>
         <span class="spacer"></span>
-        <button class="icon-btn danger" onclick={() => (deleting = { id: wf.id, title: wf.title })} aria-label="Delete {wf.title}" title="Delete this workflow"><Icon name="trash" /></button>
+        <button class="icon-btn danger" onclick={() => (deleting = { id: wf.id, title: nm.label })} aria-label="Delete {nm.label}" title="Delete this workflow"><Icon name="trash" /></button>
         <button class="icon-btn" data-focus onclick={closeSheet} aria-label="Close details"><Icon name="x" /></button>
       </div>
       {#if !wf.runnable}
@@ -274,7 +281,7 @@
   .wf-cell:hover .wf-del, .wf-del:focus-visible { opacity: 1; }
   .wf-del:hover, .wf-del:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
   @media (hover: none) { .wf-del { opacity: 1; } }
-  .wf { display: grid; grid-template-rows: auto auto; align-content: start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); overflow: hidden; transition: border-color 0.25s var(--ease), transform 0.15s var(--ease); }
+  .wf { display: grid; grid-template-rows: auto 1fr; align-content: start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); overflow: hidden; transition: border-color 0.25s var(--ease), transform 0.15s var(--ease); }
   .wf:hover { border-color: var(--line2); }
   .wf.open { border-color: var(--mint-line); }
   .wf:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
@@ -285,8 +292,11 @@
   .cover::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 var(--line); pointer-events: none; }
   .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: 12.5px; background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%); }
   .ph :global(svg.i) { width: 22px; height: 22px; }
-  .meta { display: grid; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
-  .wf-title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the name and, under it, the variant that tells workflows apart: in full, on as many lines as it needs */
+  .meta { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
+  .wf-name { display: grid; gap: 2px; align-content: start; min-width: 0; }
+  .wf-title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+  .wf-variant { color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
   .sub { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
   .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }

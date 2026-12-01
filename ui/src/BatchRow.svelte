@@ -8,7 +8,7 @@
   import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
-  import { live, batchCover, imageTotals, workflowTitle, jobTitle, clip } from './store.svelte.js'
+  import { live, batchCover, imageTotals, workflowLabel, jobTitle, clip } from './store.svelte.js'
 
   let { batch, full = false, stage = false, grip = false, first = false, last = false, oncancel, onretry, onclear, onmove, onopen, class: cls = '', ...rest } = $props()
 
@@ -66,7 +66,7 @@
     if (stopped) parts.push(`${stopped} cancelled`)
     // a finished batch made all of its images: any it doesn't have any more were deleted
     if (!active && !failed && !stopped) parts[0] = !totals.done ? 'Images deleted' : totals.done < totals.total ? `${totals.done} of ${totals.total} images kept` : `${totals.total} images`
-    if (full && jobs[0]?.workflow_id) parts.push(workflowTitle(jobs[0].workflow_id))
+    if (full && jobs[0]?.workflow_id) parts.push(workflowLabel(jobs[0].workflow_id))
     return parts.join(' · ')
   })
   const STATE = { queued: 'Waiting', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }

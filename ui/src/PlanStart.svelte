@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { live, go } from './store.svelte.js'
   import { isBuilding } from './cards.js'
+  import { displayName } from './names.js'
 
   // primary: its button is the page's mint one. compact: there are job cards under it. onadd: a job by hand is possible too.
   let { primary = true, compact = false, onadd } = $props()
@@ -23,12 +24,12 @@
     const draft = runnable.find((w) => statusOf(w.id) === 'draft')
     if (draft) {
       return { icon: 'check', title: 'Approve a card to start planning', action: 'Review the card', query: { workflow: draft.id },
-        text: `The planner works only from cards you have checked. Read the one for ${draft.title} and approve it.` }
+        text: `The planner works only from cards you have checked. Read the one for ${displayName(draft.title).label} and approve it.` }
     }
     const first = runnable[0]
     const writing = isBuilding(live.cardBuilds[`workflow:${first.id}`])
     return { icon: 'library', title: writing ? 'A card is being written' : 'Build a card to start planning', action: 'Open the card', query: { workflow: first.id },
-      text: writing ? `Once it is written, check the card for ${first.title} and approve it.` : `A card tells the planner how to use a workflow. Build one for ${first.title}, check it and approve it.` }
+      text: writing ? `Once it is written, check the card for ${displayName(first.title).label} and approve it.` : `A card tells the planner how to use a workflow. Build one for ${displayName(first.title).label}, check it and approve it.` }
   })
 </script>
 

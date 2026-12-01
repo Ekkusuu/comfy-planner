@@ -15,10 +15,12 @@
   import { live, toast, toastError, refreshLoras, changeLoraTags } from './store.svelte.js'
   import { fade, dismissable } from './motion.js'
   import { modal } from './modal.js'
-  import { facet, loraName, matchesQuery, passes, searchText, sorted, statusOf, STATUS_TEXT, SORTS, tagsInUse } from './loraCatalogue.js'
+  import { facet, matchesQuery, passes, searchText, sorted, statusOf, STATUS_TEXT, SORTS, tagsInUse } from './loraCatalogue.js'
+  import { displayName } from './names.js'
 
   const STATE_TEXT = { new: 'New file', changed: 'File changed', removed: 'File removed', missing: 'File not found' }
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+  const nameOf = (key) => displayName(key).name
 
   let q = $state('')
   let filters = $state({ kinds: [], families: [], tags: [], statuses: [] })
@@ -298,7 +300,7 @@
                 {/if}
               </span>
               <span class="lc-meta">
-                <span class="lc-name" title={l.key}>{loraName(l.key)}</span>
+                <span class="lc-name" title={l.key}>{nameOf(l.key)}</span>
                 <span class="lc-line" class:warn={line.warn}>{line.text}</span>
               </span>
             </button>
@@ -306,15 +308,15 @@
             {#if selecting}
               <span class="lc-mark" class:on aria-hidden="true"><Icon name="check" /></span>
             {:else}
-              <button class="lc-delbtn" data-delbtn={l.key} aria-label="Delete {loraName(l.key)}" title="Delete this LoRA and its files" onclick={() => (deleting = l.key)}><Icon name="trash" /></button>
+              <button class="lc-delbtn" data-delbtn={l.key} aria-label="Delete {nameOf(l.key)}" title="Delete this LoRA and its files" onclick={() => (deleting = l.key)}><Icon name="trash" /></button>
               <div class="lc-tagwrap" use:dismissable={(e) => tagFor === l.key && closeTags(e)}>
-                <button class="lc-tagbtn" class:has={tags.length} data-tagbtn={l.key} aria-label="Tags for {loraName(l.key)}{tags.length ? `: ${tags.join(', ')}` : ''}"
+                <button class="lc-tagbtn" class:has={tags.length} data-tagbtn={l.key} aria-label="Tags for {nameOf(l.key)}{tags.length ? `: ${tags.join(', ')}` : ''}"
                   aria-expanded={tagFor === l.key} aria-haspopup="dialog" onclick={(e) => toggleTags(l, e.currentTarget.closest('.lc-cell'))}>
                   <Icon name="tag" />{#if tags.length}<span>{tags.length}</span>{/if}
                 </button>
                 {#if tagFor === l.key}
-                  <div class="lc-pop" class:right={popRight} role="dialog" aria-label="Tags for {loraName(l.key)}">
-                    <TagEditor id="lc-tags-{l.key}" {tags} all={allTags} busy={tagBusy} label="Your tags on {loraName(l.key)}"
+                  <div class="lc-pop" class:right={popRight} role="dialog" aria-label="Tags for {nameOf(l.key)}">
+                    <TagEditor id="lc-tags-{l.key}" {tags} all={allTags} busy={tagBusy} label="Your tags on {nameOf(l.key)}"
                       onadd={(list) => changeTags([l.key], list, [])} onremove={(t) => changeTags([l.key], [], [t])} />
                   </div>
                 {/if}
@@ -330,11 +332,11 @@
 {#if openKey !== null && lora}
   <div class="sheetbox" use:modal={{ onescape: sheetEscape }} transition:fade={{ duration: 180 }}>
     <button class="sheet-scrim" tabindex="-1" aria-label="Close" onclick={closeEditor}></button>
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="LoRA {loraName(lora.key)}">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="LoRA {nameOf(lora.key)}">
       <div class="sheet-head">
-        <h3 class="mono" title={lora.key}>{lora.key}</h3>
+        <div class="sheet-name" title={lora.key}><h3>{nameOf(lora.key)}</h3><p class="mono">{lora.key}</p></div>
         <span class="spacer"></span>
-        <button class="icon-btn danger" onclick={() => (deleting = lora.key)} aria-label="Delete {loraName(lora.key)}" title="Delete this LoRA and its files"><Icon name="trash" /></button>
+        <button class="icon-btn danger" onclick={() => (deleting = lora.key)} aria-label="Delete {nameOf(lora.key)}" title="Delete this LoRA and its files"><Icon name="trash" /></button>
         <button class="icon-btn" data-focus onclick={closeEditor} aria-label="Close details"><Icon name="x" /></button>
       </div>
       <LoraEditor bind:this={editor} entry={lora} onclose={() => (openKey = null)} />
@@ -343,7 +345,7 @@
 {/if}
 
 {#if deleting !== null}
-  <DeleteDialog kind="lora" target={deleting} name={loraName(deleting)} ondone={deleted} onclose={() => (deleting = null)} />
+  <DeleteDialog kind="lora" target={deleting} name={nameOf(deleting)} ondone={deleted} onclose={() => (deleting = null)} />
 {/if}
 
 <style>

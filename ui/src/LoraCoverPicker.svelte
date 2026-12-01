@@ -5,7 +5,8 @@
   import LoraCover from './LoraCover.svelte'
   import { api } from './api.js'
   import { live, toast, toastError, refreshLoras } from './store.svelte.js'
-  import { loraName, matchesQuery, searchText } from './loraCatalogue.js'
+  import { matchesQuery, searchText } from './loraCatalogue.js'
+  import { displayName } from './names.js'
 
   let { imageId, used = [], ondone } = $props() // used: LoRA file names from the image's recipe
 
@@ -25,7 +26,7 @@
     try {
       await api.chooseLoraCover(l.key, imageId)
       await refreshLoras()
-      toast(`Cover for ${loraName(l.key)} updated`)
+      toast(`Cover for ${displayName(l.key).name} updated`)
       ondone()
     } catch (e) {
       toastError(e)
@@ -39,7 +40,7 @@
   <li>
     <button type="button" class="lp-row" disabled={busy} onclick={() => pick(l)}>
       <span class="lp-img"><LoraCover entry={l} /></span>
-      <span class="lp-name" title={l.key}>{loraName(l.key)}</span>
+      <span class="lp-name" title={l.key}>{displayName(l.key).name}</span>
       {#if l.cover?.chosen}<span class="lp-note">has your cover</span>{/if}
     </button>
   </li>

@@ -4,7 +4,8 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import JobCard from './JobCard.svelte'
-  import { live, workflowTitle, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
+  import { live, workflowTitle, workflowLabel, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
+  import { displayName } from './names.js'
 
   let { batch, wfs, oncancelplan, onrunall, onreplanmany, onremoveall, ...cardHandlers } = $props()
 
@@ -29,7 +30,7 @@
     if (blockingIssues(j).length || !complete(j)) return ['Needs attention', 'warn']
     return ['Ready', 'ok']
   }
-  const loraText = (j) => (j.fields?.loras?.value ?? []).map((l) => l.name.replace(/\.(safetensors|ckpt|pt)$/i, '')).join(', ')
+  const loraText = (j) => (j.fields?.loras?.value ?? []).map((l) => displayName(l.name).name).join(', ')
 </script>
 
 <section class="job arrive bx-card" class:busy={working} data-batch={batch.id}>
@@ -57,7 +58,7 @@
   </div>
 
   <p class="bx-count">
-    <b>{planned} of {total}</b> planned · {images} {images === 1 ? 'image' : 'images'} · {workflowTitle(jobs[0]?.workflow_id)}
+    <b>{planned} of {total}</b> planned · {images} {images === 1 ? 'image' : 'images'} · {workflowLabel(jobs[0]?.workflow_id)}
     {#if failed.length && !working}<span class="bx-flag">· {failed.length} need{failed.length === 1 ? 's' : ''} attention</span>{/if}
   </p>
   {#if working}<div class="prog" role="progressbar" aria-label="Planning progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" style="margin:0 0 10px"><i style="width:{pct}%"></i></div>{/if}
@@ -71,7 +72,7 @@
             <span class="bx-no">{i + 1}</span>
             <span class="bx-text" title={job.description}>{job.description || 'Untitled job'}{#if job.count > 1}<span class="bx-n2"> · {job.count} images</span>{/if}</span>
             <span class="bx-loras" title={loraText(job)}>{loraText(job) || '—'}</span>
-            <span class="bx-wf" title={workflowTitle(job.workflow_id)}>{workflowTitle(job.workflow_id)}</span>
+            <span class="bx-wf" title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>
             <span class="bx-state bx-{tone}">{label}</span>
           </button>
           {#if opened[job.id]}
