@@ -25,15 +25,40 @@ export const go = (name, query) => {
 // ---------- toasts ----------
 export const toasts = $state([])
 let toastId = 0
+const timers = new Map() // toast id -> the timer that takes it away
+/** Say something at the bottom of the window. An error stays until you close it. Anything else leaves by itself (opt.ms),
+ *  but not while the pointer or the focus is on it. opt.action: { label, run }. opt.onleave runs when the toast goes
+ *  without its action having been used. Returns the toast's id. */
 export function toast(text, opt = {}) {
-  const t = { id: ++toastId, text, kind: opt.kind || 'ok', action: opt.action }
+  const kind = opt.kind || 'ok'
+  if (kind === 'err') {
+    const same = toasts.find((t) => t.kind === 'err' && t.text === text)
+    if (same) return same.id // a repeating failure is said once
+    const errors = toasts.filter((t) => t.kind === 'err')
+    if (errors.length >= 3) dismiss(errors[0].id) // never a wall of them
+  }
+  const ms = kind === 'err' ? 0 : opt.ms || (opt.action ? 6000 : 3200)
+  const t = { id: ++toastId, text, kind, ms, action: opt.action, onleave: opt.onleave }
   toasts.push(t)
-  setTimeout(() => dismiss(t.id), opt.ms || (opt.action ? 6000 : 3200))
+  releaseToast(t.id)
+  return t.id
 }
-export const toastError = (e) => toast(e?.message || String(e), { kind: 'err', ms: 6000 })
-export function dismiss(id) {
+export const toastError = (e) => toast(e?.message || String(e), { kind: 'err' })
+/** Keep a toast on screen (someone is on it). */
+export const holdToast = (id) => clearTimeout(timers.get(id))
+/** Start its time again. */
+export function releaseToast(id) {
+  holdToast(id)
+  const ms = toasts.find((t) => t.id === id)?.ms
+  if (ms) timers.set(id, setTimeout(() => dismiss(id), ms))
+}
+export function dismiss(id, used = false) {
   const i = toasts.findIndex((t) => t.id === id)
-  if (i >= 0) toasts.splice(i, 1)
+  if (i < 0) return
+  const [t] = toasts.splice(i, 1)
+  holdToast(id)
+  timers.delete(id)
+  if (!used) t.onleave?.()
 }
 
 // ---------- live state ----------
@@ -371,7 +396,8 @@ export async function startComfy() {
       if (!comfyUp()) await new Promise((res) => setTimeout(res, 1500))
     }
     if (comfyUp()) toast('ComfyUI is ready')
-    else toast(r.exit_code ? `Could not start ComfyUI: ${r.output.trim().split('\n').pop()}` : 'ComfyUI is starting, give it a moment', { kind: 'err' })
+    else if (r.exit_code) toast(`Could not start ComfyUI: ${r.output.trim().split('\n').pop()}`, { kind: 'err' })
+    else toast('ComfyUI is starting, give it a moment', { ms: 6000 })
   } catch (e) {
     toastError(e)
   } finally {

@@ -49,9 +49,12 @@
     cancelled: [`${plan.message} (after ${elapsed}).`, 'What was planned is kept. The jobs not reached are drafts: use Re-plan failed on the batch to plan them later.'],
   }[plan.status] ?? ['', ''])
   const needsCards = $derived(failed && /approved? (workflow )?card|draft cards/i.test(plan.error || plan.message || ''))
+  // read out on its own: the status sentence only, so the clock beside it is not announced every second
+  const spoken = $derived(failed ? `Planning failed. ${plan.error || plan.message}` : lines[0])
 </script>
 
-<section class="ps" class:failed class:done aria-live="polite">
+<section class="ps" class:failed class:done>
+  <p class="sr" role="status">{spoken}</p>
   {#if failed}
     <div class="fail">
       <Icon name="alert" />
