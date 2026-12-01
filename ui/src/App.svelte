@@ -54,7 +54,7 @@
 
 <UpdateNotice />
 
-<div class="toasts" role="status" aria-live="polite">
+<div class="toasts" role="status" aria-live="polite" data-modal-keep>
   {#each toasts as t (t.id)}
     <div class="toast" class:err={t.kind === 'err'} transition:pop={{ y: 8, scale: 0.96 }}>
       <Icon name={t.kind === 'err' ? 'alert' : 'check'} />

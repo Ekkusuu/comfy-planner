@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from 'svelte'
+  import { onMount } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
@@ -10,11 +10,11 @@
   import { api } from '../api.js'
   import { isBuilding } from '../cards.js'
   import { fade } from '../motion.js'
+  import { modal } from '../modal.js'
   import { live, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp } from '../store.svelte.js'
 
   let open = $state(null) // workflow id
   let shown = $state(null) // last opened id, kept while the side sheet fades out
-  let closeBtn = $state()
   let queuing = $state(false)
   let importing = $state(false)
   let saved = $state(null) // [{name, path}] or null while loading
@@ -35,22 +35,17 @@
   }
   const wfMissing = $derived(live.workflows.filter((w) => w.runnable && !cardOf(w.id)?.status))
 
-  async function openSheet(id) {
+  function openSheet(id) {
     open = id
     shown = id
-    await tick()
-    closeBtn?.focus()
   }
-  function closeSheet() {
-    const id = open
-    open = null
-    if (id) tick().then(() => document.querySelector(`[data-wf="${CSS.escape(id)}"]`)?.focus())
-  }
-  /** Esc closes the side sheet or the import list and hands focus back to what opened it; typing in a field is left alone. */
+  const closeSheet = () => (open = null)
+  // Esc leaves a field alone while you type in it
+  const typing = (e) => !!e.target.closest?.('input, textarea, select')
+  const sheetEscape = (e) => !typing(e) && closeSheet()
+  /** Esc closes the import list. */
   function onkey(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('input, textarea, select')) return
-    if (open !== null) closeSheet()
-    else if (importing) importing = false
+    if (e.key === 'Escape' && !e.defaultPrevented && !typing(e)) importing = false
   }
   // Models may have been added since the last visit: check again on arrival (quietly) and on the button.
   onMount(() => {
@@ -204,14 +199,14 @@
 </main>
 
 {#if open !== null && wf}
-  <div class="sheetbox" transition:fade={{ duration: 180 }}>
+  <div class="sheetbox" use:modal={{ onescape: sheetEscape }} transition:fade={{ duration: 180 }}>
     <button class="sheet-scrim" tabindex="-1" aria-label="Close" onclick={closeSheet}></button>
     <div class="sheet" role="dialog" aria-modal="true" aria-label="Workflow {wf.title}">
       <div class="sheet-head">
         <h3 title={wf.title}>{wf.title}</h3>
         <span class="spacer"></span>
         <button class="icon-btn danger" onclick={() => (deleting = { id: wf.id, title: wf.title })} aria-label="Delete {wf.title}" title="Delete this workflow"><Icon name="trash" /></button>
-        <button class="icon-btn" bind:this={closeBtn} onclick={closeSheet} aria-label="Close details"><Icon name="x" /></button>
+        <button class="icon-btn" data-focus onclick={closeSheet} aria-label="Close details"><Icon name="x" /></button>
       </div>
       {#if !wf.runnable}
         <div class="miss">
