@@ -68,7 +68,6 @@ export const api = {
   retryJob: (id, mode = 'failed') => req('POST', `/api/jobs/${id}/retry`, { mode }),
   moveJob: (id, delta) => req('POST', `/api/jobs/${id}/move`, { delta }),
   cancelPlan: (id) => req('POST', `/api/plans/${id}/cancel`),
-  queueBatch: (id) => req('POST', `/api/batches/${id}/queue`),
   cancelBatch: (id) => req('POST', `/api/batches/${id}/cancel`),
   clearBatch: (id) => req('POST', `/api/batches/${id}/clear`),
   deleteBatch: (id) => req('DELETE', `/api/batches/${id}`),

@@ -6,7 +6,7 @@
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
   import { api } from './api.js'
-  import { live, toast, toastError, workflowTitle, blockingIssues } from './store.svelte.js'
+  import { live, toast, toastError, workflowTitle, blockingIssues, qualityPrefix, unwrittenAt } from './store.svelte.js'
   import { pop, dismissable, autogrow } from './motion.js'
 
   // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise)
@@ -99,7 +99,7 @@
   // ----- prompts: locked one by one (field.locks); every prompt locked = the whole field is locked -----
   const prompts = $derived(val('prompts') ?? [])
   const plocks = $derived(prompts.map((_, i) => F.prompts?.source === 'locked' || !!F.prompts?.locks?.[i]))
-  const emptyAt = $derived(prompts.findIndex((p) => !p.trim()))
+  const emptyAt = $derived(unwrittenAt(job))
   const scene = $derived(meta.scene ?? null)
   const sceneLine = $derived(scene ? [scene.subjects, scene.outfit, scene.pose, scene.setting, scene.lighting].filter(Boolean).join(' · ') : '')
   const sceneRating = $derived(scene?.rating && scene.rating !== 'general' ? scene.rating : '')
@@ -266,7 +266,7 @@
       {/each}
 
       {#if prompts.length}
-        <PromptList {prompts} locks={plocks} items={F.prompts?.items ?? []} onchange={savePrompts} onlock={lockPrompt} />
+        <PromptList {prompts} locks={plocks} items={F.prompts?.items ?? []} prefix={qualityPrefix(job.workflow_id)} onchange={savePrompts} onlock={lockPrompt} />
       {/if}
       {#if scene}
         <div class="job-scene" title={sceneTitle}>

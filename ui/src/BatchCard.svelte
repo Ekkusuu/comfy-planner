@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import JobCard from './JobCard.svelte'
-  import { live, workflowTitle, blockingIssues, clip } from './store.svelte.js'
+  import { live, workflowTitle, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
 
   let { batch, wfs, oncancelplan, onrunall, onreplanmany, onremoveall, ...cardHandlers } = $props()
 
@@ -13,7 +13,7 @@
   const planned = $derived(jobs.filter((j) => j.status !== 'planning').length)
   const failed = $derived(jobs.filter((j) => j.status === 'draft'))
   const images = $derived(jobs.reduce((n, j) => n + j.count, 0))
-  const complete = (j) => (j.fields?.prompts?.value ?? []).every((p) => p.trim())
+  const complete = (j) => unwrittenAt(j) < 0
   const ready = $derived(jobs.filter((j) => j.status === 'ready' && !blockingIssues(j).length && complete(j)))
   const readyImages = $derived(ready.reduce((n, j) => n + j.count, 0))
   const working = $derived(planned < total)
@@ -46,7 +46,7 @@
     {#if !working && failed.length}
       <button class="btn sm" onclick={() => onreplanmany(failed)} title="Plan the jobs that failed or were not reached again. Everything you locked stays as it is."><Icon name="retry" />Re-plan failed ({failed.length})</button>
     {/if}
-    <button class="btn sm" onclick={() => onrunall(batch)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages})` : ''}</button>
+    <button class="btn sm" onclick={() => onrunall(batch, ready)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages})` : ''}</button>
     {#if confirming}
       <span class="bx-ask">Remove {total === 1 ? 'this card' : `these ${total} cards`}?</span>
       <button class="btn sm" onclick={() => (confirming = false)}>Cancel</button>

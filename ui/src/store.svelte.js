@@ -297,6 +297,15 @@ export const isActivePlan = (p) => !!p && p.status !== 'done' && p.status !== 'f
 export const activePlans = () => Object.values(live.plans).filter(isActivePlan).sort((a, b) => a.id - b.id)
 export const blockingIssues = (job) => (job.issues ?? []).filter((i) => i.severity === 'blocking')
 
+// ---------- prompts that are still to be written ----------
+/** The quality tags the workflow's card starts every prompt with ('' when it has none). */
+export const qualityPrefix = (workflowId) => live.workflowCards.find((c) => c.key === workflowId)?.quality_prefix ?? ''
+const bare = (s) => (s ?? '').replace(/[\s,]+/g, '').toLowerCase()
+/** Nothing of its own yet: blank, or only that prefix (spaces and commas aside). Such a prompt names no subject. */
+export const isUnwritten = (text, prefix) => !bare(text) || bare(text) === bare(prefix)
+/** Number (from 0) of the job's first unwritten prompt, or -1. A job with one can't be run. */
+export const unwrittenAt = (job) => (job.fields?.prompts?.value ?? []).findIndex((p) => isUnwritten(p, qualityPrefix(job.workflow_id)))
+
 // ---------- batches: the jobs one request made ----------
 /** Group a list of jobs for display. Jobs from one request that gave several jobs become one {batch: true, id, key, request, jobs};
  *  every other job is {job, key}. The group sits where its first job is. */
