@@ -8,10 +8,11 @@
     e.stopPropagation()
     run()
   }
+  const esc = (e) => e.key === 'Escape' && answer(e, onkeep)
 </script>
 
-<div class="q-ask" role="group" aria-label={question} onkeydown={(e) => e.key === 'Escape' && answer(e, onkeep)}>
+<div class="q-ask" role="group" aria-label={question}>
   <span>{question}</span>
-  <button class="btn sm" use:takeFocus onclick={(e) => answer(e, onkeep)}>{keep}</button>
-  <button class="btn sm danger armed" onclick={(e) => answer(e, onyes)}><Icon name="stop" />{yes}</button>
+  <button class="btn sm" use:takeFocus onclick={(e) => answer(e, onkeep)} onkeydown={esc}>{keep}</button>
+  <button class="btn sm danger armed" onclick={(e) => answer(e, onyes)} onkeydown={esc}><Icon name="stop" />{yes}</button>
 </div>
