@@ -251,6 +251,11 @@ class CardBuilder:
     def status(self) -> list[dict]:
         return list(self.builds.values())
 
+    @property
+    def busy(self) -> bool:
+        """True while cards are being built or wait to be."""
+        return self._runner is not None
+
     def _set(self, kind: str, key: str, stage: str, message: str = "", **extra) -> dict:
         state = {"kind": kind, "key": key, "stage": stage, "message": message, **extra}
         self.builds[(kind, key)] = state

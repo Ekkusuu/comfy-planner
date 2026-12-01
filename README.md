@@ -22,7 +22,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - **Settings page** for everything in the config file, applied without a restart.
 - **MCP server:** AI agents can plan, generate and manage the queue through a local endpoint.
 - **Tray app:** the app opens in its own window and keeps running in the tray.
-- **Updates:** checks GitHub for a new version on request (or at every start, if you turn it on). Installing a new version keeps your settings and data.
+- **Updates:** checks GitHub for a new version on request (or at every start, if you turn it on) and installs it from inside the app once you say so. Your settings and data are kept.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ for all the images use @InkWash === a knight at a mountain pass --- an empty cab
 
 `---` splits it into parts planned separately, text before `===` is a rule for every part, and `@` picks a LoRA. The **How it works** page in the app explains the rest.
 
-To update, run the new setup over the old install. Your settings and data are kept.
+To update, press **Update now** when the app offers a new version (or after **Check for updates** under **Settings**, **About**). The app downloads the setup, checks it against the release's SHA-256, waits for running jobs and plans if you ask it to, installs and starts again. You can also run the new setup over the old install yourself. Either way your settings and data are kept.
 
 ## Use it from an AI agent
 
@@ -73,7 +73,7 @@ In opencode (`opencode.json`):
 }
 ```
 
-If the app is not running, the first call waits until it is up, about 10 seconds. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout. The bridge writes its log to `data\logs\mcp-bridge.log`. Closing the agent does not stop the app. Close the agent before updating Comfy Planner, because it keeps the exe open.
+If the app is not running, the first call waits until it is up, about 10 seconds. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout. The bridge writes its log to `data\logs\mcp-bridge.log`. Closing the agent does not stop the app. **Update now** closes the bridge by itself, so start the agent's MCP server again afterwards. Before running a setup yourself, close the agent, because it keeps the exe open.
 
 If the app is already running, an agent that supports remote servers can also connect to `http://127.0.0.1:8765/mcp` (`"type": "http"`, or `"type": "remote"` in opencode), but then it fails when the app is not running.
 
