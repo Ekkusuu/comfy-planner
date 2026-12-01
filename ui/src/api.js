@@ -48,6 +48,10 @@ export const api = {
   setupCancel: () => req('POST', '/api/setup/install/cancel'),
   setupModel: (name, path) => req('POST', '/api/setup/llm-model', { name, path }),
   updateCheck: () => req('GET', '/api/update-check'),
+  // "Update now": each answers with where the update stands ({can_update, why_not, state, version, url, received, total, busy, error})
+  update: () => req('GET', '/api/update'),
+  installUpdate: (version, whenIdle = false) => req('POST', '/api/update/install', { version, when_idle: whenIdle }),
+  cancelUpdate: () => req('POST', '/api/update/cancel'),
   options: () => req('GET', '/api/comfy/options'),
   startComfy: () => req('POST', '/api/comfy/start'),
   savedWorkflows: () => req('GET', '/api/comfy/workflows'),
