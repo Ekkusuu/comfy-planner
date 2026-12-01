@@ -72,8 +72,10 @@ h1, h2, h3, p { margin: 0; }
 }
 .head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .head h1 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
-/* a head that stays at the top while its page scrolls (under the "can't reach" banner, when that is there) */
-.head.sticks { position: sticky; top: var(--stick-top, 0px); z-index: 28; flex-wrap: wrap; row-gap: 8px; margin: -14px -4px; padding: 14px 4px; background: var(--bg); }
+/* a page or section head that stays at the top while the page scrolls (under the "can't reach" banner, when that is there) */
+.sticks { position: sticky; top: var(--stick-top, 0px); z-index: 28; flex-wrap: wrap; row-gap: 8px; margin: -14px -4px; padding: 14px 4px; background: var(--bg); }
+/* what the focus scrolls to stops below a sticky head, not behind it */
+:focus-visible, .job { scroll-margin-top: calc(var(--stick-top, 0px) + 72px); }
 .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); flex: none; }
 .dot.off { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
@@ -136,7 +138,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .lock-mini::after, .chip-wrap > .lk-btn::after { inset: -1px; }
 
 /* ---------- job card ---------- */
-.job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; scroll-margin-block: 24px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; scroll-margin-bottom: 24px; }
 /* the head wraps: the actions go under the title when the card is narrow */
 .jh { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; min-height: 32px; }
 .jh h3 { font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.005em; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }

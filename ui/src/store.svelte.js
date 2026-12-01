@@ -6,21 +6,51 @@ import { displayName } from './names.js'
 export const route = $state({ name: 'plan', arg: null, query: {} })
 
 const titles = { plan: 'Plan', queue: 'Queue', gallery: 'Gallery', library: 'Library', how: 'How it works', settings: 'Settings', setup: 'Set up' }
+// A view is a page, a Library section, or a folder or job in the Gallery. Leaving one notes how far it was scrolled.
+history.scrollRestoration = 'manual' // the browser would put it back before the page has its content: restorePlace does it
+const places = new Map() // view -> scrollY when it was left
+let view = ''
 function parseHash() {
   const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?')
   const [name, arg] = path.split('/')
   const next = Object.hasOwn(titles, name) ? name : 'plan'
-  if (next !== route.name) scrollTo(0, 0) // a new page starts at the top, not where the last one was scrolled
+  const query = Object.fromEntries(new URLSearchParams(qs))
+  const to = [next, arg, next === 'gallery' && (query.group || query.job)].filter(Boolean).join('/')
+  if (to !== view) {
+    if (view) places.set(view, scrollY) // read now, while the old view is still on screen
+    view = to
+    scrollTo(0, 0) // a view starts at its top, unless it puts its place back
+  }
   route.name = next
   document.title = `${titles[next]} · Comfy Planner`
   route.arg = arg || null
-  route.query = Object.fromEntries(new URLSearchParams(qs))
+  route.query = query
 }
 parseHash()
 addEventListener('hashchange', parseHash)
 export const go = (name, query) => {
   const qs = query ? '?' + new URLSearchParams(query) : ''
   location.hash = `#/${name}${qs}`
+}
+/** Scroll back to where this view was left, once the page is tall enough (its lists may still be arriving). Moving about
+ *  yourself in the meantime wins. */
+export function restorePlace() {
+  const y = places.get(view)
+  if (!y) return
+  const ways = ['wheel', 'pointerdown', 'keydown']
+  const stop = () => {
+    watch.disconnect()
+    clearTimeout(timer)
+    for (const type of ways) removeEventListener(type, stop)
+  }
+  const back = () => {
+    stop()
+    scrollTo(0, y)
+  }
+  const watch = new ResizeObserver(() => document.documentElement.scrollHeight - innerHeight >= y && back())
+  const timer = setTimeout(back, 1500) // a page that is shorter than it was goes as far as it can
+  for (const type of ways) addEventListener(type, stop, { passive: true })
+  watch.observe(document.body)
 }
 
 // ---------- toasts ----------
