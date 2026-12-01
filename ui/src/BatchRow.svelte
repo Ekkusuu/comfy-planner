@@ -84,7 +84,7 @@
   {/if}
   <div class="bx-main">
     <button class="bx-title" aria-expanded={open} title={title} onclick={() => (open = !open)}>
-      <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span>{clip(title, stage ? 280 : 90)}
+      <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span><span class="bx-name">{clip(title, stage ? 280 : 90)}</span>
     </button>
     <div class="bx-line" class:bx-err={failed > 0 && !active} title={line}>{line}</div>
     <!-- a track only once work has started: nothing to show for a batch that is waiting, or for a finished one -->
@@ -132,7 +132,8 @@
 
 <style>
   .bx-main { min-width: 0; }
-  .bx-title { display: flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 500; font-size: 13.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bx-title { display: flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 500; font-size: 13.5px; text-align: left; white-space: nowrap; }
+  .bx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .bx-chev { display: inline-grid; flex: none; color: var(--faint); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
   .bx-chev.bx-open { transform: none; }
   .bx-chev :global(svg.i) { width: 14px; height: 14px; }
