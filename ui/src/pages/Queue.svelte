@@ -113,7 +113,7 @@
     {#if !paused && (running.length || queued.length)}
       <button class="btn sm" bind:this={pauseBtn} onclick={() => setPaused(true)} disabled={switching} title="The running job finishes. Nothing new starts until you resume."><Icon name="pause" />Pause queue</button>
     {/if}
-    <ComfyStatus />
+    <ComfyStatus start={!down} />
   </div>
 
   {#if down}
