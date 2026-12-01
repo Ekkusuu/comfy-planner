@@ -124,7 +124,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .switch[aria-checked='true']::after { transform: translateX(14px); background: var(--mint); }
 
 /* ---------- job card ---------- */
-.job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; scroll-margin-block: 24px; }
 .jh { display: flex; align-items: center; gap: 10px; min-height: 32px; }
 .jh h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count { color: var(--muted); }

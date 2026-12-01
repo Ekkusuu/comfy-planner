@@ -1,5 +1,5 @@
 <script>
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import FieldChip from './FieldChip.svelte'
   import DropZone from './DropZone.svelte'
@@ -7,11 +7,12 @@
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
   import { api } from './api.js'
-  import { live, toast, toastError, workflowTitle, blockingIssues, qualityPrefix, unwrittenAt } from './store.svelte.js'
+  import { live, toast, toastError, workflowTitle, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
   import { pop, dismissable, autogrow } from './motion.js'
 
   // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise)
   let { job, wf, delay = 0, onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
+  const enterAfter = untrack(() => delay) // the entrance happens once: a later change of `delay` must not hide the card again
 
   const F = $derived(job.fields ?? {})
   const val = (name) => F[name]?.value
@@ -123,7 +124,8 @@
   // ----- prompts: locked one by one (field.locks); every prompt locked = the whole field is locked -----
   const prompts = $derived(val('prompts') ?? [])
   const plocks = $derived(prompts.map((_, i) => F.prompts?.source === 'locked' || !!F.prompts?.locks?.[i]))
-  const emptyAt = $derived(unwrittenAt(job))
+  const blank = $derived(prompts.flatMap((p, i) => (isUnwritten(p, qualityPrefix(job.workflow_id)) ? [i] : []))) // still to be written
+  const blankImages = $derived(prompts.length === 1 && blank.length ? job.count : blank.length) // one prompt can serve every image
   const scene = $derived(meta.scene ?? null)
   const sceneLine = $derived(scene ? [scene.subjects, scene.outfit, scene.pose, scene.setting, scene.lighting].filter(Boolean).join(' · ') : '')
   const sceneRating = $derived(scene?.rating && scene.rating !== 'general' ? scene.rating : '')
@@ -178,7 +180,7 @@
     setField('input_images', next, true)
   }
 
-  const canRun = $derived(job.status === 'ready' && !blocking.length && emptyAt < 0 && prompts.length > 0)
+  const canRun = $derived(job.status === 'ready' && !blocking.length && !blank.length && prompts.length > 0)
   const loraText = $derived(loras.length ? loras.map((l) => `${loraName(l.name)} ${l.weight}`).join(', ') : 'None')
   const lockedPrompts = $derived(plocks.filter(Boolean).length)
 </script>
@@ -192,7 +194,7 @@
   <div class="whys"><WhyLine field={F[names[0]]} {fallback} issues={issuesFor(...names)} /></div>
 {/snippet}
 
-<section class="job arrive" class:busy style="animation-delay:{delay}ms">
+<section class="job arrive" class:busy style="animation-delay:{enterAfter}ms" data-job={job.id}>
   {#if busy}<span class="prog indet topbar" aria-hidden="true"><i></i></span>{/if}
   <div class="jh">
     <h3 title={workflowTitle(job.workflow_id)}>{workflowTitle(job.workflow_id)}</h3>
@@ -277,8 +279,8 @@
         </div>
       {/if}
 
-      {#if emptyAt >= 0}
-        <div class="need"><span class="msg"><Icon name="alert" />Image {emptyAt + 1} has no prompt yet. This job is skipped until it does.</span></div>
+      {#if blank.length}
+        <div class="need"><span class="msg"><Icon name="alert" />{blankImages === 1 ? `Image ${blank[0] + 1} has no prompt yet. This job is skipped until it does.` : `${blankImages} images have no prompt yet. This job is skipped until they do.`}</span></div>
       {/if}
 
       {#each otherIssues as issue}

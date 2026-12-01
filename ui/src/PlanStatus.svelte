@@ -1,10 +1,11 @@
 <script>
   // Live status of a planning run: queued -> waiting -> loading -> planning -> done | failed | cancelled.
+  // A failed one says why and offers the next step; a finished one leads to the cards it made.
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import { activePlans } from './store.svelte.js'
 
-  let { plan, onclose, oncancel } = $props()
+  let { plan, onclose, oncancel, onretry, onshow, jobs = 0 } = $props() // jobs: how many of its cards are on the page
 
   const STAGES = [
     ['queued', 'Queued'],
@@ -45,12 +46,14 @@
     waiting: ['Waiting for the current image to finish.', 'Image generation pauses for planning as soon as it does.'],
     loading: ['Loading the LLM onto the graphics card.', 'Image generation is paused until planning is done.'],
     planning: [plan.message || 'Reading the request', 'Image generation stays paused while the LLM works.'],
-    done: [`${doneText} in ${elapsed}.`, said || (activePlans().length ? 'The LLM stays loaded for the next plan in the line.' : 'The LLM is unloaded and the queue continues.')],
+    done: [said || (activePlans().length ? 'The LLM stays loaded for the next plan in the line.' : 'The LLM is unloaded and the queue continues.'), ''],
     cancelled: [`${plan.message} (after ${elapsed}).`, 'What was planned is kept. The jobs not reached are drafts: use Re-plan failed on the batch to plan them later.'],
   }[plan.status] ?? ['', ''])
   const needsCards = $derived(failed && /approved? (workflow )?card|draft cards/i.test(plan.error || plan.message || ''))
+  // the reason: a sentence, and under it a file path when the message has one on a line of its own
+  const reason = $derived((plan.error || plan.message || '').split('\n'))
   // read out on its own: the status sentence only, so the clock beside it is not announced every second
-  const spoken = $derived(failed ? `Planning failed. ${plan.error || plan.message}` : lines[0])
+  const spoken = $derived(failed ? `Planning failed. ${reason[0]}` : plan.status === 'done' ? `${doneText} in ${elapsed}. ${lines[0]}` : lines[0])
 </script>
 
 <section class="ps" class:failed class:done>
@@ -60,9 +63,14 @@
       <Icon name="alert" />
       <div class="tx">
         <b>Planning failed</b>
-        <span>{plan.error || plan.message}</span>
-        {#if needsCards}
-          <span class="acts"><a class="btn sm" href="#/library">Open Library</a><a class="btn sm" href="#/settings">Open Settings</a></span>
+        <span>{reason[0]}</span>
+        {#if reason.length > 1}<span class="path mono">{reason.slice(1).join('\n')}</span>{/if}
+        {#if onretry || needsCards || plan.error_kind === 'server'}
+          <span class="acts">
+            {#if onretry}<button class="btn sm" onclick={onretry}><Icon name="retry" />Try again</button>{/if}
+            {#if needsCards}<a class="btn sm" href="#/library">Open Library</a>{/if}
+            {#if needsCards || plan.error_kind === 'server'}<a class="btn sm" href="#/settings">Open Settings</a>{/if}
+          </span>
         {/if}
       </div>
       <button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>
@@ -73,6 +81,7 @@
       <InfoTip title="Why generation pauses" text="The graphics card can hold the LLM or ComfyUI, not both. The queue waits for the current image, ComfyUI's models are unloaded, the LLM plans, and it is unloaded again before generation continues." label="About pausing" />
       <span class="spacer"></span>
       {#if clock}<span class="time mono">{elapsed}</span>{/if}
+      {#if done && jobs}<button class="btn sm" onclick={onshow}>Show {jobs === 1 ? 'job' : 'jobs'}</button>{/if}
       {#if active && oncancel && plan.status === 'planning'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Stop after the step the LLM is working on. What is planned stays."><Icon name="x" />{stopping ? 'Stopping' : 'Stop planning'}</button>{/if}
       {#if done}<button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>{/if}
     </div>
@@ -116,5 +125,6 @@
   .tx b { font-weight: 600; font-size: 14px; }
   .tx span { color: var(--text-soft); font-size: 13.5px; line-height: 1.5; }
   .acts { display: flex !important; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .tx .path { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   @media (max-width: 760px) { .track li .lb { display: none; } .track li.now .lb, .track li.past:nth-last-child(2) .lb { display: inline; } }
 </style>
