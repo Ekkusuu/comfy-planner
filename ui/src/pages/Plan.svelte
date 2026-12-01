@@ -11,21 +11,17 @@
   import BatchCard from '../BatchCard.svelte'
   import RequestBox from '../RequestBox.svelte'
   import PlanStatus from '../PlanStatus.svelte'
+  import PlanStart from '../PlanStart.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
   const runnable = $derived(live.workflows.filter((w) => w.runnable))
   const cards = $derived(groupJobs(drafts)) // a request that gave several jobs is one batch card
   const sideJobs = $derived(queueEntries().filter((e) => ['running', 'queued'].includes(entryState(e))).slice(0, 6))
-  // first-run hint: shown until dismissed once
-  let hint = $state(localStorage.getItem('cp.hint.how') !== '1')
-  function dismissHint() {
-    hint = false
-    localStorage.setItem('cp.hint.how', '1')
-  }
+  const plannable = $derived(planWorkflows().length > 0) // without one, the page shows the next step instead of the request box
   const maxImages = $derived(live.config.max_images_per_job)
 
   let wfs = $state({}) // full workflows by id (slots + defaults)
@@ -235,7 +231,7 @@
   const working = $derived(shown.filter((p) => !inLine(p))) // full status: being worked on, or finished
   const waiting = $derived(shown.filter(inLine).sort((a, b) => a.queue_position - b.queue_position))
   const planning = $derived(activePlans().length > 0)
-  let box
+  let box = $state() // the request box, while it is shown
   const sent = {} // plan id -> { request, workflowId, images } of the requests made here, in case one fails
   const restored = new Set() // plans whose request went back into the box
 
@@ -355,14 +351,11 @@
   <div class="head"><h1>Plan</h1><span class="spacer"></span><ComfyStatus /></div>
 
   <div class="col">
-    {#if hint}
-      <div class="how-hint" out:leave>
-        <Icon name="book" />
-        <p>New here? Approve a workflow card in the Library, choose that workflow below, describe what you want, and run the jobs the LLM plans on it. <a href="#/how">See how it works</a></p>
-        <button class="icon-btn sm" onclick={dismissHint} aria-label="Dismiss this hint"><Icon name="x" /></button>
-      </div>
+    {#if plannable || !live.ready}
+      <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
+    {:else if !live.offline}
+      <PlanStart primary={total === 0} compact={drafts.length > 0} onadd={runnable.length && !drafts.length && !adding ? openPanel : null} />
     {/if}
-    <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
     <div class="plans">
       {#each working as p (p.id)}
         {@const cards = cardsOf(p)}
@@ -452,12 +445,13 @@
           {/if}
         {/each}
       </div>
-    {:else if !adding && !live.offline}
+    {:else if !adding && !live.offline && plannable}
       <div class="empty fade-in">
         <div class="glyph"><Icon name="plan" /></div>
         <h3>No jobs yet</h3>
-        <p>Choose a workflow and describe what you want in the box above, then press Plan. Or build a job yourself: pick a workflow and how many images, then write a prompt for each.</p>
+        <p>Describe what you want in the box above and press Plan. The jobs appear here for you to check and run.</p>
         <button class="btn" onclick={openPanel}><Icon name="plus" />Add job by hand</button>
+        <a class="how" href="#/how">How it works</a>
       </div>
     {/if}
   </div>

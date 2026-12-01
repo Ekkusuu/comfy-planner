@@ -9,7 +9,7 @@
   import LoraCover from './LoraCover.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
-  import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras } from './store.svelte.js'
+  import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
   import { autogrow } from './motion.js'
   import { mentioned, pretty, scan, stem, typing, withoutMention } from './mentions.js'
 
@@ -38,17 +38,9 @@
   let needed = $state(0) // input images the chosen workflow needs (0 unless it edits pictures)
   let broken = $state(false) // the chosen workflow's cover failed to load
 
-  // workflows the planner can use: runnable, with an approved card (or a draft one when drafts are allowed)
-  const cardOk = (c) => c.status === 'approved' || (live.config.allow_draft_cards && c.status === 'draft')
-  const usable = $derived(
-    live.workflows
-      .map((w) => ({ w, c: live.workflowCards.find((c) => c.key === w.id) }))
-      .filter(({ w, c }) => w.runnable && c && cardOk(c))
-      .map(({ w, c }) => ({ ...w, best_for: c.best_for, purpose: c.purpose })) // what it is for, shown on the tiles
-  )
+  const usable = $derived(planWorkflows())
   const skipped = $derived(live.workflows.length - usable.length)
   const current = $derived(usable.find((w) => w.id === chosen) ?? null)
-  const noCards = $derived(live.ready && !live.offline && usable.length === 0)
   const edits = $derived(current?.kind === 'edit')
   const missingImages = $derived(edits && images.length < 1) // the first image is required, more are optional
   const canPlan = $derived(!!current && text.trim().length > 0 && uploading === 0 && !missingImages)
@@ -134,8 +126,7 @@
   // ----- @: pick a LoRA by name -----
   const family = $derived(live.workflowCards.find((c) => c.key === chosen)?.family ?? null)
   const loraKeys = $derived(live.loras.filter((l) => l.card).map((l) => l.key))
-  const loraCardOk = (l) => l.status === 'approved' || (live.config.allow_draft_cards && l.status === 'draft')
-  const takes = (l) => !!l.card && l.state !== 'removed' && loraCardOk(l) && l.card.family === family // the planner would use it
+  const takes = (l) => !!l.card && l.state !== 'removed' && cardUsable(l.status) && l.card.family === family // the planner would use it
   const named = $derived(mentioned(text, loraKeys))
   let typed = $state(null) // { at, query }: the word after an @ at the caret
   let active = $state(0)
@@ -151,7 +142,7 @@
   const menu = $derived(rows.length > 0) // with nothing to offer it stays closed: an @ is also how artist tags are written
   const chips = $derived(named.map((key) => {
     const l = live.loras.find((x) => x.key === key)
-    return { key, entry: l, ok: takes(l), why: !loraCardOk(l) ? 'its card is not approved' : l.card.family !== family ? `it is a ${l.card.family} LoRA` : 'it is not available' }
+    return { key, entry: l, ok: takes(l), why: !cardUsable(l?.status) ? 'its card is not approved' : l.card.family !== family ? `it is a ${l.card.family} LoRA` : 'it is not available' }
   }))
 
   function look() {
@@ -330,13 +321,6 @@
     </button>
     <InfoTip title="Plan" text="The local LLM splits your request into jobs on the workflow you chose, picks LoRAs and settings for each, writes a different prompt per image, and says why. Nothing runs until you press Run. You can plan another request while one is running: it waits in line and is planned next. Ask for as many images as you like: 100 different scenes are planned one by one, each on its own, which takes a while. To keep two things apart, put --- between them (inline or on its own line); each part is planned as a request of its own. For something that applies to all of them, write it first and end it with ===, for example: for all the images use the ink LoRA === a knight --- a cabin --- 5 dragons. Type @ to pick a LoRA by name: a LoRA named that way is always used, at its recommended weight, on the images the text applies to." label="About planning" />
   </div>
-
-  {#if noCards}
-    <p class="warn">
-      <Icon name="alert" />
-      <span>Planning needs a runnable workflow with an approved card, and none is ready yet. <a href="#/library">Approve one in the Library</a>, or <a href="#/settings">allow draft cards in Settings</a>.</span>
-    </p>
-  {/if}
 </div>
 
 <style>
@@ -394,8 +378,4 @@
   .x { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
   .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
   .x :global(svg.i) { width: 12px; height: 12px; }
-  .warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 11px; border-radius: var(--r-md); background: var(--amber-dim); border: 1px solid var(--amber-line); color: var(--text-soft); font-size: 13px; line-height: 1.45; }
-  .warn :global(svg.i) { color: var(--amber); margin-top: 1px; }
-  .warn a { color: var(--text); border-bottom: 1px solid var(--amber-line); }
-  .warn a:hover { border-color: var(--amber); }
 </style>
