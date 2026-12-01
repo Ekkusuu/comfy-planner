@@ -3,6 +3,10 @@
 import { stem } from './mentions.js'
 
 const FILE = /\.(safetensors|ckpt|pt)$/i
+const OPENS_WITH_FILE = /^\S*(\.(safetensors|ckpt|pt|gguf|txt|json)\b|_)/i
+
+/** A reason or a note written as a sentence: a capital first letter, unless it opens with a file name, which keeps its own. */
+export const sentence = (text) => (!text || OPENS_WITH_FILE.test(text) ? text : text[0].toUpperCase() + text.slice(1))
 
 /** A workflow title or a LoRA file name as a person reads it: { name, variant, label }.
  *  "Anima Turbo - T2I + hires" and "Cabin (low memory)" give a name and the variant that tells it apart; `label` holds both for

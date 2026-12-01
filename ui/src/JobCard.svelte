@@ -9,7 +9,7 @@
   import Menu from './Menu.svelte'
   import { api } from './api.js'
   import { live, toast, toastError, workflowTitle, workflowLabel, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
-  import { displayName } from './names.js'
+  import { displayName, sentence } from './names.js'
   import { autogrow } from './motion.js'
 
   // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise).
@@ -92,7 +92,7 @@
     if (bad) return ['Check this', bad.message]
     if (f?.note) return ['Adjusted', f.note]
     if (f?.source === 'locked') return ['Locked by you', f.reason && f.reason !== 'set by hand' ? f.reason : 'Kept when you re-plan']
-    return [planned ? 'Chosen by the LLM' : 'Workflow default', f?.reason ? f.reason[0].toUpperCase() + f.reason.slice(1) : auto]
+    return [planned ? 'Chosen by the LLM' : 'Workflow default', sentence(f?.reason) || auto]
   }
   const flagged = (...names) => issuesFor(...names).length > 0 || names.some((n) => F[n]?.note)
   const num = (v) => (v == null ? 'default' : String(v))

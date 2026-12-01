@@ -13,7 +13,7 @@
   import { displayName } from '../names.js'
   import { fade } from '../motion.js'
   import { modal } from '../modal.js'
-  import { live, route, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp, startComfy, ui } from '../store.svelte.js'
+  import { live, route, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp, startComfy, ui, restorePlace } from '../store.svelte.js'
 
   let open = $state(null) // workflow id
   let shown = $state(null) // last opened id, kept while the side sheet fades out
@@ -34,11 +34,10 @@
     { id: 'loras', href: '#/library/loras', label: 'LoRAs', count: live.ready && live.loras.length ? live.loras.length : undefined },
     { id: 'wildcards', href: '#/library/wildcards', label: 'Wildcards', count: wildcardCount },
   ])
-  let shownSection = untrack(() => section)
+  // each section is where you left it, also when you come back from another page
   $effect(() => {
-    if (section === shownSection) return
-    shownSection = section
-    scrollTo(0, 0) // a section starts at its top
+    section
+    untrack(restorePlace)
   })
 
   const ready = $derived(live.workflows.filter((w) => w.runnable).length)
@@ -167,7 +166,8 @@
       {#if wfMissing.length}
         <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
       {/if}
-      <button class="btn" onclick={rescan} disabled={checking || down} title="Check the model files again, after adding some or restarting ComfyUI">
+      {#if down}<span class="waits" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
+      <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title="Check the model files again, after adding some or restarting ComfyUI">
         <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
       </button>
       <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
@@ -295,6 +295,7 @@
 <style>
   section[hidden] { display: none; } /* .stack would show it */
   .sections { margin-left: 10px; }
+  .waits { color: var(--muted); font-size: var(--fs-sm); }
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }

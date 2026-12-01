@@ -88,10 +88,12 @@ export function clamped(node, param) {
   }
 }
 
-/** Scroll an element that is not wholly in the window so that it starts at the top of it. */
+/** Scroll an element that is not wholly in view (or sits behind a sticky head: see its scroll margin) so that it starts at
+ *  the top. */
 export function intoView(node) {
   const { top, bottom } = node.getBoundingClientRect()
-  if (top < 0 || bottom > innerHeight) node.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' })
+  const clear = parseFloat(getComputedStyle(node).scrollMarginTop) || 0
+  if (top < clear || bottom > innerHeight) node.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' })
 }
 
 /** Play the .arrive entrance of an element again. */

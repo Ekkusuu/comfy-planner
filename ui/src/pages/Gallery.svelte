@@ -1,5 +1,11 @@
+<script module>
+  // how far the top level was loaded when the Gallery was left (a return asks for as much, to be scrolled back there), and
+  // whether it was filtered then (the filters start empty again, so the place in the filtered list means nothing)
+  const left = { entries: 0, filtered: false }
+</script>
+
 <script>
-  import { tick, untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
   import FilterMenu from '../FilterMenu.svelte'
   import SearchBox from '../SearchBox.svelte'
@@ -7,7 +13,7 @@
   import CoverBadge from '../CoverBadge.svelte'
   import SelectMark from '../SelectMark.svelte'
   import { api } from '../api.js'
-  import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted } from '../store.svelte.js'
+  import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted, restorePlace } from '../store.svelte.js'
   import { displayName } from '../names.js'
   import { collapse, takeFocus, nearEnd } from '../motion.js'
 
@@ -50,7 +56,10 @@
   let shownFilters = ''
   let loadId = 0
   const PAGE = 100 // top-level entries per page
-  let wanted = PAGE // how many are on screen or asked for: a reload asks for as many again, also after a folder was open
+  let wanted = left.entries || PAGE // how many are on screen or asked for: a reload asks for as many again, also after a folder was open
+  let arriving = !left.filtered // the top level goes back to where it was left once it has loaded
+  left.filtered = false
+  onDestroy(() => Object.assign(left, { entries: filtering ? 0 : wanted, filtered: filtering }))
   let entryTotal = $state(0) // top-level entries there are
   let loadingMore = $state(false)
   let moreFailed = $state(false) // don't ask again by itself until something else has loaded
@@ -80,7 +89,12 @@
       if (groupKey) folder = null // gone (deleted, or a stale link)
       else toastError(e)
     }
-    if (id === loadId && m === mode) loaded = true
+    if (id !== loadId || m !== mode) return
+    loaded = true
+    if (!arriving || m !== 'top') return
+    arriving = false
+    await tick()
+    restorePlace()
   }
   $effect(() => {
     const m = mode
@@ -88,14 +102,15 @@
     live.imagesStamp // images finished or were deleted
     untrack(() => {
       if (m !== shownMode) {
+        if (shownMode) arriving = true // back from a folder or a job
         shownMode = m
         loaded = false
         folder = null
         endSelect()
       }
       if (f !== shownFilters) {
+        if (shownFilters) wanted = PAGE // what is on screen stays until the matches are there
         shownFilters = f
-        wanted = PAGE // what is on screen stays until the matches are there
         picked = []
         pickedFolders = []
         bulkConfirm = false

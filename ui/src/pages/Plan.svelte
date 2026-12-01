@@ -379,7 +379,7 @@
     <!-- one block, so that an absent heading or a folded panel leaves no gap of its own behind -->
     <div class="jobs">
     {#if drafts.length || adding}
-      <div class="section-head">
+      <div class="section-head sticks">
         <h2>Jobs</h2>
         <InfoTip title="Jobs" text="A job is a workflow plus how many images you want and a prompt for each. Plan makes them from your request, or you can add one by hand; Run sends them to the queue. Grey chips were chosen by the LLM or are the workflow’s defaults. Mint chips with a lock are yours: change a chip and it locks, and a re-plan leaves it alone. Click the lock to hand it back." />
         <span class="spacer"></span>
