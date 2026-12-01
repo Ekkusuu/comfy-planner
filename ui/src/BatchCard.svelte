@@ -7,6 +7,7 @@
   import JobCard from './JobCard.svelte'
   import { live, workflowTitle, workflowLabel, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
   import { displayName } from './names.js'
+  import { takeFocus } from './motion.js'
 
   let { batch, wfs, oncancelplan, onrunall, onreplanmany, ondeleteall, ...cardHandlers } = $props()
 
@@ -24,6 +25,13 @@
   let open = $state(false)
   let opened = $state({}) // job id -> its card is shown
   let confirming = $state(false)
+  let deleteBtn = $state()
+  async function keepJobs() {
+    confirming = false
+    await tick()
+    deleteBtn?.focus()
+  }
+  const esc = (e) => e.key === 'Escape' && (e.preventDefault(), keepJobs())
   const anyOpen = $derived(jobs.some((j) => opened[j.id]))
   const mixed = $derived(jobs.some((j) => j.workflow_id !== jobs[0].workflow_id)) // else the line above the rows names it
   /** Open or close a row, keeping it where it was in the window: the list grows to its full height or goes back to its box. */
@@ -62,10 +70,10 @@
     <button class="btn sm" onclick={() => onrunall(batch, ready)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages} ${readyImages === 1 ? 'image' : 'images'})` : ''}</button>
     {#if confirming}
       <span class="bx-ask">Delete {total === 1 ? 'this job' : `these ${total} jobs`}?</span>
-      <button class="btn sm" onclick={() => (confirming = false)}>Cancel</button>
-      <button class="btn sm danger armed" onclick={() => { confirming = false; ondeleteall(batch) }}><Icon name="trash" />Delete</button>
+      <button class="btn sm" use:takeFocus onclick={keepJobs} onkeydown={esc}>Cancel</button>
+      <button class="btn sm danger armed" onclick={() => { confirming = false; ondeleteall(batch) }} onkeydown={esc}><Icon name="trash" />Delete</button>
     {:else}
-      <button class="btn sm danger" onclick={() => (confirming = true)} disabled={working} title="Delete these jobs. Nothing has been queued yet."><Icon name="trash" />Delete</button>
+      <button class="btn sm danger" bind:this={deleteBtn} onclick={() => (confirming = true)} disabled={working} title="Delete these jobs. Nothing has been queued yet."><Icon name="trash" />Delete</button>
     {/if}
     </div>
   </div>
