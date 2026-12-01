@@ -71,11 +71,11 @@ class Groups:
         images = self.db.rows(f"{IMAGE_ROWS} WHERE i.status = 'done' AND {where} ORDER BY i.job_id, i.idx", (param,))
         return {"key": key, "count": len(images), "images": images, **titles[key]}
 
-    def delete(self, key: str) -> int:
-        """Delete every finished image of a folder (files, rows, thumbnails). The jobs stay. Returns how many."""
+    async def delete(self, key: str) -> int:
+        """Delete every finished image of a folder (files to the Recycle Bin, then rows and thumbnails). The jobs stay.
+        Returns how many."""
         images = self.get(key)["images"]
-        for image in images:
-            self.store.delete_image(image["id"])
+        await self.store.delete_images(images)
         return len(images)
 
     def _recipes(self, ids: list[int]) -> list[dict]:
