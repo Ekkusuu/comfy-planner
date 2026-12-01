@@ -62,6 +62,10 @@ class ImportRequest(BaseModel):
     path: str
 
 
+class FavouriteRequest(BaseModel):
+    favourite: bool
+
+
 class JobCreate(BaseModel):
     workflow_id: str
     description: str = ""
@@ -387,15 +391,21 @@ def register_routes(app: FastAPI):
     async def open_models_folder():
         """Open the project's models folder in File Explorer (made first if missing). Takes no input: the folder is
         always ROOT/models, so the client cannot choose what opens. Not offered to MCP agents."""
-        if sys.platform != "win32":
-            raise HTTPException(501, "Opening the models folder is only supported on Windows. Open the models folder in the project by hand.")
-        folder = ROOT / "models"
-        try:
-            await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
-            await asyncio.to_thread(os.startfile, str(folder))
-        except OSError as e:
-            raise HTTPException(500, f"Couldn't open the models folder: {e}")
-        return {"opened": True}
+        return await show_folder(ROOT / "models", "the models folder in the project", make=True)
+
+    @app.post("/api/images/{image_id}/open-folder")
+    async def open_image_folder(request: Request, image_id: int):
+        """Open the folder an image's file is in. The client names only the image: the path comes from its record, and only a
+        folder under the images folder is opened. Not offered to MCP agents."""
+        st = S(request)
+        image = st.store.get_image(image_id)
+        path = st.config.images_dir / image["file_path"] if image["file_path"] else None
+        if not path or not path.is_file():
+            raise HTTPException(404, "Image file not found.")
+        folder = path.resolve().parent
+        if not folder.is_relative_to(st.config.images_dir.resolve()):
+            raise HTTPException(403, "That file is not in the images folder.")
+        return await show_folder(folder, "the image's folder")
 
     @app.post("/api/jobs")
     async def create_job(request: Request, body: JobCreate):
@@ -506,6 +516,10 @@ def register_routes(app: FastAPI):
             raise HTTPException(404, "Image file not found.")
         return FileResponse(path, media_type="image/png")
 
+    @app.put("/api/images/{image_id}/favourite")
+    async def set_favourite(request: Request, image_id: int, body: FavouriteRequest):
+        return S(request).store.set_favourite(image_id, body.favourite)
+
     @app.get("/api/images/{image_id}/thumb")
     async def get_image_thumb(request: Request, image_id: int, size: int = DEFAULT_SIZE):
         """Downscaled WebP (longest edge `size`, 64 to 1024), cached under data/thumbs."""
@@ -543,6 +557,19 @@ def register_routes(app: FastAPI):
                 st.events.unsubscribe(queue)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+
+async def show_folder(folder: Path, what: str, make: bool = False) -> dict:
+    """Open a folder in File Explorer (`make`: created first if missing). Only the app picks the folder."""
+    if sys.platform != "win32":
+        raise HTTPException(501, f"Opening a folder is only supported on Windows. Open {what} by hand.")
+    try:
+        if make:
+            await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(os.startfile, str(folder))
+    except OSError as e:
+        raise HTTPException(500, f"Couldn't open {what}: {e}")
+    return {"opened": True}
 
 
 def _sse(event: dict) -> str:

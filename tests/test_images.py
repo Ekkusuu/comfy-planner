@@ -1,5 +1,7 @@
 """Image thumbnails, deleting images, and workflow covers over the HTTP API."""
+import os
 import sqlite3
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -67,6 +69,25 @@ def test_thumb_without_file_is_404(client, config):
     wf = client.post("/api/workflows/import", json={"path": str(FIXTURES / f"{TAGWF}.json")}).json()
     job = client.post("/api/jobs", json={"workflow_id": wf["id"], "fields": {"prompts": ["a"]}}).json()
     assert client.get(f"/api/images/{job['images'][0]['id']}/thumb").status_code == 404
+
+
+def test_open_folder_opens_only_the_folder_of_an_image(client, config, monkeypatch):
+    opened = []
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(os, "startfile", opened.append, raising=False)      # no test opens a window
+    _, (first, second) = make_images(client, config)
+    assert client.post(f"/api/images/{first}/open-folder").json() == {"opened": True}
+    assert opened == [str((config.images_dir / "2026-01-01").resolve())]
+
+    assert client.post("/api/images/999/open-folder").status_code == 404
+    db = client.app.state.store.db
+    outside = config.data_dir / "elsewhere.png"
+    outside.write_bytes(b"x")
+    db.execute("UPDATE images SET file_path = '../elsewhere.png' WHERE id = ?", (second,))      # a record pointing away
+    assert client.post(f"/api/images/{second}/open-folder").status_code == 403
+    db.execute("UPDATE images SET file_path = 'gone/away.png' WHERE id = ?", (second,))
+    assert client.post(f"/api/images/{second}/open-folder").status_code == 404
+    assert len(opened) == 1
 
 
 def test_delete_image_removes_row_file_thumbs_and_cover_pin(client, config, recycle_bin):

@@ -243,6 +243,14 @@ class JobStore:
                                 WHERE {where} ORDER BY i.finished_at DESC, i.id DESC LIMIT ? OFFSET ?""",
                             (*params, limit, offset))
 
+    def set_favourite(self, image_id: int, favourite: bool) -> dict:
+        """Mark a finished image as a favourite (its `rating` becomes 1) or take the mark off. A favourite leads its folder's
+        cover, and the planner reads the prompts of favourites as examples of what you like."""
+        if self.get_image(image_id)["status"] != "done":
+            raise JobError("Only a finished image can be a favourite.")
+        self.db.execute("UPDATE images SET rating = ? WHERE id = ?", (1 if favourite else None, image_id))
+        return self.get_image(image_id)
+
     async def delete_image(self, image_id: int):
         """Delete one finished image (see delete_images)."""
         image = self.get_image(image_id)

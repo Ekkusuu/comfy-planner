@@ -1,6 +1,6 @@
 """API routes for batches and gallery folders: the Gallery's top level, a folder, and the actions that apply to
 a whole batch on the Plan and Queue pages."""
-from fastapi import Request
+from fastapi import Query, Request
 
 from app.queue.jobs import JobError
 
@@ -12,9 +12,11 @@ def register_batch_routes(app):
     # ---------- gallery ----------
 
     @app.get("/api/gallery")
-    async def gallery(request: Request, limit: int = 100, offset: int = 0):
-        """Newest first: single images, and folders (a batch, or a job with several images) with a cover image and a count."""
-        return S(request).groups.gallery(limit, offset)
+    async def gallery(request: Request, limit: int = 100, offset: int = 0, q: str = "", workflow: list[str] = Query(default=[]),
+                      favourites: bool = False):
+        """Newest first: single images, and folders (a batch, or a job with several images) with a cover image and a count.
+        `q` (words to find), `workflow` (ids, repeatable) and `favourites` filter: then the matching images, without folders."""
+        return S(request).groups.gallery(limit, offset, q, tuple(workflow), favourites)
 
     @app.get("/api/gallery/groups/{key}")
     async def gallery_group(request: Request, key: str):
