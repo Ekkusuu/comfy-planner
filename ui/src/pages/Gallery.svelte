@@ -1,18 +1,18 @@
 <script>
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import { api } from '../api.js'
-  import { live, route, go, toast, toastError, prefill, removeImages, refreshImages, refreshWorkflows } from '../store.svelte.js'
+  import { live, route, go, toast, toastError, prefill, imagesDeleted, refreshWorkflows } from '../store.svelte.js'
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
-  import { pop, fade, collapse, takeFocus } from '../motion.js'
+  import { pop, fade, collapse, takeFocus, nearEnd } from '../motion.js'
   import { modal } from '../modal.js'
 
   const jobFilter = $derived(route.query.job ? Number(route.query.job) : null)
   const groupKey = $derived(route.query.group || null) // an open folder: a batch ("b12") or a hand-made job with several images ("j5")
 
   // What is on screen comes from the API and is loaded again when images finish or are deleted: the top level (single images
-  // and folders), one folder, or - from a Queue link - the images of one job. There are no other filters.
+  // and folders, a page at a time), one folder, or - from a Queue link - the images of one job. There are no other filters.
   const mode = $derived(groupKey ? `g${groupKey}` : jobFilter ? `j${jobFilter}` : 'top')
   let entries = $state([]) // top level: {type: 'image', ...image} or {type: 'group', key, title, request, count, cover_image_id, cover_ratio}
   let imageTotal = $state(0)
@@ -21,15 +21,26 @@
   let loaded = $state(false)
   let shownMode = ''
   let loadId = 0
+  const PAGE = 100 // top-level entries per page
+  let wanted = PAGE // how many are on screen or asked for: a reload asks for as many again, also after a folder was open
+  let entryTotal = $state(0) // top-level entries there are
+  let loadingMore = $state(false)
+  let moreFailed = $state(false) // don't ask again by itself until something else has loaded
+  let grid = $state()
+  const keyOf = (e) => (e.type === 'group' ? e.key : e.id)
+  const hasMore = $derived(!groupKey && !jobFilter && loaded && entries.length < entryTotal)
   async function load(m) {
     const id = ++loadId
     try {
       if (groupKey) folder = await api.galleryGroup(groupKey)
       else if (jobFilter) flat = await api.images(500, 0, jobFilter)
       else {
-        const r = await api.gallery(300)
+        const r = await api.gallery(wanted)
+        if (id !== loadId) return
         entries = r.entries
+        entryTotal = r.total
         imageTotal = r.images
+        moreFailed = false
       }
     } catch (e) {
       if (groupKey) folder = null // gone (deleted, or a stale link)
@@ -39,25 +50,58 @@
   }
   $effect(() => {
     const m = mode
-    live.images // images finished or were deleted
-    if (m !== shownMode) {
-      shownMode = m
-      loaded = false
-      folder = null
-    }
-    load(m)
+    live.imagesStamp // images finished or were deleted
+    untrack(() => {
+      if (m !== shownMode) {
+        shownMode = m
+        loaded = false
+        folder = null
+      }
+      load(m)
+    })
   })
+  /** The next page of the top level. A reload that starts meanwhile wins. */
+  async function loadMore() {
+    if (loadingMore || !hasMore) return
+    loadingMore = true
+    const id = loadId
+    try {
+      const r = await api.gallery(PAGE, entries.length)
+      if (id !== loadId) return
+      const have = new Set(entries.map(keyOf)) // a newer image moves everything down by one: don't show it twice
+      entries = [...entries, ...r.entries.filter((e) => !have.has(keyOf(e)))]
+      entryTotal = r.total
+      imageTotal = r.images
+      wanted = Math.max(wanted, entries.length)
+      moreFailed = false
+    } catch (e) {
+      moreFailed = true
+      toastError(e)
+    } finally {
+      loadingMore = false
+    }
+  }
+  /** The "Load more" button. From the keyboard the focus moves on to the first picture that arrived. */
+  async function pressMore(e) {
+    const before = entries.length
+    const byKeyboard = e.detail === 0
+    await loadMore()
+    await tick()
+    if (byKeyboard && entries.length > before) grid?.children[before]?.focus()
+  }
   const items = $derived(groupKey ? (folder?.images ?? []) : jobFilter ? flat : entries.filter((e) => e.type === 'image'))
   const shown = $derived(groupKey || jobFilter ? items : entries)
   const count = $derived(groupKey ? (folder?.count ?? 0) : jobFilter ? flat.length : imageTotal)
   /** Drop deleted images from what is on screen now, before the reload brings the same news. */
   function forget(ids) {
     const gone = new Set(ids)
+    const before = entries.length
     entries = entries.filter((e) => !(e.type === 'image' && gone.has(e.id)))
+    entryTotal -= before - entries.length
     flat = flat.filter((i) => !gone.has(i.id))
     if (folder) folder = { ...folder, images: folder.images.filter((i) => !gone.has(i.id)), count: folder.images.filter((i) => !gone.has(i.id)).length }
     imageTotal = Math.max(0, imageTotal - ids.length)
-    removeImages(ids)
+    imagesDeleted()
   }
 
   // Aspect ratios and pixel sizes, learned as images load (recipes can lack a size). Thumbnails give the
@@ -107,6 +151,11 @@
   }
   $effect(() => {
     if (sel !== null && idx < 0) sel = null // filtered away
+  })
+  // stepping towards the oldest picture loaded: fetch the next page before the viewer runs out
+  $effect(() => {
+    entries.length // a page of folders alone adds no picture to step to: ask for the one after it
+    if (sel !== null && idx >= items.length - 3 && !moreFailed) untrack(loadMore)
   })
   // the wheel over the picture steps through images; one step per notch, then a short pause so a spin doesn't skip ahead
   let wheelAt = 0
@@ -194,16 +243,16 @@
   }
   async function removeFolder() {
     if (!folder || busy) return
-    const ids = folder.images.map((i) => i.id)
+    const gone = folder.images.length
     busy = true
     try {
       await api.deleteGalleryGroup(groupKey)
-      removeImages(ids)
-      toast(deletedText(ids.length))
+      imagesDeleted()
+      toast(deletedText(gone))
       go('gallery')
     } catch (e) {
       toastError(e)
-      refreshImages() // some of the folder may be gone: load what is left
+      imagesDeleted() // some of the folder may be gone: load what is left
     } finally {
       busy = false
       folderConfirm = false
@@ -243,13 +292,14 @@
     const failed = [...imageResults, ...folderResults].find((x) => x.status === 'rejected')
     busy = false
     entries = entries.filter((e) => !(e.type === 'group' && goneFolders.includes(e.key)))
+    entryTotal -= goneFolders.length
     forget(goneIds)
     if (failed) {
       toastError(failed.reason)
       picked = picked.filter((id) => !gone.includes(id))
       pickedFolders = pickedFolders.filter((k) => !goneFolders.includes(k))
       bulkConfirm = false
-      refreshImages() // a folder may have been deleted in part: load what is left
+      imagesDeleted() // a folder may have been deleted in part: load what is left
     } else {
       toast(deletedText(goneIds.length))
       endSelect()
@@ -368,7 +418,7 @@
       {/if}
     </div>
   {:else}
-    <div class="grid">
+    <div class="grid" bind:this={grid}>
       {#each shown as im (im.type === 'group' ? im.key : im.id)}
         {#if im.type === 'group'}
           {@const far = im.cover_ratio ?? ratios[`c${im.key}`] ?? 0.8}
@@ -396,6 +446,15 @@
         {/if}
       {/each}
     </div>
+    {#if hasMore}
+      <div class="older">
+        <!-- made again after each page, so that one still near the bottom of the window asks for the next -->
+        {#key entries.length}<span use:nearEnd={() => !moreFailed && loadMore()}></span>{/key}
+        <button class="btn" onclick={pressMore} aria-disabled={loadingMore}>
+          {#if loadingMore}<span class="spin" style="display:grid"><Icon name="loader" /></span>Loading{:else}Load more{/if}
+        </button>
+      </div>
+    {/if}
   {/if}
 </main>
 
@@ -461,7 +520,8 @@
 <style>
   .grid { display: flex; flex-wrap: wrap; gap: 8px; }
   .grid::after { content: ''; flex-grow: 1000000; }
-  .tile { position: relative; display: block; flex: calc(var(--ar) * 100) 1 calc(var(--w) * 1px); aspect-ratio: var(--ar); min-width: 0; max-width: 100%; border-radius: var(--r-xl); overflow: hidden; background: var(--surface); outline-offset: 2px; }
+  .older { display: grid; justify-items: center; }
+  .tile { position: relative; display: block; flex: calc(var(--ar) * 100) 1 calc(var(--w) * 1px); aspect-ratio: var(--ar); min-width: 0; max-width: 100%; border-radius: var(--r-xl); overflow: hidden; background: var(--surface); outline-offset: 2px; content-visibility: auto; }
   .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease), opacity 0.4s var(--ease), border-radius 0.3s var(--ease); }
   .tile:hover img { transform: scale(1.03); }
   .tile.picked img, .tile.picked:hover img { transform: scale(0.94); border-radius: var(--r-md); }

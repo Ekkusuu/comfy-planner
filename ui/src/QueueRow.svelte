@@ -7,14 +7,14 @@
   import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
-  import { live, thumbFor, jobTitle, workflowTitle } from './store.svelte.js'
+  import { live, jobTitle, workflowTitle } from './store.svelte.js'
 
   let { job, full = false, stage = false, oncancel, onretry, onclear, onmove, onopen, first = false, last = false, grip = false, class: cls = '', ...rest } = $props()
 
   const counts = $derived(job.image_counts ?? {})
   const done = $derived(counts.done ?? 0)
   const p = $derived(live.progress[job.id])
-  const thumb = $derived(thumbFor(job.id))
+  const cover = $derived(job.cover_image_id ?? null) // its first finished image
 
   let asking = $state(false)
   let cancelBtn = $state()
@@ -46,7 +46,7 @@
     return () => { stale = true }
   })
   // Only while this job runs; after its last image, until the finished thumbnail is there. Never after a fail or cancel.
-  const showFrame = $derived(!!frame && frame.job === job.id && (job.status === 'running' ? !!live.preview[job.id] : job.status === 'done' && !thumb))
+  const showFrame = $derived(!!frame && frame.job === job.id && (job.status === 'running' ? !!live.preview[job.id] : job.status === 'done' && !cover))
   const pct = $derived(Math.min(100, Math.round(((done + (p?.frac ?? 0)) / Math.max(job.count, 1)) * 100)))
   const secs = $derived(job.started_at && job.finished_at ? Math.max(1, Math.round((new Date(job.finished_at) - new Date(job.started_at)) / 1000)) : null)
   const dur = (s) => (s < 90 ? `${s} s` : `${Math.round(s / 60)} min`)
@@ -65,18 +65,18 @@
   })
 </script>
 
-<div class="q {cls}" class:sel={!!onopen && !!thumb} class:running={job.status === 'running'} class:failed class:stage {...rest}>
+<div class="q {cls}" class:sel={!!onopen && !!cover} class:running={job.status === 'running'} class:failed class:stage {...rest}>
   {#if stage}
     <LivePreview jobId={job.id} scope={`job-${job.id}`} />
   {:else if showFrame}
     <img class="thumb" src={frame.url} alt="" decoding="async" />
-  {:else if thumb}
-    <img class="thumb" src={api.thumbUrl(thumb.id, 128)} alt="" loading="lazy" decoding="async" />
+  {:else if cover}
+    <img class="thumb" src={api.thumbUrl(cover, 128)} alt="" loading="lazy" decoding="async" />
   {:else}
     <span class="thumb ph"><Icon name="image" /></span>
   {/if}
   <div style="min-width:0">
-    {#if onopen && thumb}
+    {#if onopen && cover}
       <button class="t cover" title={jobTitle(job)} onclick={() => onopen(job)}>{jobTitle(job)}</button>
     {:else}
       <div class="t" title={jobTitle(job)}>{jobTitle(job)}</div>

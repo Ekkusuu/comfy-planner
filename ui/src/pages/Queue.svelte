@@ -50,10 +50,14 @@
     // optimistic: give the rows their new positions now
     ids.forEach((id, n) => { const j = live.jobs.find((x) => x.id === id); if (j) j.position = n + 1 })
     live.jobs.sort((a, b) => a.position - b.position || a.id - b.id)
+    let refused = false
     try {
       await api.setOrder(ids)
-    } catch (err) { toastError(err) }
-    refreshJobs()
+    } catch (err) {
+      refused = true
+      toastError(err)
+    }
+    refreshJobs(refused) // a refused order is still on screen: only the whole list puts it right
   }
   function move(e, delta) {
     const list = [...queued]
