@@ -358,10 +358,12 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 13.5px; }
-.toast.err { border-color: var(--red-line); }
-.toast.err svg.i { color: var(--red); }
-.toast svg.i { color: var(--mint); }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 13.5px; max-width: min(620px, 100%); }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+.toast.err { border-color: var(--red-line); padding-right: 6px; }
+.toast > svg.i { color: var(--mint); }
+.toast.err > svg.i { color: var(--red); }
+.toast .close { margin: -3px 0; }
 .toast button.act { color: var(--mint); font-weight: 500; height: 26px; padding: 0 8px; border-radius: var(--r-sm); }
 .toast button.act:hover { background: var(--mint-dim); }
 
@@ -372,7 +374,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
-  .prog.indet i { animation: none; }
+  .prog.indet i { animation: none; width: 100% !important; opacity: 0.35; } /* a still, faint full bar: a part-filled one would read as that much done */
 }
 
 .col { display: grid; gap: 28px; align-content: start; min-width: 0; }

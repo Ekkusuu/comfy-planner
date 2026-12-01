@@ -37,7 +37,9 @@
 {/if}
 
 <style>
-  .update { position: fixed; left: 16px; bottom: 24px; z-index: 90; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 14px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 13.5px; }
+  /* bottom right, clear of the rail; below the overlays (z 60 and up), and above a page's save bar when there is one */
+  .update { position: fixed; right: 16px; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 14px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 13.5px; }
+  :global(body:has(.page > .savebar)) .update { bottom: 92px; }
   .update :global(svg.i) { color: var(--mint); flex: none; }
   .act { color: var(--mint); font-weight: 500; padding: 3px 8px; border-radius: var(--r-sm); }
   .act:hover { background: var(--mint-dim); }

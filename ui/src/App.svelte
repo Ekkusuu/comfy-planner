@@ -10,7 +10,7 @@
   import Settings from './pages/Settings.svelte'
   import Guide from './pages/Guide.svelte'
   import Setup from './pages/Setup.svelte'
-  import { route, boot, activeCount, toasts, dismiss } from './store.svelte.js'
+  import { route, boot, activeCount, toasts, dismiss, holdToast, releaseToast } from './store.svelte.js'
   import { pop } from './motion.js'
 
   const nav = [
@@ -56,10 +56,13 @@
 
 <div class="toasts" role="status" aria-live="polite" data-modal-keep>
   {#each toasts as t (t.id)}
-    <div class="toast" class:err={t.kind === 'err'} transition:pop={{ y: 8, scale: 0.96 }}>
+    <div class="toast" class:err={t.kind === 'err'} data-toast={t.id} transition:pop={{ y: 8, scale: 0.96 }} role="presentation"
+      onpointerenter={() => holdToast(t.id)} onpointerleave={(e) => !e.currentTarget.matches(':focus-within') && releaseToast(t.id)}
+      onfocusin={() => holdToast(t.id)} onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(':hover') && releaseToast(t.id)}>
       <Icon name={t.kind === 'err' ? 'alert' : 'check'} />
       <span>{t.text}</span>
-      {#if t.action}<button class="act" onclick={() => { t.action.run(); dismiss(t.id) }}>{t.action.label}</button>{/if}
+      {#if t.action}<button class="act" onclick={() => { t.action.run(); dismiss(t.id, true) }}>{t.action.label}</button>{/if}
+      {#if t.kind === 'err'}<button class="icon-btn sm close" aria-label="Dismiss" title="Dismiss" onclick={() => dismiss(t.id)}><Icon name="x" /></button>{/if}
     </div>
   {/each}
 </div>
