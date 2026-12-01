@@ -73,7 +73,7 @@ export const live = $state({
   workflows: [],
   options: { available: false, samplers: [], schedulers: [], loras: [] },
   config: { max_images_per_job: 16, max_images_per_request: 200, hires_default: true, card_families: [], lora_kinds: [] },
-  progress: {}, // job_id -> { idx, frac, node }
+  progress: {}, // job_id -> { idx, frac, value, max, node }: value of max are the steps of the node at work
   preview: {}, // job_id -> number of the newest step preview of the image being generated (the picture is fetched by number)
   plans: {}, // plan id -> /api/plans/{id} record (status queued|waiting|loading|planning|done|failed|cancelled; queue_position 1 = next up in the line)
   cardBuilds: {}, // 'workflow:<id>' | 'lora:<file>' -> latest build state { stage, message, ... }
@@ -239,6 +239,8 @@ function onEvent(ev) {
       const p = live.progress[ev.job_id] || (live.progress[ev.job_id] = { idx: ev.idx, frac: 0, node: null })
       p.idx = ev.idx
       p.frac = ev.max ? ev.value / ev.max : 0
+      p.value = ev.value
+      p.max = ev.max
       p.node = ev.node
       break
     }

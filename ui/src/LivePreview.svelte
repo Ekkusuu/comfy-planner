@@ -7,9 +7,10 @@
 <script>
   // The large live picture of the running row on the Queue page: the newest step preview of the image being generated.
   // A frame replaces the last one only after it has loaded (no flicker). Between images the last frame stays, dimmed.
+  // Until the first frame there is only a small box that says what it waits for.
   import Icon from './Icon.svelte'
   import { api } from './api.js'
-  import { live } from './store.svelte.js'
+  import { live, comfyUp } from './store.svelte.js'
 
   // jobId: the job now running (null between jobs of a batch). scope: what the picture belongs to, a job or a whole batch.
   let { jobId, scope } = $props()
@@ -29,14 +30,21 @@
     return () => { stale = true }
   })
   const between = $derived(!!frame && !live.preview[jobId])
-  const frac = $derived(between ? 0 : (live.progress[jobId]?.frac ?? 0))
+  const waiting = $derived(
+    live.health && !comfyUp() ? 'Waiting for ComfyUI'
+      : live.health?.queue?.held ? 'Waiting while the planner uses the graphics card'
+        : live.progress[jobId] ? 'The first preview is on its way'
+          : 'Waiting for ComfyUI to start the image',
+  )
 </script>
 
-<div class="stage-pic" class:between style="--ar:{frame?.ar ?? 0.75}">
-  {#if frame}
+{#if frame}
+  <div class="stage-pic" class:between style="--ar:{frame.ar}">
     <img src={frame.url} alt="Live preview of the image being generated" decoding="sync" />
-  {:else}
-    <span class="stage-ph"><Icon name="image" /></span>
-  {/if}
-  <i class="stage-bar" style="transform:scaleX({frac})" aria-hidden="true"></i>
-</div>
+  </div>
+{:else}
+  <div class="stage-pic waiting">
+    <Icon name="image" />
+    <span>{waiting}</span>
+  </div>
+{/if}

@@ -7,8 +7,9 @@
   import CancelQuestion from './CancelQuestion.svelte'
   import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
+  import RunStatus from './RunStatus.svelte'
   import { api } from './api.js'
-  import { live, batchCover, imageTotals, workflowLabel, jobTitle, clip } from './store.svelte.js'
+  import { live, batchCover, imageTotals, workflowTitle, workflowLabel, jobTitle, clip } from './store.svelte.js'
 
   let { batch, full = false, stage = false, grip = false, first = false, last = false, oncancel, onretry, onclear, onmove, onopen, class: cls = '', ...rest } = $props()
 
@@ -86,10 +87,18 @@
     <button class="bx-title" aria-expanded={open} title={title} onclick={() => (open = !open)}>
       <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span><span class="bx-name">{clip(title, stage ? 280 : 90)}</span>
     </button>
-    <div class="bx-line" class:bx-err={failed > 0 && !active} title={line}>{line}</div>
-    <!-- a track only once work has started: nothing to show for a batch that is waiting, or for a finished one -->
-    {#if running || ((active || failed || stopped) && pct > 0 && pct < 100)}
-      <div class="prog" class:indet={running && totals.done === 0 && !partial} role="progressbar" aria-label="Batch progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
+    {#if stage}
+      <!-- the counts are on the bars below -->
+      <div class="bx-line" title={workflowTitle(jobs[0]?.workflow_id)}>
+        {[workflowLabel(jobs[0]?.workflow_id), failed ? `${failed} failed` : '', stopped ? `${stopped} cancelled` : ''].filter(Boolean).join(' · ')}
+      </div>
+      <RunStatus {jobs} {onopen} />
+    {:else}
+      <div class="bx-line" class:bx-err={failed > 0 && !active} title={line}>{line}</div>
+      <!-- a track only once work has started: nothing to show for a batch that is waiting, or for a finished one -->
+      {#if running || ((active || failed || stopped) && pct > 0 && pct < 100)}
+        <div class="prog" class:indet={running && totals.done === 0 && !partial} role="progressbar" aria-label="Batch progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
+      {/if}
     {/if}
   </div>
   <div class="acts">

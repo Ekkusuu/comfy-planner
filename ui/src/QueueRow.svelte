@@ -6,6 +6,7 @@
   import CancelQuestion from './CancelQuestion.svelte'
   import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
+  import RunStatus from './RunStatus.svelte'
   import { api } from './api.js'
   import { live, jobTitle, workflowTitle, workflowLabel } from './store.svelte.js'
 
@@ -67,7 +68,7 @@
   })
 </script>
 
-<div class="q {cls}" class:sel={!!onopen && !!cover} class:running={job.status === 'running'} class:failed class:stage {...rest}>
+<div class="q {cls}" class:sel={!!onopen && !!cover && !stage} class:running={job.status === 'running'} class:failed class:stage {...rest}>
   {#if stage}
     <LivePreview jobId={job.id} scope={`job-${job.id}`} />
   {:else if showFrame}
@@ -78,15 +79,20 @@
     <span class="thumb ph"><Icon name="image" /></span>
   {/if}
   <div style="min-width:0">
-    {#if onopen && cover}
+    {#if onopen && cover && !stage}
       <button class="t cover" title={jobTitle(job)} onclick={() => onopen(job)}>{jobTitle(job)}</button>
     {:else}
       <div class="t" title={jobTitle(job)}>{jobTitle(job)}</div>
     {/if}
-    <div class="s" class:err={failed} title={full ? `${line} · ${workflowTitle(job.workflow_id)}` : line}>{line}{#if full}{' · ' + workflowLabel(job.workflow_id)}{/if}</div>
-    {#if failed && job.error}<ErrorDetails error={job.error} />{/if}
-    {#if job.status === 'running'}
-      <div class="prog" class:indet={!p} role="progressbar" aria-label="Job progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
+    {#if stage}
+      <div class="s" title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</div>
+      <RunStatus jobs={[job]} {onopen} />
+    {:else}
+      <div class="s" class:err={failed} title={full ? `${line} · ${workflowTitle(job.workflow_id)}` : line}>{line}{#if full}{' · ' + workflowLabel(job.workflow_id)}{/if}</div>
+      {#if failed && job.error}<ErrorDetails error={job.error} />{/if}
+      {#if job.status === 'running'}
+        <div class="prog" class:indet={!p} role="progressbar" aria-label="Job progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
+      {/if}
     {/if}
   </div>
   <div class="acts">
