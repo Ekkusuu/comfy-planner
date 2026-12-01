@@ -478,6 +478,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .savebar .msg { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-soft); font-size: var(--fs-md); }
 .savebar .msg.err { color: var(--red); }
 .sheet .savebar { bottom: 12px; }
+html:has(.page > .savebar), .sheet:has(> .savebar) { scroll-padding-bottom: 88px; } /* the focus scrolls to stop above the bar, not under it */
 @media (max-width: 700px) { .cf-grid { grid-template-columns: 1fr; gap: 6px; } .cf-grid > label, .cf-grid > .lb { padding-top: 10px; } }
 
 
