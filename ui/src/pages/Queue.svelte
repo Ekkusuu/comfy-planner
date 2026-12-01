@@ -174,7 +174,7 @@
   {:else}
     {#if running.length}
       <section class="q-full">
-        <div class="section-head"><h2>Running</h2><InfoTip text="ComfyUI makes one job at a time. A batch is one row: it lists its jobs, and cancel stops the rest of it." label="About running jobs" /></div>
+        <div class="section-head"><h2>Running</h2></div>
         {#each running as entry (entry.key)}
           <div class="q-stage">
             {#if entry.batch}
@@ -203,7 +203,7 @@
     {#if done.length}
       <section class="q-full">
         <div class="section-head">
-          <h2>Done</h2><span class="n">{done.length}</span><InfoTip text="X clears one job or batch from this list, Clear done clears all of these. Images stay in the Gallery." label="About clearing done jobs" />
+          <h2>Done</h2><span class="n">{done.length}</span>
           <span class="spacer"></span>
           <button class="btn sm" onclick={clearDone} disabled={sweeping}><Icon name="x" />Clear done</button>
         </div>

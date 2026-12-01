@@ -197,11 +197,12 @@
     {/if}
 
     <div class="cf">
+      <p class="cf-note">The planner reads this card to decide when to use the workflow and how to prompt it.</p>
       <section class="cf-sec">
         <div class="cf-grid">
-          <span class="lb"><label for="c-purpose">Purpose</label><InfoTip text="What this workflow is for, in a sentence. The planner reads it to decide when to use the workflow." /></span>
+          <span class="lb"><label for="c-purpose">Purpose</label></span>
           <textarea id="c-purpose" class="textarea" rows="2" bind:value={draft.purpose} use:grow></textarea>
-          <span class="lb"><label for="c-best">Best for</label><InfoTip text="The kinds of images it does best. Tells the planner what this workflow is for, so the prompts and settings suit it." /></span>
+          <span class="lb"><label for="c-best">Best for</label></span>
           <input id="c-best" class="field" bind:value={draft.best_for} />
           <span class="lb"><label for="c-family">Family</label><InfoTip text="The kind of base model the workflow uses. A LoRA only works with workflows of the same family." /></span>
           <select id="c-family" class="select" style="max-width:220px" bind:value={draft.family}>
@@ -211,9 +212,9 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Prompt style<InfoTip text="How the prompt writer should phrase prompts for this workflow." /></h4>
+        <h4 class="hx">Prompt style</h4>
         <div class="cf-grid">
-          <span class="lb">Kind<InfoTip text="How prompts should be written: short comma-separated tags, full sentences, or a mix." /></span>
+          <span class="lb">Kind</span>
           <div class="seg" role="radiogroup" aria-label="Prompt kind" style="justify-self:start">
             {#each [['tags', 'Tags'], ['sentences', 'Sentences'], ['mixed', 'Mixed']] as [k, label]}
               <button role="radio" aria-checked={draft.prompt_style.kind === k} onclick={() => (draft.prompt_style.kind = k)}>{label}</button>
@@ -221,25 +222,25 @@
           </div>
           <span class="lb"><label for="c-prefix">Quality prefix</label><InfoTip text="Tags every prompt for this workflow starts with, like “masterpiece, best quality”." /></span>
           <input id="c-prefix" class="field mono" bind:value={draft.prompt_style.quality_prefix} placeholder="Tags every prompt starts with" />
-          <span class="lb"><label for="c-rules">Rules</label><InfoTip text="House rules for the prompt writer on this workflow, one per line." /></span>
+          <span class="lb"><label for="c-rules">Rules</label></span>
           <ListField id="c-rules" bind:value={draft.prompt_style.rules} rows={4} placeholder="One rule per line" />
         </div>
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Settings<InfoTip text="Ranges the planner stays inside when it picks values for this workflow." /></h4>
+        <h4 class="hx">Settings<InfoTip text="Ranges the planner stays inside when it picks values for this workflow. Recommended is the starting value, min and max the safe range. Hires denoise says how much the second, larger pass may change the picture, from 0 to 1." /></h4>
         <div class="cf-grid">
-          <span class="lb">CFG<InfoTip text="How strictly the image follows the prompt. Recommended is the starting value; min and max are the safe range." /></span><RangeField bind:value={draft.settings.cfg} />
-          <span class="lb">Steps<InfoTip text="How many refinement passes. More is slower, with diminishing returns." /></span><RangeField bind:value={draft.settings.steps} />
+          <span class="lb">CFG</span><RangeField bind:value={draft.settings.cfg} />
+          <span class="lb">Steps</span><RangeField bind:value={draft.settings.steps} />
           {#if hasHires}
-            <span class="lb">Hires steps<InfoTip text="Passes in the second, larger redraw." /></span><RangeField bind:value={draft.settings.hires.steps} />
-            <span class="lb">Hires denoise<InfoTip text="How much the hires pass may change the image, from 0 to 1. Low stays closer to the first pass." /></span><RangeField bind:value={draft.settings.hires.denoise} />
+            <span class="lb">Hires steps</span><RangeField bind:value={draft.settings.hires.steps} />
+            <span class="lb">Hires denoise</span><RangeField bind:value={draft.settings.hires.denoise} />
           {/if}
-          <span class="lb"><label for="c-samplers">Samplers</label><InfoTip text="The sampling methods that work well here. The planner picks from this list." /></span>
+          <span class="lb"><label for="c-samplers">Samplers</label></span>
           <ListField id="c-samplers" mode="commas" bind:value={draft.settings.samplers} mono placeholder="euler, er_sde" />
-          <span class="lb"><label for="c-sched">Schedulers</label><InfoTip text="How noise is removed across the steps. The planner picks from this list." /></span>
+          <span class="lb"><label for="c-sched">Schedulers</label></span>
           <ListField id="c-sched" mode="commas" bind:value={draft.settings.schedulers} mono placeholder="simple" />
-          <span class="lb"><label for="c-sizes">Sizes</label><InfoTip text="Image sizes this workflow suits, one per line, with an optional name." /></span>
+          <span class="lb"><label for="c-sizes">Sizes</label></span>
           <ListField id="c-sizes" bind:value={draft.settings.sizes} rows={2} mono format={sizeLine.format} parse={sizeLine.parse} placeholder="1024x1536 portrait" />
           <span class="lb">Pixel budget<InfoTip text="The smallest and largest total pixels (width × height) the model handles well." /></span>
           <div class="range">
@@ -250,7 +251,7 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Warnings<InfoTip text="Things the planner must not break, like “CFG must stay at 1”." /></h4>
+        <h4 class="hx">Warnings</h4>
         <ListField bind:value={draft.warnings} rows={2} placeholder="One warning per line, for example “CFG must stay at 1”" />
       </section>
 
@@ -274,7 +275,7 @@
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Read from the workflow<InfoTip text="Facts the app read from the workflow file. Slots are the inputs it can change per job, like prompt, seed and size." /></h4>
+        <h4 class="hx">Read from the workflow</h4>
         <dl class="dl facts">
           <dt>Models</dt><dd class="mono">{draft.models.join(' · ') || 'None found'}</dd>
           {#if draft.default_loras.length}<dt>Own LoRAs</dt><dd class="mono">{draft.default_loras.map((l) => `${l.name}${l.weight != null ? ' @ ' + l.weight : ''}`).join(' · ')}</dd>{/if}

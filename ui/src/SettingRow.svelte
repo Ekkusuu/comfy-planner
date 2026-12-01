@@ -1,13 +1,14 @@
 <script>
-  // One setting: label and info tip on the left, the control on the right, then an error or a hint.
+  // One setting: its label on the left, the control on the right, then an error or a hint. `tip` adds an info button, for a
+  // setting whose effect needs more than the hint says.
   import InfoTip from './InfoTip.svelte'
 
-  let { label, tip, id, changed = false, error = '', hint = '', children } = $props()
+  let { label, tip = '', id, changed = false, error = '', hint = '', children } = $props()
 </script>
 
 <div class="row" class:changed class:bad={error}>
   <div class="lab">
-    <label for={id}>{label}</label><InfoTip text={tip} label="About {label.toLowerCase()}" />
+    <label for={id}>{label}</label>{#if tip}<InfoTip text={tip} label="About {label.toLowerCase()}" />{/if}
   </div>
   <div class="ctl">
     {@render children()}

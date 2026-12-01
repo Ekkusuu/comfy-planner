@@ -4,7 +4,6 @@
   // row open it takes its full height, so there is only the page to scroll.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
-  import InfoTip from './InfoTip.svelte'
   import JobCard from './JobCard.svelte'
   import { live, workflowTitle, workflowLabel, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
   import { displayName } from './names.js'
@@ -52,7 +51,6 @@
         <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span>
         <h3>{clip(batch.request || 'Batch', 110)}</h3>
       </button>
-      <InfoTip title="Batch" text="One request that gave several images. Each job in it was planned on its own, so its LoRAs, prompt and settings can differ. Open a row to edit that job like any other card. Run all queues every job that is ready." label="About batches" />
     </div>
     <div class="ja">
     {#if working && oncancelplan}
@@ -107,7 +105,7 @@
 
 <style>
   .bx-name { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
-  .bx-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; text-align: left; }
+  .bx-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; padding-block: 2px; margin-block: -2px; text-align: left; }
   .bx-toggle h3 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .bx-chev { display: inline-grid; flex: none; color: var(--muted); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
   .bx-chev.bx-open { transform: none; }

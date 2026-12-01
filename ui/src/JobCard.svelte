@@ -196,7 +196,7 @@
           <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
         {:else}
           <FieldChip type="count" ghost lockable={false} display="{job.count} {job.count === 1 ? 'image' : 'images'}" value={job.count} min={1} max={maxImages} step={1} onsave={(v) => setCount(v)} />
-          <InfoTip title="Auto and locked" text="Grey chips were chosen by the LLM (or are the workflow's defaults). Mint chips with a lock are yours: click a chip to change it and it locks, and a re-plan leaves it alone. Click the lock to hand it back. Why these prompts says what each one was written for." label="About auto and locked values" />
+          
         {/if}
       </div>
     </div>
@@ -340,7 +340,7 @@
                 <dd><div class="row"><span class="mono">{num(val('sampler'))}</span>{@render lockBtn(['sampler'], 'sampler')}</div>{@render why(['sampler'], 'The workflow’s sampler')}</dd>
               {/if}
               {#if slots.scheduler}
-                <dt>Scheduler<InfoTip text="How noise is removed across the steps. Leave it unless the workflow's card says otherwise." /></dt>
+                <dt>Scheduler</dt>
                 <dd>
                   <div class="row">
                     <span style="width:200px">

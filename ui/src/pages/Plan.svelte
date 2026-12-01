@@ -381,7 +381,7 @@
     {#if drafts.length || adding}
       <div class="section-head">
         <h2>Jobs</h2>
-        <InfoTip title="Jobs" text="A job is a workflow plus how many images you want and a prompt for each. Plan makes them from your request on the workflow you chose, or you can add one by hand. Run sends the ready ones to the queue, where ComfyUI makes them one at a time." />
+        <InfoTip title="Jobs" text="A job is a workflow plus how many images you want and a prompt for each. Plan makes them from your request, or you can add one by hand; Run sends them to the queue. Grey chips were chosen by the LLM or are the workflow’s defaults. Mint chips with a lock are yours: change a chip and it locks, and a re-plan leaves it alone. Click the lock to hand it back." />
         <span class="spacer"></span>
         {#if replannable.length}
           <button class="btn" onclick={() => replan(replannable)} title="Plan every job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan all</button>
@@ -398,7 +398,7 @@
         <div class="composer">
           {#if runnable.length}
             <div class="stack" style="gap:10px">
-              <div class="pick-head"><h3>Workflow</h3><InfoTip text="The workflow is the recipe ComfyUI follows. Pick one marked ready; each has its own look and settings, described by its card in the Library." label="About workflows" />{#if pickedWf}<span class="picked" title={pickedWf.title}>{displayName(pickedWf.title).label}</span>{/if}</div>
+              <div class="pick-head"><h3>Workflow</h3>{#if pickedWf}<span class="picked" title={pickedWf.title}>{displayName(pickedWf.title).label}</span>{/if}</div>
               <WorkflowPicker workflows={runnable} value={pick} onchange={(id) => { if (id !== pick) { pick = id; images = [] } }} />
               {#if notReady}<p class="hint">{notReady} {notReady === 1 ? 'workflow isn’t' : 'workflows aren’t'} ready to run. <a href="#/library">See why in Library</a></p>{/if}
             </div>
@@ -416,7 +416,7 @@
                 <input type="number" min="1" max={maxImages} aria-label="Images" bind:value={count} onchange={() => (count = Math.min(Math.max(Math.round(Number(count) || 1), 1), maxImages))} />
                 <button aria-label="More images" disabled={count >= maxImages} onclick={() => (count = Math.min(maxImages, count + 1))}><Icon name="plus" /></button>
               </div>
-              <span class="muted">{count === 1 ? 'image' : 'images'}</span><InfoTip text="How many images this job makes. Each one gets its own prompt, and you can write them after you create the job." label="About image count" />
+              <span class="muted">{count === 1 ? 'image' : 'images'}</span>
               <span class="spacer"></span>
               <button class="btn" onclick={create} disabled={!canCreate}>{busy ? 'Creating' : 'Create job'}</button>
             </div>

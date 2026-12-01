@@ -144,8 +144,9 @@
   .body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
   .body li { position: relative; padding-left: 14px; }
   .body li::before { content: ''; position: absolute; left: 1px; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
-  .go { margin-top: 4px; width: fit-content; color: var(--text-soft); font-size: var(--fs-sm); border-bottom: 1px solid var(--line2); transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
+  .go { position: relative; margin-top: 4px; width: fit-content; color: var(--text-soft); font-size: var(--fs-sm); border-bottom: 1px solid var(--line2); transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
   .go:hover { color: var(--text); border-color: var(--text-soft); }
+  .go::after { content: ''; position: absolute; inset: -3px 0; } /* a 24px target */
 
   /* one hairline list, like the words under it */
   .topics { border-bottom: 1px solid var(--line); }

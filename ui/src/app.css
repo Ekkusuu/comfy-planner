@@ -129,6 +129,12 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .switch[aria-checked='true'] { background: var(--mint-dim); border-color: var(--mint-line); }
 .switch[aria-checked='true']::after { transform: translateX(14px); background: var(--mint); }
 
+/* small controls keep their look and get a 24px target */
+.switch::before, .lock-mini::after, .chip-wrap > .lk-btn::after { content: ''; position: absolute; }
+.switch::before { inset: -3px 0; } /* 18px inside its border */
+.lock-mini { position: relative; }
+.lock-mini::after, .chip-wrap > .lk-btn::after { inset: -1px; }
+
 /* ---------- job card ---------- */
 .job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 6px; scroll-margin-block: 24px; }
 /* the head wraps: the actions go under the title when the card is narrow */
@@ -193,6 +199,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .p:last-child { border-bottom: 0; }
 .p .n { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); padding-top: 2px; }
 .p .t { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: text; min-width: 0; word-break: break-word; text-align: left; border-radius: var(--r-xs); }
+.p .t { padding-block: 2px; margin-block: -2px; } /* a 24px target on a one-line prompt */
 .p .t.blank { color: var(--faint); }
 .p .t.blank .ph { color: var(--text-soft); border-bottom: 1px dashed var(--line2); } /* after the card's quality tags: the part to write */
 .p .t[aria-expanded='false'] { cursor: pointer; }
@@ -445,6 +452,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .badge.err { background: var(--red-dim); color: var(--red); }
 .cf { display: grid; gap: 26px; }
 .cf-sec { display: grid; gap: 12px; align-content: start; }
+.cf-note { color: var(--muted); font-size: var(--fs-sm); max-width: 70ch; margin-bottom: -10px; }
 .cf-sec > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
 .cf-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px 16px; align-items: start; }
 .cf-grid > label, .cf-grid > .lb { color: var(--muted); font-size: var(--fs-sm); padding-top: 6px; }
