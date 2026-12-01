@@ -13,6 +13,7 @@
   import PlanStatus from '../PlanStatus.svelte'
   import PlanStart from '../PlanStart.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
+  import RunSummary from '../RunSummary.svelte'
   import { api } from '../api.js'
   import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
@@ -353,6 +354,7 @@
 
 <main class="page with-side">
   <div class="head"><h1>Plan</h1><span class="spacer"></span><ComfyStatus /></div>
+  <RunSummary />
 
   <div class="col">
     {#if plannable || !live.ready}
@@ -374,6 +376,8 @@
       {/each}
     </div>
 
+    <!-- one block, so that an absent heading or a folded panel leaves no gap of its own behind -->
+    <div class="jobs">
     {#if drafts.length || adding}
       <div class="section-head">
         <h2>Jobs</h2>
@@ -424,6 +428,7 @@
       </div>
     </div>
 
+    <div class="list">
     {#if !live.ready}
       <div class="skeleton" aria-hidden="true"></div>
     {:else if drafts.length}
@@ -458,6 +463,8 @@
         <a class="how" href="#/how">How it works</a>
       </div>
     {/if}
+    </div>
+    </div>
   </div>
 
   <aside class="side" aria-label="Queue">
@@ -481,5 +488,9 @@
 
 <style>
   .plans { display: grid; gap: 8px; }
-  .plans:empty { display: none; }
+  .plans:not(:has(> *)) { display: none; }
+  .jobs > .reveal > div > :global(.composer) { margin: 28px 0 2px; }
+  .jobs > .section-head ~ .list { margin-top: 28px; }
+  /* nothing at all in it (the next step stands in for the request box): no gap for it either */
+  .jobs:not(:has(.section-head, .list > *, .reveal.open)) { display: none; }
 </style>
