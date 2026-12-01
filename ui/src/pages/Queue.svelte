@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
@@ -81,10 +82,35 @@
     ondragend: () => (dragKey = overKey = null),
   })
   const openInGallery = (job) => go('gallery', { job: job.id })
+
+  // ----- pause and resume: entered from the page head, left from the banner under it -----
+  let pauseBtn = $state()
+  let resumeBtn = $state()
+  let switching = $state(false)
+  async function setPaused(on) {
+    switching = true
+    try {
+      const state = await (on ? api.pauseQueue() : api.resumeQueue())
+      if (live.health) live.health.queue = state
+    } catch (err) {
+      toastError(err)
+    } finally {
+      switching = false
+      await tick()
+      ;(on ? resumeBtn : pauseBtn)?.focus() // the button just pressed is gone: its opposite takes the focus
+    }
+  }
 </script>
 
 <main class="page">
-  <div class="head"><h1>Queue</h1><span class="spacer"></span><ComfyStatus /></div>
+  <div class="head">
+    <h1>Queue</h1>
+    <span class="spacer"></span>
+    {#if !paused && (running.length || queued.length)}
+      <button class="btn sm" bind:this={pauseBtn} onclick={() => setPaused(true)} disabled={switching} title="The running job finishes. Nothing new starts until you resume."><Icon name="pause" />Pause queue</button>
+    {/if}
+    <ComfyStatus />
+  </div>
 
   {#if down}
     <div class="banner" role="alert">
@@ -97,7 +123,11 @@
     <div class="banner"><Icon name="alert" /><div class="tx"><b>Paused for planning.</b><span>The local LLM is using the GPU. The queue continues when it has been unloaded.</span></div><InfoTip text="Your graphics card can run the planning LLM or ComfyUI, not both. The queue waits while the LLM plans, then carries on by itself." label="Why is the queue held?" /></div>
   {/if}
   {#if paused}
-    <div class="banner"><Icon name="alert" /><div class="tx"><b>The queue is paused.</b></div><InfoTip text="Nothing new starts while the queue is paused. Your jobs stay in order and wait." label="About the paused queue" /></div>
+    <div class="banner" role="status">
+      <Icon name="alert" />
+      <div class="tx"><b>The queue is paused.</b><span>{running.length ? 'The running job finishes. Nothing new starts until you resume.' : 'Nothing new starts until you resume. Your jobs keep their order.'}</span></div>
+      <button class="btn primary" bind:this={resumeBtn} onclick={() => setPaused(false)} disabled={switching}><Icon name="play" />Resume queue</button>
+    </div>
   {/if}
 
   {#if !live.ready}
@@ -107,7 +137,7 @@
       <div class="glyph"><Icon name="queue" /></div>
       <h3>Nothing in the queue</h3>
       <p>Jobs you run from Plan wait here, and finished ones stay for reference.</p>
-      <a class="btn primary" href="#/plan"><Icon name="plan" />Go to Plan</a>
+      <a class="btn" class:primary={!paused} href="#/plan"><Icon name="plan" />Go to Plan</a>
     </div>
   {:else}
     {#if running.length}
