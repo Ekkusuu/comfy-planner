@@ -22,6 +22,7 @@ class QueueWorker:
         self.store, self.library, self.comfy, self.config, self.events = store, library, comfy, config, events
         self.paused_by_user = False
         self.held = False                        # held by the GPU lease (planning / card building)
+        self.closing = False                     # an update is about to restart the app: no job starts (app/self_update.py)
         self.unreachable: str | None = None      # message while ComfyUI can't be reached
         self.current: dict | None = None         # {"job_id", "image_id", "prompt_id"}
         self._wake = asyncio.Event()
@@ -99,7 +100,7 @@ class QueueWorker:
 
     async def tick(self):
         """Run the next queued job, or wait for work."""
-        job = None if self.paused_by_user or self.held else self.store.next_queued()
+        job = None if self.paused_by_user or self.held or self.closing else self.store.next_queued()
         if job is None:
             self._wake.clear()
             try:
