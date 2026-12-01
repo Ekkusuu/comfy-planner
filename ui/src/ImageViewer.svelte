@@ -302,7 +302,7 @@
 
 <style>
   .viewer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; }
-  .scrim { position: absolute; inset: 0; background: rgba(5, 5, 6, 0.82); cursor: default; }
+  .scrim { position: absolute; inset: 0; background: var(--scrim-strong); cursor: default; }
   .vframe { position: relative; width: min(1320px, 100%); height: min(860px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); border-radius: var(--r-2xl); background: var(--surface); border: 1px solid var(--line2); box-shadow: var(--shadow-overlay); overflow: hidden; }
   .stage { position: relative; background: var(--bg); min-height: 0; min-width: 0; }
   .canvas { position: absolute; inset: 0; overflow: hidden; }
@@ -311,24 +311,24 @@
   .canvas.zoomed { display: grid; overflow: auto; cursor: grab; touch-action: pan-x pan-y; }
   .canvas.zoomed:active { cursor: grabbing; }
   .canvas.zoomed .big { position: static; height: auto; max-width: none; margin: auto; border-radius: 0; cursor: inherit; }
-  .nav-btn { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: rgba(26, 26, 29, 0.85); border: 1px solid var(--line2); display: grid; place-items: center; color: var(--text); transition: background 0.2s var(--ease), opacity 0.2s var(--ease); }
+  .nav-btn { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: var(--overlay); border: 1px solid var(--line2); display: grid; place-items: center; color: var(--text); transition: background 0.2s var(--ease), opacity 0.2s var(--ease); }
   .nav-btn:hover:not(:disabled) { background: var(--float); }
   .nav-btn:disabled { opacity: 0; pointer-events: none; }
   .nav-btn.l { left: 14px; }
   .nav-btn.r { right: 14px; }
-  .under { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 3px 3px 3px 12px; border-radius: var(--r-xl); background: rgba(26, 26, 29, 0.85); border: 1px solid var(--line2); white-space: nowrap; }
+  .under { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 3px 3px 3px 12px; border-radius: var(--r-xl); background: var(--overlay); border: 1px solid var(--line2); white-space: nowrap; }
   .under .at { color: var(--text-soft); }
   .under .seg { border: 0; }
   .under .seg button:disabled { opacity: 0.45; }
   .recipe { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; border-left: 1px solid var(--line); min-height: 0; }
   .rh { display: flex; align-items: flex-start; gap: 4px; padding: 16px 12px 12px 18px; }
-  .rh h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
-  .rh p { font-size: 12.5px; }
+  .rh h2 { font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.005em; }
+  .rh p { font-size: var(--fs-sm); }
   .rh .variant { color: var(--text-soft); }
   .star.on, .star.on:hover { color: var(--mint); }
   .rbody { overflow: auto; padding: 4px 18px 16px; display: grid; gap: 18px; align-content: start; }
-  .rbody h4 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
-  .prompt { color: var(--text-soft); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+  .rbody h4 { margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+  .prompt { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
   .prompt.dim { color: var(--muted); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .dl.tight { grid-template-columns: 90px 1fr; gap: 6px 12px; padding: 0; }
@@ -336,7 +336,7 @@
   .ract { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--line); }
   .use { flex: 1 1 auto; }
   .ract :global(.btn.square) { width: 32px; padding: 0; }
-  .ask { flex-basis: 100%; color: var(--text-soft); font-size: 13px; }
+  .ask { flex-basis: 100%; color: var(--text-soft); font-size: var(--fs-md); }
   .lora-pop { left: auto; right: 18px; top: auto; bottom: calc(100% - 8px); width: min(324px, calc(100% - 36px)); max-height: min(420px, 60vh); overflow-y: auto; padding: 8px; transform-origin: calc(100% - 16px) 100%; }
 
   @media (max-width: 900px) {

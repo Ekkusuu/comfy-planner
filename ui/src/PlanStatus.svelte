@@ -103,10 +103,10 @@
   .ps.done { border-color: var(--mint-line); }
   .ps.failed { background: var(--red-dim); border-color: var(--red-line); }
   .top { display: flex; align-items: center; gap: 6px; min-height: 28px; }
-  .top b { font-size: 14px; font-weight: 600; }
+  .top b { font-size: var(--fs-lg); font-weight: 600; }
   .time { color: var(--muted); }
   .track { list-style: none; margin: 2px 0 0; padding: 0; display: flex; align-items: center; }
-  .track li { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 12.5px; white-space: nowrap; transition: color 0.4s var(--ease); }
+  .track li { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: var(--fs-sm); white-space: nowrap; transition: color 0.4s var(--ease); }
   .track li:not(:last-child) { flex: 1; min-width: 0; }
   .pt { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); flex: none; transition: background 0.4s var(--ease), border-color 0.4s var(--ease); }
   .bar { flex: 1; min-width: 14px; height: 1px; margin: 0 8px; background: var(--line2); position: relative; overflow: hidden; }
@@ -116,14 +116,13 @@
   .past .bar i { transform: scaleX(1); }
   .now { color: var(--text); }
   .now .pt { border-color: var(--mint); background: var(--mint-dim); animation: beat 1.6s var(--ease) infinite; }
-  @keyframes beat { 0% { box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(110, 231, 183, 0); } }
-  .msg { color: var(--text); font-size: 13.5px; }
-  .sub { color: var(--muted); font-size: 12.5px; margin-top: -6px; }
+  .msg { color: var(--text); font-size: var(--fs-md); }
+  .sub { color: var(--muted); font-size: var(--fs-sm); margin-top: -6px; }
   .fail { display: flex; align-items: flex-start; gap: 12px; }
   .fail > :global(svg.i) { color: var(--red); margin-top: 3px; }
   .tx { flex: 1; min-width: 0; display: grid; gap: 4px; }
-  .tx b { font-weight: 600; font-size: 14px; }
-  .tx span { color: var(--text-soft); font-size: 13.5px; line-height: 1.5; }
+  .tx b { font-weight: 600; font-size: var(--fs-lg); }
+  .tx span { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.5; }
   .acts { display: flex !important; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
   .tx .path { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   @media (max-width: 760px) { .track li .lb { display: none; } .track li.now .lb, .track li.past:nth-last-child(2) .lb { display: inline; } }

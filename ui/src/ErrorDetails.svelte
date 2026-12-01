@@ -30,7 +30,7 @@
 
 <style>
   .ed { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; margin-top: 3px; min-width: 0; }
-  .short { color: var(--text-soft); font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .short { color: var(--text-soft); font-size: var(--fs-sm); line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .text-btn { margin-left: -6px; }
   .text-btn :global(svg.i) { width: 14px; height: 14px; transition: transform 0.3s var(--ease); }
   .text-btn.open :global(svg.i) { transform: rotate(180deg); }

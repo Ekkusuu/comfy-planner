@@ -8,6 +8,8 @@
   --float: #232327;
   --line: rgba(255, 255, 255, 0.07);
   --line2: rgba(255, 255, 255, 0.12);
+  --line3: rgba(255, 255, 255, 0.24); /* a control or a cover under the pointer */
+  --hover: rgba(255, 255, 255, 0.07); /* hover fill on a raised or floating surface */
 
   --text: #ededef;
   --text-soft: #c9c9cf;
@@ -19,6 +21,8 @@
   --mint-ink: #062a1e;
   --mint-dim: rgba(110, 231, 183, 0.1);
   --mint-line: rgba(110, 231, 183, 0.38);
+  --mint-wash: rgba(110, 231, 183, 0.16); /* hover on mint-dim */
+  --mint-pulse: rgba(110, 231, 183, 0.45);
   --amber: #f5b451;
   --amber-dim: rgba(245, 180, 81, 0.1);
   --amber-line: rgba(245, 180, 81, 0.32);
@@ -26,18 +30,35 @@
   --red-dim: rgba(255, 138, 128, 0.1);
   --red-line: rgba(255, 138, 128, 0.32);
 
-  /* over pictures: what sits on them, and the ring of an empty check mark */
+  /* over pictures: what sits on them, the ring of an empty check mark, the shading under words on a cover, and the soft light
+     of a cover that is missing */
   --overlay: rgba(10, 10, 11, 0.78);
   --ring: rgba(255, 255, 255, 0.55);
+  --veil: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%);
+  --veil-foot: linear-gradient(to top, rgba(10, 10, 11, 0.86) 0%, rgba(10, 10, 11, 0.3) 42%, rgba(10, 10, 11, 0) 68%);
+  --ph-glow: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%);
+
+  /* behind a side sheet or a dialog, and behind the image viewer */
+  --scrim: rgba(5, 5, 6, 0.6);
+  --scrim-strong: rgba(5, 5, 6, 0.82);
 
   --font: 'Geist Variable', Geist, system-ui, sans-serif;
   --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
 
+  /* the type scale */
+  --fs-xs: 11.5px; /* badges, counts, key hints, row numbers */
+  --fs-sm: 12.5px; /* secondary and status text, chips, small controls, mono */
+  --fs-md: 13.5px; /* body, controls, prompts, row titles */
+  --fs-lg: 15px; /* section, card and dialog titles; the request box */
+  --fs-xl: 22px; /* page title */
+
+  --r-xs: 4px; /* what sits inside a chip or a tag */
   --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 9px;
-  --r-xl: 12px;
-  --r-2xl: 14px;
+  --r-md: 8px; /* chips and inputs */
+  --r-lg: 9px; /* buttons */
+  --r-xl: 12px; /* popovers and rows */
+  --r-2xl: 14px; /* cards */
+  --r-pill: 99px;
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);

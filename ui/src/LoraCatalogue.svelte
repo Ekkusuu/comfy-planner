@@ -364,13 +364,13 @@
     .lc-pickers { flex: 0 0 auto; margin-left: auto; }
   }
   .lc-active { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
-  .lc-showing { color: var(--muted); font-size: 13px; margin-right: 2px; }
-  .lc-chip { height: 24px; padding: 0 6px 0 9px; border-radius: var(--r-md); background: var(--raised); border: 1px solid transparent; color: var(--text-soft); font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; transition: border-color 0.2s var(--ease), color 0.2s var(--ease); }
+  .lc-showing { color: var(--muted); font-size: var(--fs-sm); margin-right: 2px; }
+  .lc-chip { height: 24px; padding: 0 6px 0 9px; border-radius: var(--r-md); background: var(--raised); border: 1px solid transparent; color: var(--text-soft); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 5px; max-width: 100%; transition: border-color 0.2s var(--ease), color 0.2s var(--ease); }
   .lc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-chip :global(svg.i) { width: 12px; height: 12px; flex: none; color: var(--muted); }
   .lc-chip:hover { border-color: var(--line2); color: var(--text); }
   .lc-bulk { position: sticky; top: calc(var(--stick-top, 0px) + 70px); z-index: 25; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-pop); }
-  .lc-bulk strong { font-weight: 600; font-size: 13.5px; }
+  .lc-bulk strong { font-weight: 600; font-size: var(--fs-md); }
 
   .lc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 14px; }
   .lc-cell { position: relative; min-width: 0; }
@@ -379,23 +379,23 @@
   .lc-tile:active { transform: scale(0.98); }
   .lc-tile:focus-visible { outline: none; }
   .lc-cover { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r-xl); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.25s var(--ease); }
-  .lc-tile:hover .lc-cover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24); }
+  .lc-tile:hover .lc-cover { box-shadow: 0 0 0 1px var(--line3); }
   .lc-tile.open .lc-cover, .lc-tile.picked .lc-cover { box-shadow: 0 0 0 2px var(--mint); }
   .lc-tile:focus-visible .lc-cover { box-shadow: 0 0 0 2px var(--mint), 0 0 0 5px var(--mint-dim); }
   /* hovering (or keyboard focus) fades the description in over the cover, as the workflow picker does */
-  .lc-about { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 11px; background: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
-  .lc-about-text { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.92); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; text-wrap: pretty; overflow-wrap: anywhere; }
-  .lc-about-tags { font-size: 11.5px; color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lc-about { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 11px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
+  .lc-about-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; text-wrap: pretty; overflow-wrap: anywhere; }
+  .lc-about-tags { font-size: var(--fs-xs); color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-tile:hover .lc-about, .lc-tile:focus-visible .lc-about { opacity: 1; }
   .lc-tile:hover :global(.cover-badge), .lc-tile:focus-visible :global(.cover-badge) { opacity: 0; }
   .lc-meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
-  .lc-name { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
+  .lc-name { font-size: var(--fs-md); font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
   .lc-tile:hover .lc-name, .lc-tile.open .lc-name, .lc-tile.picked .lc-name { color: var(--text); }
-  .lc-line { font-size: 12px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lc-line { font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-line.warn { color: var(--amber); }
 
-  .lc-tagbtn { position: absolute; top: 6px; right: 6px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--text-soft); font-size: 11.5px; opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
-  .lc-delbtn { position: absolute; top: 38px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
+  .lc-tagbtn { position: absolute; top: 6px; right: 6px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); font-size: var(--fs-xs); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
+  .lc-delbtn { position: absolute; top: 38px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
   .lc-delbtn :global(svg.i) { width: 13px; height: 13px; }
   .lc-cell:hover .lc-delbtn, .lc-delbtn:focus-visible { opacity: 1; }
   .lc-delbtn:hover, .lc-delbtn:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }

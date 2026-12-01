@@ -466,7 +466,7 @@
   .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 60px); }
   .note { color: var(--muted); max-width: 64ch; }
   .parts { position: sticky; top: var(--stick-top, 0px); z-index: 25; display: flex; flex-wrap: wrap; gap: 2px; margin: -14px 0; padding: 8px 0; background: var(--bg); }
-  .parts button { height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--muted); font-size: 13px; text-align: left; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+  .parts button { height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); text-align: left; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
   .parts button:hover, .parts button[aria-current] { background: var(--raised); color: var(--text); }
   @media (min-width: 1200px) {
     .page.settings { max-width: 1072px; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 32px; }
@@ -476,15 +476,15 @@
     .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 32px); }
     .page.settings > :global(.savebar), .page.settings > .skeleton { grid-column: 1; }
   }
-  .aside { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+  .aside { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); }
   .gh { display: grid; gap: 3px; }
-  .gh h2 { justify-self: start; font-size: 15px; font-weight: 600; } /* its focus ring (from the section list) fits the words */
-  .gh p { color: var(--muted); font-size: 13px; max-width: 64ch; }
+  .gh h2 { justify-self: start; font-size: var(--fs-lg); font-weight: 600; } /* its focus ring (from the section list) fits the words */
+  .gh p { color: var(--muted); font-size: var(--fs-sm); max-width: 64ch; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .card.inset { margin: 2px 0 4px; }
-  .steps { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--text-soft); font-size: 13px; line-height: 1.5; max-width: 64ch; }
+  .steps { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--text-soft); font-size: var(--fs-md); line-height: 1.5; max-width: 64ch; }
   .steps li::marker { color: var(--muted); }
-  .banner .tx .steps .mono { display: inline; color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; }
+  .banner .tx .steps .mono { display: inline; color: var(--text); font-size: var(--fs-sm); overflow-wrap: anywhere; }
   .banner.setup { align-items: flex-start; }
   .banner.setup > :global(svg.i) { margin-top: 2px; }
   .banner.setup .tx { flex: 1 1 320px; }
@@ -495,12 +495,12 @@
   .code { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 4px 4px 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
   .code pre { flex: 1; min-width: 0; margin: 0; padding: 4px 0; line-height: 20px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
   .code .icon-btn.done { color: var(--mint); }
-  .limits { color: var(--muted); font-size: 12.5px; line-height: 1.45; max-width: 64ch; }
+  .limits { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; max-width: 64ch; }
   .limits a, .dl.cfg dd a, .upd a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
   .limits a:hover, .dl.cfg dd a:hover, .upd a:hover { text-decoration-color: var(--text-soft); }
-  .upd { font-size: 12.5px; line-height: 1.45; max-width: 60ch; color: var(--muted); }
+  .upd { font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; color: var(--muted); }
   .upd.err { color: var(--red); }
-  .notes { max-width: 60ch; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .notes { max-width: 60ch; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
   .files { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; width: 100%; }
   .fname { color: var(--muted); }
   .found { display: inline-flex; align-items: center; gap: 8px; height: 32px; color: var(--text-soft); }

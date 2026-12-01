@@ -128,14 +128,14 @@
 
 <style>
   .run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; max-width: 560px; }
-  .bars { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 8px 12px; align-items: center; font-size: 12.5px; }
+  .bars { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 8px 12px; align-items: center; font-size: var(--fs-sm); }
   .bars .prog { margin: 0; }
   .label { color: var(--muted); }
   .value { color: var(--text-soft); text-align: right; min-width: 11ch; }
-  .time { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); font-size: 12.5px; }
+  .time { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); font-size: var(--fs-sm); }
   .time .mono { color: var(--text-soft); }
   .making { display: grid; justify-items: start; gap: 2px; }
-  .prompt { color: var(--text-soft); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .prompt { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; user-select: text; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .prompt.all { display: block; }
   .making .text-btn { margin-left: -6px; }
   .made { list-style: none; margin: 0; padding: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

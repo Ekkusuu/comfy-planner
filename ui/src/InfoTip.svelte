@@ -74,11 +74,11 @@
   .bubble {
     position: fixed; z-index: 60; width: max-content; max-width: 260px; padding: 8px 11px; border-radius: var(--r-md);
     background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop);
-    color: var(--text); font-size: 12.5px; line-height: 1.45; font-weight: 400; text-align: left; white-space: normal;
+    color: var(--text); font-size: var(--fs-sm); line-height: 1.45; font-weight: 400; text-align: left; white-space: normal;
     transform: translate(-50%, 4px); transform-origin: 50% 100%; opacity: 0; visibility: hidden; pointer-events: none;
     transition: opacity 0.18s var(--ease), transform 0.25s var(--ease), visibility 0s 0.25s;
   }
   .bubble.below { transform: translate(-50%, -4px); transform-origin: 50% 0; }
   .bubble.open { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
-  .bubble b { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; margin-bottom: 1px; }
+  .bubble b { display: block; color: var(--muted); font-weight: 500; font-size: var(--fs-xs); margin-bottom: 1px; }
 </style>

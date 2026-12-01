@@ -337,10 +337,10 @@
   .note { color: var(--muted); max-width: 64ch; margin-top: -12px; }
   .steps { display: grid; gap: 34px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
-  .state { display: flex; align-items: center; gap: 9px; color: var(--text-soft); font-size: 13.5px; line-height: 1.45; }
+  .state { display: flex; align-items: center; gap: 9px; color: var(--text-soft); font-size: var(--fs-md); line-height: 1.45; }
   .state .dot { flex: none; }
   .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .finds { display: grid; gap: 6px; font-size: 12.5px; }
+  .finds { display: grid; gap: 6px; font-size: var(--fs-sm); }
   .finds ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .finds li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); }
   .finds li:first-child { border-top: 0; }
@@ -357,15 +357,15 @@
   .part > :global(svg.i) { margin-top: 3px; width: 14px; height: 14px; color: var(--mint); animation: spin 0.8s linear infinite; }
   .part .dot { margin-top: 6px; }
   .part .dot.bad { background: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
-  .tx { min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.45; }
+  .tx { min-width: 0; display: grid; gap: 2px; font-size: var(--fs-md); line-height: 1.45; }
   .tx b { font-weight: 500; color: var(--text); }
   .tx span { color: var(--muted); }
   .tx span.err { color: var(--red); }
   .tx .prog { margin-top: 6px; }
-  .tx .num { font-size: 12px; margin-top: 2px; }
+  .tx .num { font-size: var(--fs-xs); margin-top: 2px; }
   .sz { color: var(--muted); padding-top: 1px; }
   .confirm { display: grid; gap: 12px; padding: 14px 16px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); }
-  .confirm p { color: var(--text-soft); font-size: 13.5px; line-height: 1.5; max-width: 62ch; }
+  .confirm p { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.5; max-width: 62ch; }
   .confirm b { color: var(--text); font-weight: 500; }
-  .note-s { color: var(--muted); font-size: 12.5px; }
+  .note-s { color: var(--muted); font-size: var(--fs-sm); }
 </style>

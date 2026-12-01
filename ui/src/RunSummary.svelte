@@ -31,7 +31,7 @@
 {/if}
 
 <style>
-  .runsum { display: flex; align-items: center; gap: 12px; min-height: 36px; margin: -14px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); font-size: 12.5px; transition: border-color 0.2s var(--ease); }
+  .runsum { display: flex; align-items: center; gap: 12px; min-height: 36px; margin: -14px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); font-size: var(--fs-sm); transition: border-color 0.2s var(--ease); }
   .runsum:hover { border-color: var(--line2); }
   .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .how { flex: none; color: var(--muted); white-space: nowrap; }

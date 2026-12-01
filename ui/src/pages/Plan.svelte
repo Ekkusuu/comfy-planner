@@ -481,7 +481,7 @@
       </div>
       <a class="side-link" href="#/queue">Open queue</a>
     {:else if !live.offline}
-      <p class="muted" style="font-size:13px">Nothing running. Jobs you run show up here.</p>
+      <p class="muted" style="font-size:var(--fs-sm)">Nothing running. Jobs you run show up here.</p>
     {/if}
   </aside>
 </main>

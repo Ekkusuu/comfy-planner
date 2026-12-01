@@ -114,8 +114,8 @@
 
 <style>
   .all { margin-left: 28px; } /* in line with the prompts' text */
-  .wc-from { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
-  .tagcheck-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .wc-from { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+  .tagcheck-line { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
   .tagcheck-line :global(svg.i) { width: 12px; height: 12px; margin-top: 2.5px; flex: none; }
   .wc-from :global(svg.i) { width: 12px; height: 12px; margin-top: 2.5px; flex: none; }
 </style>

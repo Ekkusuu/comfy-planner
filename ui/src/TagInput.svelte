@@ -69,19 +69,19 @@
   .tags:focus-within { border-color: var(--mint-line); box-shadow: 0 0 0 3px var(--mint-dim); }
   .tags.invalid { border-color: var(--red-line); }
   .tags.off { opacity: 0.45; cursor: default; }
-  .tag { height: 24px; max-width: 100%; padding: 0 1px 0 8px; border-radius: var(--r-sm); background: var(--raised); border: 1px solid transparent; display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--text-soft); }
+  .tag { height: 24px; max-width: 100%; padding: 0 1px 0 8px; border-radius: var(--r-sm); background: var(--raised); border: 1px solid transparent; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-sm); color: var(--text-soft); }
   .tag > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mine .tag { background: var(--mint-dim); border-color: var(--mint-line); color: var(--text); }
   .x { position: relative; flex: none; width: 20px; height: 20px; border-radius: var(--r-xs); color: var(--muted); display: grid; place-items: center; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
   .x::after { content: ''; position: absolute; inset: -2px; } /* a 24px target */
   .x:hover:not(:disabled) { color: var(--text); background: var(--hover); }
   .x :global(svg.i) { width: 12px; height: 12px; }
-  input { flex: 1; min-width: 110px; height: 24px; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 13.5px; padding: 0 4px; }
+  input { flex: 1; min-width: 110px; height: 24px; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: var(--fs-md); padding: 0 4px; }
   input::placeholder { color: var(--faint); }
   input:disabled { cursor: default; }
   .offered { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .offered li { min-width: 0; }
-  .offer { height: 24px; max-width: 100%; padding: 0 8px 0 6px; border-radius: var(--r-sm); border: 1px dashed var(--line2); color: var(--muted); font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
+  .offer { height: 24px; max-width: 100%; padding: 0 8px 0 6px; border-radius: var(--r-sm); border: 1px dashed var(--line2); color: var(--muted); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 4px; transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
   .offer > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .offer :global(svg.i) { width: 12px; height: 12px; }
   .offer:hover:not(:disabled) { color: var(--text); border-color: var(--mint-line); }

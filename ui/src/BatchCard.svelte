@@ -111,22 +111,22 @@
   .bx-toggle h3 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .bx-chev { display: inline-grid; flex: none; color: var(--muted); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
   .bx-chev.bx-open { transform: none; }
-  .bx-count { color: var(--muted); font-size: 12.5px; margin: 4px 0 10px; }
+  .bx-count { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 10px; }
   .bx-count b { color: var(--text-soft); font-weight: 500; }
   .bx-flag { color: var(--amber); }
-  .bx-ask { color: var(--text-soft); font-size: 13px; }
+  .bx-ask { color: var(--text-soft); font-size: var(--fs-md); }
   .bx-rows { list-style: none; margin: 0 0 10px; padding: 0; border-top: 1px solid var(--line); }
   .bx-rows.capped { max-height: 640px; overflow: auto; }
   .bx-item { border-bottom: 1px solid var(--line); }
   .bx-item:last-child { border-bottom: 0; }
-  .bx-row { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1.8fr) minmax(0, 1fr) 104px; gap: 12px; align-items: center; padding: 8px 4px; text-align: left; font-size: 13px; border-radius: var(--r-md); transition: background 0.2s var(--ease); }
+  .bx-row { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1.8fr) minmax(0, 1fr) 104px; gap: 12px; align-items: center; padding: 8px 4px; text-align: left; font-size: var(--fs-md); border-radius: var(--r-md); transition: background 0.2s var(--ease); }
   .mixed .bx-row { grid-template-columns: 28px minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr) 104px; }
   .bx-row:hover { background: var(--raised); }
-  .bx-no { color: var(--faint); font-family: var(--mono); font-size: 12px; }
+  .bx-no { color: var(--faint); font-family: var(--mono); font-size: var(--fs-xs); }
   .bx-text { color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bx-n2 { color: var(--muted); }
-  .bx-loras, .bx-wf { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bx-state { font-size: 12px; text-align: right; white-space: nowrap; color: var(--muted); }
+  .bx-loras, .bx-wf { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bx-state { font-size: var(--fs-sm); text-align: right; white-space: nowrap; color: var(--muted); }
   .bx-ok { color: var(--mint); }
   .bx-warn { color: var(--amber); }
   .bx-err { color: var(--red); }
