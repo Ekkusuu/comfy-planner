@@ -5,6 +5,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
+  import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
   import { live, batchThumb, imageTotals, workflowTitle, jobTitle, clip } from './store.svelte.js'
@@ -120,6 +121,7 @@
             <span class="bx-jtext" title={jobTitle(job)}>{jobTitle(job)}</span>
           {/if}
           <span class="bx-jstate">{job.count > 1 ? `${job.count} images · ` : ''}{STATE[job.status] ?? job.status}</span>
+          {#if job.status === 'failed' && job.error}<div class="bx-why"><ErrorDetails error={job.error} /></div>{/if}
         </li>
       {/each}
     </ul>
@@ -137,6 +139,7 @@
   .bx-jobs { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); display: grid; gap: 1px; max-height: 280px; overflow: auto; }
   .bx-job { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: var(--r-md); font-size: 12.5px; }
   .bx-job:hover { background: var(--raised); }
+  .bx-why { grid-column: 2 / -1; min-width: 0; }
   .bx-jtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); text-align: left; }
   .bx-link:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
   .bx-jstate { color: var(--muted); white-space: nowrap; }

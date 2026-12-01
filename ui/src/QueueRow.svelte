@@ -4,6 +4,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
+  import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
   import { live, thumbFor, jobTitle, workflowTitle } from './store.svelte.js'
@@ -51,19 +52,20 @@
   const dur = (s) => (s < 90 ? `${s} s` : `${Math.round(s / 60)} min`)
   const plural = (n) => `${n} ${n === 1 ? 'image' : 'images'}`
 
+  const failed = $derived(job.status === 'failed')
   const line = $derived.by(() => {
     switch (job.status) {
       case 'running': return p ? `Image ${Math.min(p.idx, job.count)} of ${job.count}` : 'Starting'
       case 'queued': return `Waiting · ${plural(job.count)}`
       case 'done': return `${plural(job.count)}${secs ? ` · ${dur(secs)}` : ''}`
-      case 'failed': return job.error || 'Failed'
+      case 'failed': return done ? `Failed · ${done} of ${job.count} done` : 'Failed'
       case 'cancelled': return done ? `Cancelled · ${done} of ${job.count} done` : 'Cancelled'
       default: return job.status
     }
   })
 </script>
 
-<div class="q {cls}" class:sel={!!onopen && !!thumb} class:running={job.status === 'running'} class:stage {...rest}>
+<div class="q {cls}" class:sel={!!onopen && !!thumb} class:running={job.status === 'running'} class:failed class:stage {...rest}>
   {#if stage}
     <LivePreview jobId={job.id} scope={`job-${job.id}`} />
   {:else if showFrame}
@@ -79,7 +81,8 @@
     {:else}
       <div class="t" title={jobTitle(job)}>{jobTitle(job)}</div>
     {/if}
-    <div class="s" class:err={job.status === 'failed'} title={full ? workflowTitle(job.workflow_id) : line}>{line}{#if full && job.status !== 'failed'}{' · ' + workflowTitle(job.workflow_id)}{/if}</div>
+    <div class="s" class:err={failed} title={full ? `${line} · ${workflowTitle(job.workflow_id)}` : line}>{line}{#if full}{' · ' + workflowTitle(job.workflow_id)}{/if}</div>
+    {#if failed && job.error}<ErrorDetails error={job.error} />{/if}
     {#if job.status === 'running'}
       <div class="prog" class:indet={!p} role="progressbar" aria-label="Job progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
     {/if}
