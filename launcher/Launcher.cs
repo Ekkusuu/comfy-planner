@@ -16,6 +16,9 @@
 //                                start the tray icon and the server but do not open the window (comfy-planner-mcp.exe
 //                                uses this to start the app for an AI agent). If the app is already running this
 //                                does nothing: it does not open the window and does not start a second copy.
+//   "Comfy Planner.exe" --updated
+//                                what Setup runs at the end of "Update now". Any other start is turned away while that
+//                                Setup is replacing the program files (installer\comfy-planner.iss).
 
 using System;
 using System.Diagnostics;
@@ -38,6 +41,7 @@ namespace ComfyPlanner
         internal const string MutexName = "Local\\ComfyPlanner.Mutex";
         internal const string OpenEventName = "Local\\ComfyPlanner.Open";
         internal const string QuitEventName = "Local\\ComfyPlanner.Quit";
+        internal const string UpdateMutexName = "Local\\ComfyPlanner.Updating";     // held by Setup during "Update now"
 
         [DllImport("user32.dll")]
         private static extern bool AllowSetForegroundWindow(int processId);
@@ -47,6 +51,7 @@ namespace ComfyPlanner
         {
             bool quit = false;
             bool background = false;
+            bool updated = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (string.Equals(args[i], "--quit", StringComparison.OrdinalIgnoreCase))
@@ -57,12 +62,27 @@ namespace ComfyPlanner
                 {
                     background = true;
                 }
+                else if (string.Equals(args[i], "--updated", StringComparison.OrdinalIgnoreCase))
+                {
+                    updated = true;
+                }
             }
 
             // Hidden switch used by build/test scripts: signal the running instance to quit.
             if (quit)
             {
                 Signal(QuitEventName);
+                return;
+            }
+
+            // A start while Setup replaces the program files would break the update.
+            if (!updated && Updating())
+            {
+                if (!background)
+                {
+                    MessageBox.Show("Comfy Planner is being updated. It starts again by itself when the update is done.",
+                        "Comfy Planner", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
                 return;
             }
 
@@ -94,6 +114,21 @@ namespace ComfyPlanner
 
             // The mutex is released when the process exits; this keeps the reference alive.
             GC.KeepAlive(mutex);
+        }
+
+        private static bool Updating()
+        {
+            try
+            {
+                using (Mutex.OpenExisting(UpdateMutexName))
+                {
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                return false; // there is no such mutex
+            }
         }
 
         // Set a named event. Retries briefly in case the first instance is still starting up.
