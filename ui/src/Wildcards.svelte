@@ -141,20 +141,21 @@
 </script>
 
 <section class="stack lg">
-  <div class="section-head">
-    <h2 class="sr">Wildcards</h2>
-    {#if lists.length}<span class="n">{nice(lists.length)} lists, {nice(total)} entries, {on} on</span>{/if}
-    <InfoTip title="Wildcards" text={intro} />
-    <span class="spacer"></span>
-    {#if lists.length}
+  <h2 class="sr">Wildcards</h2>
+  <!-- with no list yet, the empty state below says what these are: no head over it -->
+  {#if lists.length}
+    <div class="section-head">
+      <span class="n">{nice(lists.length)} lists, {nice(total)} entries, {on} on</span>
+      <InfoTip title="Wildcards" text={intro} />
+      <span class="spacer"></span>
       {#if data.sources.length}
         <button class="btn" onclick={reimport} disabled={busy} title="Copy the folder again to pick up changes. Your on/off and role settings are kept.">
           <span class:spin={busy} style="display:grid"><Icon name="retry" /></span>Re-import
         </button>
       {/if}
       <button class="btn" onclick={() => (importing = !importing)} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import folder'}</button>
-    {/if}
-  </div>
+    </div>
+  {/if}
 
   {#if data === null}
     {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
