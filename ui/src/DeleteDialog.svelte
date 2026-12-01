@@ -85,7 +85,7 @@
           {#if plan.files.length}
             <ul class="dd-files">
               {#each plan.files as f (f.full)}
-                <li title={f.full}><span class="dd-path mono">{f.path}</span><span class="dd-in muted">{f.folder}</span><span class="dd-size">{size(f.size)}</span></li>
+                <li title={f.full}><span class="dd-what"><span class="dd-path mono">{f.path}</span><span class="dd-note muted">{f.folder}</span></span><span class="dd-size">{size(f.size)}</span></li>
               {/each}
             </ul>
           {:else}
@@ -103,8 +103,7 @@
                   <li title={m.full}>
                     <label class="dd-pick">
                       <input type="checkbox" bind:checked={ticked[m.id]} disabled={busy} />
-                      <span class="dd-path mono">{m.path}</span>
-                      <span class="dd-kind muted">{m.kind} · {m.folder}</span>
+                      <span class="dd-what"><span class="dd-path mono">{m.path}</span><span class="dd-note muted">{m.kind} · {m.folder}</span></span>
                     </label>
                     <span class="dd-size">{size(m.size)}</span>
                   </li>
@@ -115,7 +114,7 @@
               <p class="muted dd-sub">{offered.length ? 'Kept:' : 'All of its model files stay:'}</p>
               <ul class="dd-files kept">
                 {#each kept as m (m.id)}
-                  <li title={m.full}><span class="dd-path mono">{m.path}</span><span class="dd-why muted">{m.why_kept}</span><span class="dd-size">{size(m.size)}</span></li>
+                  <li title={m.full}><span class="dd-what"><span class="dd-path mono">{m.path}</span><span class="dd-note muted">{m.why_kept}</span></span><span class="dd-size">{size(m.size)}</span></li>
                 {/each}
               </ul>
             {/if}
@@ -165,19 +164,17 @@
   .dd-intro { font-size: 13px; line-height: 1.5; }
   .dd-body { display: grid; gap: 14px; align-content: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-right: 4px; scrollbar-width: thin; }
   .dd-body section { display: grid; gap: 6px; }
-  .dd h4 { font-size: 12.5px; font-weight: 600; color: var(--text-soft); }
+  .dd h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-soft); }
   .dd-sub { font-size: 12.5px; line-height: 1.5; }
   .dd-files { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
   .dd-files li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; min-width: 0; }
   .dd-files li + li { border-top: 1px solid var(--line); }
-  .dd-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dd-in, .dd-kind, .dd-why { flex: none; font-size: 12px; white-space: nowrap; }
-  .dd-why { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .dd-what { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+  .dd-path { overflow-wrap: anywhere; }
+  .dd-note { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
   .dd-size { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .dd-why + .dd-size { margin-left: 0; }
   .dd-files.kept .dd-path { color: var(--muted); }
   .dd-pick { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer; }
-  .dd-pick .dd-path { flex: 0 1 auto; }
   .dd-pick input, .dd-tick input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--red); cursor: pointer; }
   .dd-list { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: 13px; color: var(--text-soft); }
   .dd-warn { padding: 10px 12px; border: 1px solid var(--amber-line); border-radius: var(--r-md); background: var(--amber-dim); }
