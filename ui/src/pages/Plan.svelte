@@ -13,7 +13,7 @@
   import PlanStatus from '../PlanStatus.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave } from '../motion.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
@@ -30,8 +30,9 @@
 
   let wfs = $state({}) // full workflows by id (slots + defaults)
   $effect(() => {
+    if (live.offline) return // asked again once the app answers
     for (const id of new Set(drafts.map((j) => j.workflow_id).filter(Boolean))) {
-      if (!wfs[id]) getWorkflow(id).then((w) => (wfs[id] = w)).catch(toastError)
+      if (!wfs[id]) getWorkflow(id).then((w) => (wfs[id] = w)).catch(toastLoadError)
     }
   })
 
@@ -45,7 +46,7 @@
   const pickedWf = $derived(runnable.find((w) => w.id === pick))
   const pickedFull = $derived(pick ? wfs[pick] : null)
   $effect(() => {
-    if (pick && !wfs[pick]) getWorkflow(pick).then((w) => (wfs[pick] = w)).catch(toastError)
+    if (!live.offline && pick && !wfs[pick]) getWorkflow(pick).then((w) => (wfs[pick] = w)).catch(toastLoadError)
   })
   const neededImages = $derived(pickedFull?.slots?.input_images ?? [])
   const canCreate = $derived(!!pickedWf && !busy && (!pickedWf.kind || pickedWf.kind !== 'edit' || (neededImages.length > 0 && !!images[0])))
@@ -392,7 +393,7 @@
           {/if}
         {/each}
       </div>
-    {:else if !adding}
+    {:else if !adding && !live.offline}
       <div class="empty fade-in">
         <div class="glyph"><Icon name="plan" /></div>
         <h3>No jobs yet</h3>
@@ -403,7 +404,7 @@
   </div>
 
   <aside class="side" aria-label="Queue">
-    <h2>Queue</h2>
+    {#if sideJobs.length || !live.offline}<h2>Queue</h2>{/if}
     {#if sideJobs.length}
       <div class="group">
         {#each sideJobs as entry (entry.key)}
@@ -415,7 +416,7 @@
         {/each}
       </div>
       <a class="side-link" href="#/queue">Open queue</a>
-    {:else}
+    {:else if !live.offline}
       <p class="muted" style="font-size:13px">Nothing running. Jobs you run show up here.</p>
     {/if}
   </aside>

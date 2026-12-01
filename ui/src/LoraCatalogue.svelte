@@ -206,6 +206,8 @@
 
   {#if !live.ready}
     <div class="skeleton" aria-hidden="true"></div>
+  {:else if !entries.length && live.offline}
+    <!-- not known, so nothing is claimed: the banner says why -->
   {:else if !entries.length}
     <div class="empty compact fade-in">
       <div class="glyph"><Icon name="box" /></div>

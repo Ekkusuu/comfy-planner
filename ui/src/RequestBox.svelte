@@ -9,7 +9,7 @@
   import LoraCover from './LoraCover.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
-  import { live, previews, toastError, getWorkflow, refreshLoras } from './store.svelte.js'
+  import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras } from './store.svelte.js'
   import { autogrow } from './motion.js'
   import { mentioned, pretty, scan, stem, typing, withoutMention } from './mentions.js'
 
@@ -48,7 +48,7 @@
   )
   const skipped = $derived(live.workflows.length - usable.length)
   const current = $derived(usable.find((w) => w.id === chosen) ?? null)
-  const noCards = $derived(live.ready && usable.length === 0)
+  const noCards = $derived(live.ready && !live.offline && usable.length === 0)
   const edits = $derived(current?.kind === 'edit')
   const missingImages = $derived(edits && images.length < 1) // the first image is required, more are optional
   const canPlan = $derived(!!current && text.trim().length > 0 && uploading === 0 && !missingImages)
@@ -64,7 +64,7 @@
     const id = current?.kind === 'edit' ? current.id : null
     needed = 0
     broken = false
-    if (id) getWorkflow(id).then((w) => { if (current?.id === id) needed = w.slots?.input_images?.length ?? 1 }).catch(toastError)
+    if (id && !live.offline) getWorkflow(id).then((w) => { if (current?.id === id) needed = w.slots?.input_images?.length ?? 1 }).catch(toastLoadError)
     // not before the workflows have loaded (a saved draft keeps its images until then), nor while you browse the tiles
     else if (current && !open) images = []
   })

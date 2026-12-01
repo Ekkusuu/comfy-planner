@@ -1,5 +1,5 @@
 // Shared live state: routing, ComfyUI health, jobs + progress from the SSE stream, toasts.
-import { api } from './api.js'
+import { api, onReach } from './api.js'
 
 // ---------- routing (hash) ----------
 export const route = $state({ name: 'plan', arg: null, query: {} })
@@ -44,6 +44,8 @@ export function toast(text, opt = {}) {
   return t.id
 }
 export const toastError = (e) => toast(e?.message || String(e), { kind: 'err' })
+/** For something a page loads by itself: when the app is out of reach, the banner has already said so. */
+export const toastLoadError = (e) => e?.offline || toastError(e)
 /** Keep a toast on screen (someone is on it). */
 export const holdToast = (id) => clearTimeout(timers.get(id))
 /** Start its time again. */
@@ -64,6 +66,7 @@ export function dismiss(id, used = false) {
 // ---------- live state ----------
 export const live = $state({
   health: null, // /api/health or null while unknown
+  offline: false, // the app itself can't be reached (not ComfyUI): what is on screen may be old, and empty lists mean nothing
   jobs: [], // /api/jobs/changes (with image_counts and cover_image_id)
   imagesStamp: 0, // goes up when images finish or are deleted, so the Gallery loads what it shows again
   workflows: [],
@@ -250,8 +253,7 @@ function onEvent(ev) {
 }
 
 let source
-export function connect() {
-  if (source) return
+function listen() {
   source = new EventSource('/api/events')
   source.onmessage = (m) => {
     try {
@@ -260,6 +262,11 @@ export function connect() {
   }
   // EventSource reconnects by itself; re-sync everything once it does.
   source.onopen = resync
+  source.onerror = refreshHealth // a dropped stream is the first sign that the app is gone
+}
+export function connect() {
+  if (source) return
+  listen()
   // The app window suspends this page while it is hidden in the tray, so events can be missed: re-sync when it is shown.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) resync()
@@ -272,6 +279,23 @@ function resync() {
   refreshHealth()
   refreshCardBuilds()
   refreshPlans()
+}
+
+onReach((answered) => {
+  if (answered !== live.offline) return // nothing changed
+  live.offline = !answered
+  if (answered) reload()
+})
+/** The app is back (it may have been restarted): load everything the pages show again. */
+function reload() {
+  if (source?.readyState === EventSource.CLOSED) listen()
+  resync()
+  refreshWorkflows()
+  refreshWorkflowCards()
+  refreshConfig()
+  refreshOptions()
+  refreshLoras()
+  live.wildcardsStamp++
 }
 
 // ---------- first-run setup ----------
@@ -461,6 +485,10 @@ export const removeJob = (id) => {
 const wfCache = new Map()
 /** Full workflow (with slots + defaults), cached per session. */
 export function getWorkflow(id, fresh = false) {
-  if (fresh || !wfCache.has(id)) wfCache.set(id, api.workflow(id))
+  if (fresh || !wfCache.has(id)) {
+    const asked = api.workflow(id)
+    asked.catch(() => wfCache.delete(id)) // a failure isn't kept: the next call asks again
+    wfCache.set(id, asked)
+  }
   return wfCache.get(id)
 }
