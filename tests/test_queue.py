@@ -121,6 +121,17 @@ async def test_failed_image_marks_job_failed_and_retry_only_reruns_failed(store,
     assert store.retry_job(job["id"], "all")["status"] == "queued"        # whole job again
 
 
+async def test_a_retried_job_starts_its_clock_again(store, worker, tagwf, comfy, db):
+    job = make_job(store, tagwf["id"], count=2, queue=True)
+    comfy.fail_with = ComfyError("node 41: out of memory")
+    await run_until_idle(worker)
+    db.execute("UPDATE jobs SET started_at = '2026-01-01T00:00:00+00:00' WHERE id = ?", (job["id"],))    # long ago
+    assert store.retry_job(job["id"], "failed")["started_at"] is None       # waiting again: not started
+    comfy.fail_with = None
+    await run_until_idle(worker)
+    assert not store.get_job(job["id"])["started_at"].startswith("2026-01-01")
+
+
 async def test_reorder_and_move(store, tagwf):
     ids = [make_job(store, tagwf["id"], queue=True)["id"] for _ in range(3)]
     assert store.queued_ids() == ids
@@ -230,6 +241,7 @@ async def test_restart_resets_running_to_queued(store, worker, tagwf, db):
     store.recover()                                                         # what happens at app start
     again = store.get_job(job["id"])
     assert again["status"] == "queued" and [i["status"] for i in again["images"]] == ["pending", "pending"]
+    assert again["started_at"] is None                                      # elapsed time doesn't count the time the app was off
 
 
 async def test_comfy_down_pauses_with_message_then_continues(store, worker, tagwf, comfy):

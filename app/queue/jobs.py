@@ -333,7 +333,8 @@ class JobStore:
             (job_id,)).rowcount
         if reset == 0:
             raise JobError(f"Job {job_id} has no failed or cancelled images to retry.")
-        self.db.execute("UPDATE jobs SET status = 'queued', position = ?, error = NULL, finished_at = NULL, cleared_at = NULL WHERE id = ?",
+        # a new run: its start is when the worker takes it up again, so elapsed times leave out the wait in between
+        self.db.execute("UPDATE jobs SET status = 'queued', position = ?, error = NULL, started_at = NULL, finished_at = NULL, cleared_at = NULL WHERE id = ?",
                         (self._next_position(), job_id))
         return self.get_job(job_id)
 
@@ -533,7 +534,7 @@ class JobStore:
     def recover(self):
         """After a restart: a job that was running goes back to the queue, its running image to pending."""
         self.db.execute("UPDATE images SET status = 'pending', started_at = NULL WHERE status = 'running'")
-        self.db.execute("UPDATE jobs SET status = 'queued' WHERE status = 'running'")
+        self.db.execute("UPDATE jobs SET status = 'queued', started_at = NULL WHERE status = 'running'")      # the time the app was off doesn't count
         self.db.execute("UPDATE jobs SET status = 'draft', error = 'Planning was interrupted when the app stopped. Re-plan this job.' "
                         "WHERE status = 'planning'")
         self.db.execute("UPDATE plans SET status = 'failed', error = 'The app stopped before planning finished.', finished_at = ? "
