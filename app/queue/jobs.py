@@ -14,6 +14,7 @@ from app.planning.lora_words import clean_prompts
 from app.planning.scene import scene_text
 from app.planning.intent import intent_text
 from app.planning import content_safety
+from app.queue.changes import JobChanges
 from app.thumbs import remove_thumbs
 from app.wildcards.expand import expand_for_image, find_tokens, unknown_refs
 from app.wildcards.ideas import idea_record
@@ -58,6 +59,7 @@ class JobStore:
                  cards: CardStore | None = None):
         self.db, self.config, self.library, self.wildcards, self.cards = db, config, library, wildcards, cards
         self._job_columns: list[str] | None = None      # the jobs table's columns, read once for list_jobs
+        self._changes = JobChanges(db)
 
     # ---------- create ----------
 
@@ -189,24 +191,42 @@ class JobStore:
             job["images"] = self.db.rows("SELECT * FROM images WHERE job_id = ? ORDER BY idx", (job_id,))
         return job
 
-    def list_jobs(self, status: str | None = None) -> list[dict]:
-        """Jobs with per-image status counts (no recipes). A job the user cleared from the Queue page comes back slim: `fields` is empty and
-        `meta` holds only the request (the Gallery shows it), so the list stays small however many finished jobs there are. get_job has
-        everything."""
+    def list_jobs(self, status: str | None = None, after: int | None = None) -> list[dict]:
+        """Jobs with per-image status counts (no recipes) and the id of each one's cover: its first finished image, or None.
+        A job the user cleared from the Queue page comes back slim: `fields` is empty and `meta` holds only the request (the
+        Gallery shows it), so the list stays small however many finished jobs there are. get_job has everything.
+        `after` keeps only the jobs written since that change number (see changes)."""
         if self._job_columns is None:
             self._job_columns = [r["name"] for r in self.db.conn.execute("PRAGMA table_info(jobs)")]
         slim = {"fields": "'{}'", "meta": "json_object('request', json_extract(j.meta, '$.request'))"}
         columns = ", ".join(f"CASE WHEN j.cleared_at IS NULL THEN j.{c} ELSE {slim[c]} END AS {c}" if c in slim else f"j.{c}"
                             for c in self._job_columns)
-        sql = (f"SELECT {columns}, p.request AS batch_request FROM jobs j LEFT JOIN plans p ON p.id = j.batch_id"
-               + (" WHERE j.status = ?" if status else "") + " ORDER BY j.position, j.id")
-        jobs = self.db.rows(sql, (status,) if status else ())
+        changed = "IN (SELECT job_id FROM job_changes WHERE rev > ?)"
+        wanted = [(sql, value) for sql, value in (("j.status = ?", status), (f"j.id {changed}", after)) if value is not None]
+        where = " WHERE " + " AND ".join(sql for sql, _ in wanted) if wanted else ""
+        jobs = self.db.rows(f"SELECT {columns}, p.request AS batch_request FROM jobs j LEFT JOIN plans p ON p.id = j.batch_id"
+                            f"{where} ORDER BY j.position, j.id", tuple(value for _, value in wanted))
         counts: dict[int, dict] = {}
-        for r in self.db.rows("SELECT job_id, status, COUNT(*) AS n FROM images GROUP BY job_id, status"):
+        covers: dict[int, int] = {}
+        where, params = ("", ()) if after is None else (f"WHERE job_id {changed}", (after,))
+        # with MIN(idx) in the query, SQLite takes the bare `id` from that same row
+        for r in self.db.rows(f"SELECT job_id, status, COUNT(*) AS n, MIN(idx), id FROM images {where} GROUP BY job_id, status", params):
             counts.setdefault(r["job_id"], {})[r["status"]] = r["n"]
+            if r["status"] == "done":
+                covers[r["job_id"]] = r["id"]
         for job in jobs:
             job["image_counts"] = counts.get(job["id"], {})
+            job["cover_image_id"] = covers.get(job["id"])
         return jobs
+
+    def changes(self, since: str = "") -> dict:
+        """The job list, or only what changed in it since an earlier answer: {rev, full, jobs, gone}. Hand `rev` back as
+        `since` to get the jobs added or changed meanwhile and the ids of the deleted ones (`gone`). `full`: `jobs` is the
+        whole list (the first call, or a `since` this app can't answer)."""
+        after = self._changes.after(since)
+        rev = self._changes.rev()
+        return {"rev": rev, "full": after is None, "jobs": self.list_jobs(after=after),
+                "gone": [] if after is None else self._changes.deleted(after)}
 
     def get_image(self, image_id: int) -> dict:
         image = self.db.row("SELECT i.*, j.workflow_id FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.id = ?", (image_id,))

@@ -409,6 +409,11 @@ def register_routes(app: FastAPI):
     async def list_jobs(request: Request, status: str | None = None):
         return S(request).store.list_jobs(status)
 
+    @app.get("/api/jobs/changes")       # before /api/jobs/{job_id}, which would take "changes" for an id
+    async def job_changes(request: Request, since: str = ""):
+        """The job list for the UI: whole the first time, then only what changed since the `rev` sent back as `since`."""
+        return S(request).store.changes(since)
+
     @app.get("/api/jobs/{job_id}")
     async def get_job(request: Request, job_id: int):
         return S(request).store.get_job(job_id)
