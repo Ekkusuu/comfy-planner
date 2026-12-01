@@ -6,6 +6,8 @@ import pytest
 
 from app.events import EventBus
 from app.gpu import GpuLease
+from app.llm.server import LlmServerError
+from app.planning.planner import PlanError
 from app.planning.runner import PlanRunner
 from tests.test_gpu import FakeFreeComfy, FakeServer, FakeWorker, Recorder
 
@@ -193,3 +195,18 @@ async def test_no_worker_left_held_at_end(config, db, store, comfy, worker):
         assert worker.state()["held"] is False
     finally:
         await runner.close()
+
+
+async def test_a_failure_of_the_language_model_server_points_to_settings(line_runner):
+    runner, lease, rec = line_runner
+
+    async def server_broke(plan):
+        raise LlmServerError("LLM model file not found. Choose a model in Settings.\nmodels/gone.gguf")
+
+    async def request_broke(plan):
+        raise PlanError("The planner could not understand the request.")
+
+    a = runner._start("plan", "a", server_broke)
+    b = runner._start("plan", "b", request_broke)
+    assert (await wait_status(runner, a["id"]))["error_kind"] == "server"
+    assert (await wait_status(runner, b["id"]))["error_kind"] is None

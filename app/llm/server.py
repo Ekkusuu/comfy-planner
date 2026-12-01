@@ -108,13 +108,14 @@ class LlamaServer:
             await self.stop()
         c = self.config
         if not c.llm_binary.is_file():
-            raise LlmServerError(f"llama-server not found at {c.llm_binary}. Set [llm] binary in config/app.toml.")
+            # a path goes on a line of its own: the Plan page shows it apart from the sentence
+            raise LlmServerError(f"llama-server not found. Set its path in Settings, under Advanced model settings.\n{c.llm_binary}")
         try:
             model = c.llm_model_path
         except KeyError as e:
             raise LlmServerError(e.args[0]) from e
         if not model.is_file():
-            raise LlmServerError(f"LLM model file not found: {model}")
+            raise LlmServerError(f"LLM model file not found. Choose a model in Settings.\n{model}")
         if await self._answers():
             raise LlmServerError(f"Something is already answering on {self.url} (a leftover llama-server?). Stop it first.")
         help_output = await help_text(c.llm_binary)

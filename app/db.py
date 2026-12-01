@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS plans (
     status TEXT NOT NULL,               -- queued|waiting|loading|planning|done|failed|cancelled
     message TEXT NOT NULL DEFAULT '',
     error TEXT,
+    error_kind TEXT,                    -- 'server': the language model program or its file is the problem (Settings is the fix)
     job_ids TEXT NOT NULL DEFAULT '[]', -- JSON
     timings TEXT NOT NULL DEFAULT '[]', -- JSON [{job_id, step, seconds}]
     model TEXT NOT NULL DEFAULT '',
@@ -140,6 +141,9 @@ class Database:
             self.conn.commit()
         if "started_at" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(plans)")}:
             self.conn.execute("ALTER TABLE plans ADD COLUMN started_at TEXT")
+            self.conn.commit()
+        if "error_kind" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(plans)")}:
+            self.conn.execute("ALTER TABLE plans ADD COLUMN error_kind TEXT")
             self.conn.commit()
         self.conn.execute("CREATE INDEX IF NOT EXISTS jobs_batch ON jobs(batch_id)")
         self.conn.commit()
