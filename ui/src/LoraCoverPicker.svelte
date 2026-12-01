@@ -67,11 +67,12 @@
 </div>
 
 <style>
-  .lp { flex-basis: 100%; display: grid; gap: 6px; padding: 10px; margin-top: 4px; border: 1px solid var(--line2); border-radius: var(--r-xl); background: var(--raised); }
+  .lp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } /* the popover around it is the box */
   .lp-h { margin: 2px 2px 0; font-size: 12px; font-weight: 500; color: var(--muted); }
   .lp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 200px; overflow-y: auto; }
   .lp-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: var(--r-md); text-align: left; }
-  .lp-row:hover:not(:disabled) { background: var(--float); }
+  .lp-row:hover:not(:disabled) { background: var(--raised); }
+  .lp-row:focus-visible { outline-offset: -2px; } /* inside the scrolling list, where an outer ring would be cut */
   .lp-row:disabled { opacity: 0.5; }
   .lp-img { position: relative; flex: none; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--line2); }
   .lp-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

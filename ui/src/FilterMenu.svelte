@@ -14,6 +14,7 @@
     single = false,
     onpick, // (value) => void
     tall = false, // a long list: scrolls inside a limited height
+    wide = false, // long values, such as workflow names
   } = $props()
 
   let open = $state(false)
@@ -29,7 +30,7 @@
 
   async function show() {
     const r = button.getBoundingClientRect()
-    const width = Math.min(single ? 184 : 248, innerWidth - 24)
+    const width = Math.min(single ? 184 : wide ? 340 : 248, innerWidth - 24)
     right = r.left + width > innerWidth - 12 && r.right >= width
     active = Math.max(0, options.findIndex((o) => has(o.value)))
     open = true
@@ -83,7 +84,7 @@
   </button>
 
   {#if open}
-    <div class="fm-pop" class:right class:single class:tall transition:pop={{ y: -4, duration: 200 }} use:dismissable={away}>
+    <div class="fm-pop" class:right class:single class:tall class:wide transition:pop={{ y: -4, duration: 200 }} use:dismissable={away}>
       <div class="fm-rows" bind:this={rows} role={single ? 'radiogroup' : 'group'} aria-label={single ? 'Sort by' : `Filter by ${label.toLowerCase()}`} onkeydown={move}>
         {#each options as o, i (o.value)}
           {@const on = has(o.value)}
@@ -95,6 +96,7 @@
             aria-checked={single ? on : undefined}
             aria-pressed={single ? undefined : on}
             tabindex={i === active ? 0 : -1}
+            title={textOf(o)}
             onfocus={() => (active = i)}
             onclick={() => pick(o.value)}
           >
@@ -120,6 +122,7 @@
 
   .fm-pop { position: absolute; z-index: 40; left: 0; top: calc(100% + 6px); width: 248px; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); transform-origin: 16px 0; }
   .fm-pop.single { width: 184px; }
+  .fm-pop.wide { width: 340px; }
   .fm-pop.right { left: auto; right: 0; transform-origin: calc(100% - 16px) 0; }
   .fm-pop.tall .fm-rows { max-height: 284px; overflow-y: auto; overscroll-behavior: contain; }
   .fm-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
