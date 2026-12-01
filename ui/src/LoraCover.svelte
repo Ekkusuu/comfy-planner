@@ -16,7 +16,7 @@
 
 <style>
   .lcv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; animation: fadein 0.45s var(--ease) backwards; }
-  .lcv-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%), var(--raised); }
+  .lcv-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: var(--ph-glow), var(--raised); }
   .lcv-ph :global(svg.i) { width: 55%; height: 55%; max-width: 24px; max-height: 24px; }
   .lcv-ph.big :global(svg.i) { max-width: 32px; max-height: 32px; }
 </style>

@@ -12,8 +12,8 @@
 <span class="note">{note}</span>
 
 <style>
-  .thumb-box { position: relative; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
+  .thumb-box { position: relative; width: 34px; height: 34px; border-radius: var(--r-sm); overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
   .name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .note { flex: none; color: var(--faint); font-size: 12px; }
+  .note { flex: none; color: var(--faint); font-size: var(--fs-sm); }
   .note::first-letter { text-transform: uppercase; }
 </style>

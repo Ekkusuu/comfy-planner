@@ -120,23 +120,23 @@
   .tile:active { transform: scale(0.98); }
   .tile:focus-visible { outline: none; }
   .cover { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r-xl); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.25s var(--ease); }
-  .tile:hover .cover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24); }
+  .tile:hover .cover { box-shadow: 0 0 0 1px var(--line3); }
   .tile.on .cover { box-shadow: 0 0 0 2px var(--mint); }
   .tile:focus-visible .cover { box-shadow: 0 0 0 2px var(--mint), 0 0 0 5px var(--mint-dim); }
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fadein 0.45s var(--ease) backwards; }
-  .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%), var(--raised); }
+  .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: var(--ph-glow), var(--raised); }
   .ph :global(svg.i) { width: 24px; height: 24px; }
   /* hovering (or keyboard focus) fades the workflow's description in over its cover */
-  .about { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 11px; background: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
-  .about-text { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.92); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; text-wrap: pretty; transform: translateY(4px); transition: transform 0.3s var(--ease); }
+  .about { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 11px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
+  .about-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; text-wrap: pretty; transform: translateY(4px); transition: transform 0.3s var(--ease); }
   .tile:hover .about, .tile:focus-visible .about { opacity: 1; }
   .tile:hover .about-text, .tile:focus-visible .about-text { transform: none; }
   .tile:hover :global(.cover-badge), .tile:focus-visible :global(.cover-badge) { opacity: 0; }
 
   .meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
-  .name { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
-  .variant { font-size: 12px; line-height: 1.45; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .use { font-size: 12px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: pretty; }
+  .name { font-size: var(--fs-md); font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
+  .variant { font-size: var(--fs-sm); line-height: 1.45; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .use { font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-wrap: pretty; }
   .tile.on .use, .tile:hover .use { color: var(--text-soft); }
   .tile.on .name, .tile:hover .name { color: var(--text); }
 

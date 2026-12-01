@@ -328,20 +328,20 @@
   .mine { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
   .mine-cover { display: flex; gap: 14px; align-items: flex-start; }
   .mine-img { position: relative; flex: none; width: 120px; aspect-ratio: 4 / 3; border-radius: var(--r-xl); overflow: hidden; box-shadow: 0 0 0 1px var(--line2); }
-  .mine-side { display: grid; gap: 8px; font-size: 12.5px; max-width: 150px; }
+  .mine-side { display: grid; gap: 8px; font-size: var(--fs-sm); max-width: 150px; }
   .mine-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .mine-tags { display: grid; gap: 6px; min-width: 0; }
   @media (max-width: 640px) { .mine { grid-template-columns: minmax(0, 1fr); } }
   .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .bar h4 { margin: 0; font-size: 13.5px; font-weight: 600; }
-  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .bar h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
   .status.err { color: var(--red); }
-  .notice { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: 13px; }
+  .notice { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: var(--fs-md); }
   .pending { padding: 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--mint-dim); }
   .facts { padding: 0; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; }
   .facts dd { overflow-wrap: anywhere; color: var(--text-soft); }
   .ext { display: inline-flex; align-items: center; gap: 6px; color: var(--mint); }
   .ext:hover { text-decoration: underline; }
   .tagcloud { margin: 8px 0 0; line-height: 1.8; color: var(--text-soft); overflow-wrap: anywhere; }
-  .notes { margin: 8px 0 0; padding: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
+  .notes { margin: 8px 0 0; padding: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--fs-sm)/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
 </style>

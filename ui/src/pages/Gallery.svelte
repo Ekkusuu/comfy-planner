@@ -481,7 +481,7 @@
   .toolbar :global(.search-box) { max-width: 420px; }
   .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .day-name { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .day-name { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
   .grid { display: flex; flex-wrap: wrap; gap: 8px; }
   .grid::after { content: ''; flex-grow: 1000000; }
   .older { display: grid; justify-items: center; }
@@ -494,14 +494,14 @@
   .tile.picked::after, .tile.picked:hover::after { box-shadow: inset 0 0 0 2px var(--mint); }
   /* a folder: the cover with the request on it, and cards stacked behind it */
   .tile.folder { margin: 11px 11px 0 0; box-shadow: 5px -5px 0 -1px var(--raised), 5px -5px 0 0 var(--line2), 10px -10px 0 -2px var(--surface), 10px -10px 0 -1px var(--line); }
-  .gshade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 8, 10, 0.86) 0%, rgba(8, 8, 10, 0.3) 42%, rgba(8, 8, 10, 0) 68%); pointer-events: none; }
-  .gtitle { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; text-align: left; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .gshade { position: absolute; inset: 0; background: var(--veil-foot); pointer-events: none; }
+  .gtitle { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: var(--text); font-size: var(--fs-md); font-weight: 500; line-height: 1.35; text-align: left; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .gfolder { display: flex; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-2xl); background: var(--surface); }
   .gfolder-text { min-width: 0; flex: 1; display: grid; gap: 6px; }
-  .gfolder-label { font-size: 12px; font-weight: 500; color: var(--muted); }
-  .gfolder-request { color: var(--text-soft); font-size: 14px; line-height: 1.55; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .gfolder-label { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+  .gfolder-request { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .gfolder-acts { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
-  .ask { color: var(--text-soft); font-size: 13px; }
+  .ask { color: var(--text-soft); font-size: var(--fs-md); }
   .head { flex-wrap: wrap; row-gap: 8px; }
   .bulk { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 1200px) { .bulk { order: 1; flex-basis: 100%; } } /* the question takes its own line under the head */

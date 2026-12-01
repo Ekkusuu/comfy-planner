@@ -147,7 +147,7 @@
   .popform { display: grid; gap: 12px; }
   .chip.ghost { background: transparent; color: var(--muted); padding: 0 8px; }
   .chip.ghost:hover, .chip.ghost.open { background: var(--raised); color: var(--text); }
-  .lcm { position: relative; flex: none; width: 20px; height: 20px; border-radius: 5px; overflow: hidden; margin-left: -4px; box-shadow: 0 0 0 1px var(--line2); }
+  .lcm { position: relative; flex: none; width: 20px; height: 20px; border-radius: var(--r-xs); overflow: hidden; margin-left: -4px; box-shadow: 0 0 0 1px var(--line2); }
   .lcm :global(svg.i) { width: 12px; height: 12px; }
   .flag { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; margin-left: -1px; }
 </style>

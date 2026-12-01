@@ -97,11 +97,11 @@
   .lc { display: grid; gap: 8px; min-width: 0; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px; }
-  .group { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: var(--r-md); color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: left; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .group { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-align: left; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
   .group:hover:not(:disabled) { color: var(--text); background: var(--raised); }
   .group:disabled { cursor: default; }
   .group :global(svg.i) { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform 0.3s var(--ease); }
   .group.open :global(svg.i) { transform: none; }
   .group .n { margin-left: auto; font-weight: 400; color: var(--faint); }
-  .none { color: var(--muted); font-size: 12.5px; line-height: 1.45; padding: 2px 6px; }
+  .none { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; padding: 2px 6px; }
 </style>

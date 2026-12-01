@@ -314,21 +314,21 @@
 
 <style>
   .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .bar h4 { margin: 0; font-size: 13.5px; font-weight: 600; }
-  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .bar h4 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
   .status.err { color: var(--red); }
-  .attn { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: 13px; }
+  .attn { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: var(--fs-md); }
   .pending { padding: 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--mint-dim); }
   .ex { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 6px; align-items: start; }
   .range { display: flex; gap: 10px; flex-wrap: wrap; }
-  .range label { display: grid; gap: 4px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .range label { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
   .range .field { width: 120px; }
   .facts { padding: 0; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; }
   .facts dd { overflow-wrap: anywhere; color: var(--text-soft); }
-  .notes { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
+  .notes { margin: 0; padding: 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--fs-sm)/1.55 var(--mono); color: var(--text-soft); background: var(--bg); border-radius: var(--r-md); }
   .slots-wrap { overflow-x: auto; margin-top: 8px; }
-  .slots { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .slots th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+  .slots { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  .slots th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--fs-xs); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
   .slots td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .slots tr:last-child td { border-bottom: 0; }
   .slots td:first-child { white-space: nowrap; color: var(--text-soft); }

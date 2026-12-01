@@ -195,7 +195,7 @@
                 {@const have = importedFor(item.path)}
                 <li>
                   <span class="nm">{item.name}</span>
-                  {#if have}<span class="muted" style="font-size:12.5px">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
+                  {#if have}<span class="muted" style="font-size:var(--fs-sm)">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
                   <button class="btn sm" disabled={busyPath !== null || down} onclick={() => doImport(item)}>
                     {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Re-import' : 'Import'}{/if}
                   </button>
@@ -296,7 +296,7 @@
   section[hidden] { display: none; } /* .stack would show it */
   .sections { margin-left: 10px; }
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-  .off p { flex: 1; min-width: 240px; font-size: 13px; }
+  .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
   .imports li { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
   .imports li:first-child { border-top: 0; }
@@ -304,7 +304,7 @@
 
   .wfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
   .wf-cell { position: relative; min-width: 0; display: grid; }
-  .wf-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: rgba(10, 10, 11, 0.78); backdrop-filter: blur(6px); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
+  .wf-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
   .wf-del :global(svg.i) { width: 13px; height: 13px; }
   .wf-cell:hover .wf-del, .wf-del:focus-visible { opacity: 1; }
   .wf-del:hover, .wf-del:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
@@ -318,18 +318,18 @@
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); animation: fadein 0.45s var(--ease) backwards; }
   .wf:hover .cover img { transform: scale(1.03); }
   .cover::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 var(--line); pointer-events: none; }
-  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: 12.5px; background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%); }
+  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: var(--fs-sm); background: var(--ph-glow); }
   .ph :global(svg.i) { width: 22px; height: 22px; }
   /* the name and, under it, the variant that tells workflows apart: in full, on as many lines as it needs */
   .meta { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
   .wf-name { display: grid; gap: 2px; align-content: start; min-width: 0; }
   .wf-title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
-  .wf-variant { color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .wf-variant { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
   .sub { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
-  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
+  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
   .state.warn { color: var(--amber); }
 
-  .miss p { color: var(--amber); font-size: 13.5px; margin-bottom: 6px; }
-  .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: 13px; }
+  .miss p { color: var(--amber); font-size: var(--fs-md); margin-bottom: 6px; }
+  .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: var(--fs-md); }
 </style>

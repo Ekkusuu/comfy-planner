@@ -332,48 +332,48 @@
   .tiles :global(.picker) { position: static; }
   .tiles :global(.nav) { top: 2px; right: -6px; }
   .wf-head { display: flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding-right: 64px; }
-  .ask { font-size: 13.5px; font-weight: 500; color: var(--text-soft); margin-right: 2px; }
+  .ask { font-size: var(--fs-md); font-weight: 500; color: var(--text-soft); margin-right: 2px; }
   .sel { display: inline-flex; align-items: center; gap: 9px; min-width: 0; height: 36px; margin-left: -4px; padding: 0 8px 0 4px; border-radius: var(--r-lg); color: var(--text); transition: background 0.2s var(--ease); }
   .sel:hover { background: var(--raised); }
   .sel:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
-  .mini { width: 32px; height: 26px; border-radius: 6px; overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); display: grid; place-items: center; flex: none; color: var(--faint); }
+  .mini { width: 32px; height: 26px; border-radius: var(--r-sm); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); display: grid; place-items: center; flex: none; color: var(--faint); }
   .mini img { width: 100%; height: 100%; object-fit: cover; }
   .mini :global(svg.i) { width: 14px; height: 14px; }
-  .nm-wf { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
-  .variant { margin-left: 8px; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  .nm-wf { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 500; }
+  .variant { margin-left: 8px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
   .chev { display: grid; color: var(--faint); transition: transform 0.35s var(--ease), color 0.2s var(--ease); }
   .sel:hover .chev { color: var(--text-soft); }
   .sel.open .chev { transform: rotate(180deg); }
   .chev :global(svg.i) { width: 14px; height: 14px; }
   .tiles { display: grid; gap: 6px; padding: 2px 0 4px; }
-  .skipped { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .skipped { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); }
   .skipped a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; transition: text-decoration-color 0.2s var(--ease); }
   .skipped a:hover { text-decoration-color: var(--text-soft); }
   .rq-input { position: relative; }
   /* the menu hangs under the textarea and over what follows it (chips, the bar); .rq doesn't clip */
   .at-menu { position: absolute; z-index: 30; left: -8px; right: -8px; top: calc(100% + 6px); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 1px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-pop); animation: fadein 0.18s var(--ease) backwards; }
-  .at-thumb { position: relative; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
+  .at-thumb { position: relative; width: 34px; height: 34px; border-radius: var(--r-sm); overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
   .named { display: flex; flex-wrap: wrap; gap: 6px; }
-  .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: 12.5px; max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
-  .at-chip .at-thumb { width: 28px; height: 28px; border-radius: 5px; box-shadow: none; }
+  .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
+  .at-chip .at-thumb { width: 28px; height: 28px; border-radius: calc(var(--r-md) - 3px); box-shadow: none; }
   .at-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .at-chip.off .at-nm { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line2); }
-  .at-off { flex: none; color: var(--amber); font-size: 12px; }
-  .at-x { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; flex: none; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .at-x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+  .at-off { flex: none; color: var(--amber); font-size: var(--fs-xs); }
+  .at-x { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; flex: none; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .at-x:hover { color: var(--text); background: var(--hover); }
   .at-x :global(svg.i) { width: 12px; height: 12px; }
-  textarea { display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: 15px; line-height: 1.6; caret-color: var(--mint); }
+  textarea { display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: var(--fs-lg); line-height: 1.6; caret-color: var(--mint); }
   textarea::placeholder { color: var(--faint); }
   .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
-  .keys { color: var(--faint); font-family: var(--mono); font-size: 12px; margin-right: 2px; }
-  .need-wf { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+  .keys { color: var(--faint); font-family: var(--mono); font-size: var(--fs-xs); margin-right: 2px; }
+  .need-wf { color: var(--muted); font-size: var(--fs-sm); margin-right: 2px; }
   .imgs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .img { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: 12.5px; max-width: 240px; animation: fadein 0.35s var(--ease) backwards; }
-  .img img { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; flex: none; }
+  .img { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); max-width: 240px; animation: fadein 0.35s var(--ease) backwards; }
+  .img img { width: 28px; height: 28px; border-radius: calc(var(--r-md) - 3px); object-fit: cover; flex: none; }
   .img > :global(svg.i) { margin: 0 6px; }
   .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .img.up { padding-right: 10px; }
-  .x { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+  .x { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .x:hover { color: var(--text); background: var(--hover); }
   .x :global(svg.i) { width: 12px; height: 12px; }
 </style>

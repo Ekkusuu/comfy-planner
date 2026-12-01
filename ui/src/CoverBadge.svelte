@@ -12,7 +12,7 @@
 </span>
 
 <style>
-  .cover-badge { position: absolute; z-index: 1; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: opacity 0.2s var(--ease); }
+  .cover-badge { position: absolute; z-index: 1; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); font-size: var(--fs-xs); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: opacity 0.2s var(--ease); }
   .tl { top: 8px; left: 8px; }
   .tr { top: 8px; right: 8px; }
   .bl { bottom: 8px; left: 8px; }
