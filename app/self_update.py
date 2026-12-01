@@ -111,7 +111,7 @@ def release_files(release: dict, repo: str, tag: str, version: str) -> tuple[dic
     allow = release_downloads(repo, tag)
     for wanted in (name, f"{name}.sha256"):
         if wanted not in assets:
-            raise UpdateError(f"Version {version} has no {wanted} to download yet. Try again later, or open the release page.")
+            raise UpdateError(f"Version {version} has no {wanted} to download yet. Retry later, or open the release page.")
         if not allow(str(assets[wanted].get("browser_download_url")), True):
             raise UpdateError("The release points to a download outside its GitHub page, so nothing was downloaded. Open the release page to check it.")
     size = assets[name].get("size")
@@ -237,7 +237,7 @@ class Updater:
             asyncio.get_running_loop().call_later(120, self._clean_temp)      # Setup may still be closing: look again later
         elif noted:
             self.version, self.url, self.state = new, url, "failed"
-            self.error = (f"The update to version {new} didn't finish, so this is still version {self.current}. Try again, or run the setup "
+            self.error = (f"The update to version {new} didn't finish, so this is still version {self.current}. Retry, or run the setup "
                           f"from the release page. Setup's log is data\\logs\\{SETUP_LOG}.")
             log.warning("the update to %s didn't finish; this is still %s", new, self.current)
         self._clean_temp()
@@ -274,8 +274,11 @@ class Updater:
             found = await self.checker.check(self.config.update_repo, self.current)
             if "error" in found:
                 self._fail(found["error"])
-            elif not found["newer"] or found["latest"] != version:
-                self._fail(f"Version {version} is not the one on offer any more. Check for updates again.")
+            elif not found["newer"]:
+                self._fail(f"Version {version} is not on offer any more. Check for updates again.")
+            elif found["latest"] != version:       # a newer one came out meanwhile: Retry installs that one
+                self.version, self.url = found["latest"], found["url"]
+                self._fail(f"Version {self.version} has been released since. Retry to install it instead of {version}.")
             elif not when_idle and self._setup is None and (reason := self.busy()):
                 self.url = found["url"]
                 self._set("busy", waiting_for=reason)
@@ -313,17 +316,17 @@ class Updater:
         except UpdateError as e:
             self._fail(str(e))
         except ChecksumError:
-            self._fail("The download didn't match the release's checksum, so it was deleted. Try again; if it happens again, get the "
+            self._fail("The download didn't match the release's checksum, so it was deleted. Retry, and if it happens again, get the "
                        "setup from the release page.")
         except DownloadError as e:
             lost = isinstance(e.__cause__, httpx.HTTPError)
-            self._fail("The download from GitHub was interrupted. Check your internet connection, then try again." if lost
+            self._fail("The download from GitHub was interrupted. Check your internet connection, then retry." if lost
                        else f"{e} You can also get the setup from the release page.")
         except OSError as e:
-            self._fail(f"The update couldn't be saved on this computer ({e.strerror or e}). Free some disk space, then try again.")
+            self._fail(f"The update couldn't be saved on this computer ({e.strerror or e}). Free some disk space, then retry.")
         except Exception:
             log.exception("the update crashed")
-            self._fail("The update failed unexpectedly. Try again, or get the setup from the release page.")
+            self._fail("The update failed unexpectedly. Retry, or get the setup from the release page.")
 
     async def _download(self, tag: str):
         repo = self.config.update_repo.strip()
@@ -358,7 +361,7 @@ class Updater:
         self._set("installing")
         path, sha256 = self._setup
         if await asyncio.to_thread(sha256_file, path) != sha256:
-            raise UpdateError("The downloaded setup changed after it was checked, so it was deleted. Try again.")
+            raise UpdateError("The downloaded setup changed after it was checked, so it was deleted. Retry to download it again.")
         logs = self.config.data_dir / "logs"
         logs.mkdir(parents=True, exist_ok=True)
         (self.config.data_dir / MARKER).write_text(json.dumps({"from": self.current, "to": self.version, "url": self.url}), encoding="utf-8")
@@ -367,12 +370,12 @@ class Updater:
         try:
             setup = await asyncio.to_thread(self.launch, args, path.parent)
         except OSError as e:
-            raise UpdateError(f"Setup couldn't be started ({e}). Nothing was changed. Try again, or get the setup from the release page.") from e
+            raise UpdateError(f"Setup couldn't be started ({e}). Nothing was changed. Retry, or get the setup from the release page.") from e
         log.info("Setup is running (pid %s); it closes the app, installs version %s and starts it again", setup.pid, self.version)
         deadline = time.monotonic() + HANDOVER_SECONDS
         while time.monotonic() < deadline:
             if (code := setup.poll()) is not None:
-                raise UpdateError(f"Setup stopped before it installed anything (exit code {code}). Try again, or run the setup from the release "
+                raise UpdateError(f"Setup stopped before it installed anything (exit code {code}). Retry, or run the setup from the release "
                                   f"page. Setup's log is data\\logs\\{SETUP_LOG}.")
             await asyncio.sleep(CHECK_SECONDS)
         raise UpdateError("Setup didn't close Comfy Planner. Quit it from the tray icon, then run the setup from the release page.")

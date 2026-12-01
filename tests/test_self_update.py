@@ -233,7 +233,7 @@ def test_a_release_without_its_files_says_so(rig, missing):
     del rig.github.assets[missing]
     install(rig)
     error = wait_for(rig, "failed")["error"]
-    assert "has no ComfyPlanner-Setup-9.9.9.exe" in error and "Try again later" in error
+    assert "has no ComfyPlanner-Setup-9.9.9.exe" in error and "Retry later" in error
     assert_nothing_left(rig)
 
 
@@ -256,9 +256,18 @@ def test_an_unreadable_checksum_file_stops_the_update(rig):
 
 
 def test_only_the_offered_version_is_installed(rig):
-    now = install(rig, version="9.0.0")
-    assert now["state"] == "failed" and "not the one on offer" in now["error"]
-    assert rig.setup.runs == []
+    now = install(rig, version="9.0.0")        # a newer one came out since this was offered
+    assert now["state"] == "failed" and f"Version {NEW} has been released since" in now["error"]
+    assert now["version"] == NEW and rig.setup.runs == [] and rig.github.downloads() == 0
+    install(rig, version=now["version"])       # what Retry sends
+    handed_over(rig)
+
+
+def test_nothing_is_installed_when_there_is_no_newer_version(rig):
+    rig.updater.current = NEW
+    now = install(rig)
+    assert now["state"] == "failed" and "not on offer any more" in now["error"]
+    assert rig.setup.runs == [] and rig.github.downloads() == 0
 
 
 def test_a_checkout_cannot_update_itself(rig, tmp_path):
