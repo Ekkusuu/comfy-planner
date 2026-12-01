@@ -64,8 +64,8 @@ export function dismiss(id, used = false) {
 // ---------- live state ----------
 export const live = $state({
   health: null, // /api/health or null while unknown
-  jobs: [], // /api/jobs (with image_counts)
-  images: [], // finished images, newest first
+  jobs: [], // /api/jobs/changes (with image_counts and cover_image_id)
+  imagesStamp: 0, // goes up when images finish or are deleted, so the Gallery loads what it shows again
   workflows: [],
   options: { available: false, samplers: [], schedulers: [], loras: [] },
   config: { max_images_per_job: 16, max_images_per_request: 200, hires_default: true, card_families: [], lora_kinds: [] },
@@ -88,19 +88,41 @@ export async function refreshHealth() {
     live.health = null
   }
 }
-export async function refreshJobs() {
-  try {
-    live.jobs = await api.jobs()
-  } catch {}
+// The job list arrives whole once, then as changes. One request runs at a time, so answers can't overtake each other.
+let jobsRev = '' // hand it back to get only what changed since that answer
+let jobsLast = Promise.resolve()
+let jobsNext = null // a fetch that has not started yet: calls made meanwhile share it
+let jobsWhole = false
+/** Bring the job list up to date. `whole`: take all of it again (an edit shown on screen was refused). */
+export function refreshJobs(whole = false) {
+  jobsWhole ||= whole
+  if (!jobsNext) {
+    jobsNext = jobsLast = jobsLast.then(async () => {
+      jobsNext = null
+      const since = jobsWhole ? '' : jobsRev
+      jobsWhole = false
+      try {
+        applyJobs(await api.jobChanges(since))
+      } catch {
+        if (!since) jobsRev = '' // the whole list is still owed
+      }
+    })
+  }
+  return jobsNext
+}
+function applyJobs({ rev, full, jobs, gone }) {
+  jobsRev = rev
+  if (full) live.jobs = jobs
+  else if (jobs.length || gone.length) {
+    const byId = new Map(live.jobs.map((j) => [j.id, j]))
+    for (const id of gone) byId.delete(id)
+    for (const j of jobs) byId.set(j.id, j)
+    live.jobs = [...byId.values()].sort((a, b) => a.position - b.position || a.id - b.id)
+  }
 }
 export async function refreshPlans() {
   try {
     for (const p of await api.plans(5)) live.plans[p.id] = p
-  } catch {}
-}
-export async function refreshImages() {
-  try {
-    live.images = await api.images(300)
   } catch {}
 }
 export async function refreshWorkflows() {
@@ -168,7 +190,7 @@ const debounce = (fn, ms) => {
   }
 }
 const softJobs = debounce(refreshJobs, 120)
-const softImages = debounce(refreshImages, 200)
+const softImages = debounce(() => live.imagesStamp++, 200)
 const softHealth = debounce(refreshHealth, 300)
 const softLoras = debounce(refreshLoras, 300)
 const softCards = debounce(() => {
@@ -246,7 +268,7 @@ export function connect() {
 
 function resync() {
   refreshJobs()
-  refreshImages()
+  live.imagesStamp++
   refreshHealth()
   refreshCardBuilds()
   refreshPlans()
@@ -277,7 +299,7 @@ async function checkSetup() {
 
 export async function boot() {
   connect()
-  await Promise.all([refreshHealth(), refreshJobs(), refreshImages(), refreshWorkflows(), refreshOptions(), refreshConfig(), refreshCardBuilds(), refreshPlans(), refreshWorkflowCards()])
+  await Promise.all([refreshHealth(), refreshJobs(), refreshWorkflows(), refreshOptions(), refreshConfig(), refreshCardBuilds(), refreshPlans(), refreshWorkflowCards()])
   live.ready = true
   checkSetup()
   refreshLoras() // covers on the job cards; not waited for, the first scan can take a while
@@ -295,18 +317,11 @@ export const runningJobs = () => live.jobs.filter((j) => j.status === 'running')
 export const queuedJobs = () => live.jobs.filter((j) => j.status === 'queued')
 export const activeCount = () => runningJobs().length + queuedJobs().length
 
-/** Drop deleted images from the gallery now; workflow covers may have changed too. */
-export function removeImages(ids) {
-  const gone = new Set(ids)
-  live.images = live.images.filter((i) => !gone.has(i.id))
+/** Images were deleted (or may have been, in part): the Gallery, the job rows and the workflow covers catch up. */
+export function imagesDeleted() {
+  live.imagesStamp++
+  refreshJobs()
   refreshWorkflows()
-}
-
-/** First finished image per job, for thumbnails. */
-export function thumbFor(jobId) {
-  let best = null
-  for (const im of live.images) if (im.job_id === jobId && (!best || im.idx < best.idx)) best = im
-  return best
 }
 
 export const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
@@ -372,14 +387,8 @@ export const imageTotals = (jobs) => ({
   done: jobs.reduce((n, j) => n + (j.image_counts?.done ?? 0), 0),
   total: jobs.reduce((n, j) => n + j.count, 0),
 })
-/** A batch's cover: the first finished image of its first job that has one. */
-export function batchThumb(jobs) {
-  for (const j of jobs) {
-    const t = thumbFor(j.id)
-    if (t) return t
-  }
-  return null
-}
+/** A batch's cover: the first finished image of its first job that has one (its image id, or null). */
+export const batchCover = (jobs) => jobs.find((j) => j.cover_image_id)?.cover_image_id ?? null
 
 // A "pending prefill" from the gallery ("Use as new job"), consumed by the Plan page.
 export const prefill = $state({ recipe: null })

@@ -51,7 +51,7 @@ export const api = {
   setCover: (id, imageId) => req('PUT', `/api/workflows/${id}/cover`, { image_id: imageId }),
   workflow: (id) => req('GET', `/api/workflows/${id}`),
   importWorkflow: (path) => req('POST', '/api/workflows/import', { path }),
-  jobs: () => req('GET', '/api/jobs'),
+  jobChanges: (since = '') => req('GET', `/api/jobs/changes?since=${encodeURIComponent(since)}`), // {rev, full, jobs, gone}
   job: (id) => req('GET', `/api/jobs/${id}`),
   createJob: (body) => req('POST', '/api/jobs', body),
   patchJob: (id, patch) => req('PATCH', `/api/jobs/${id}`, patch),

@@ -87,6 +87,13 @@ export function clamped(node, param) {
   }
 }
 
+/** Call `load` when the element comes within a screen of the bottom of the window (also if it is there already). */
+export function nearEnd(node, load) {
+  const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && load(), { rootMargin: '0px 0px 800px' })
+  io.observe(node)
+  return { destroy: () => io.disconnect() }
+}
+
 /** Give an element the focus when it appears: the safe answer of a question that just opened. */
 export const takeFocus = (node) => node.focus({ preventScroll: true })
 
