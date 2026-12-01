@@ -1,10 +1,11 @@
 <script>
+  import { tick } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import { api } from '../api.js'
   import { live, route, go, toast, toastError, prefill, removeImages, refreshImages, refreshWorkflows } from '../store.svelte.js'
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
-  import { pop, fade, collapse } from '../motion.js'
+  import { pop, fade, collapse, takeFocus } from '../motion.js'
   import { modal } from '../modal.js'
 
   const jobFilter = $derived(route.query.job ? Number(route.query.job) : null)
@@ -84,17 +85,21 @@
   // Esc withdraws the innermost thing first: the LoRA list, the delete question, then the viewer (modal.js sends it here)
   function viewerEscape() {
     if (pickingLora) pickingLora = false
-    else if (confirming) confirming = false
+    else if (confirming) withdraw()
     else close()
   }
   function onkey(e) {
     if (sel === null) {
-      if (e.key === 'Escape' && folderConfirm) folderConfirm = false
-      else if (e.key === 'Escape' && selecting) endSelect()
+      if (e.key !== 'Escape') return
+      if (folderConfirm) cancelFolder()
+      else if (bulkConfirm) cancelBulk()
+      else if (selecting) endSelect()
       return
     }
     if (e.target.closest?.('input, textarea')) return // typing in the LoRA finder: Delete and the arrow keys are for the text
-    if (e.key === 'Delete') confirming ? removeCurrent() : (confirming = true)
+    // a key held down never deletes: Delete must be pressed again, and a held Enter does not press buttons over and over
+    if (e.repeat && (e.key === 'Delete' || (e.key === 'Enter' && e.target.closest?.('button')))) return e.preventDefault()
+    if (e.key === 'Delete') confirming ? removeCurrent() : ask()
     else if (e.key === 'ArrowLeft') step(-1)
     else if (e.key === 'ArrowRight') step(1)
     else if (e.key === 'Home') step(-idx)
@@ -119,6 +124,21 @@
 
   // ----- delete: one image in the viewer, several in select mode -----
   let confirming = $state(false) // viewer: inline "Delete this image?"
+  let askedAt = 0 // when the viewer's question appeared
+  let askBtn = $state() // the viewer's Delete button
+  let yesBtn = $state() // the Delete that answers the question
+  /** Ask, and put the focus on the answer, so deleting takes a second, separate press. */
+  async function ask() {
+    confirming = true
+    askedAt = performance.now()
+    await tick()
+    yesBtn?.focus()
+  }
+  async function withdraw() {
+    confirming = false
+    await tick()
+    askBtn?.focus()
+  }
   let selecting = $state(false)
   let picked = $state([]) // image ids
   let pickedFolders = $state([]) // folder keys, on the top level only
@@ -136,6 +156,12 @@
     return `${what} (${countOf(pickedImages, 'image')} in all)`
   })
   let bulkConfirm = $state(false)
+  let bulkBtn = $state()
+  async function cancelBulk() {
+    bulkConfirm = false
+    await tick()
+    bulkBtn?.focus()
+  }
   let busy = $state(false)
   $effect(() => {
     sel
@@ -143,7 +169,7 @@
   })
 
   async function removeCurrent() {
-    if (!cur || busy) return
+    if (!cur || busy || performance.now() - askedAt < 400) return // too soon after asking to be an answer (a double click, a bouncing key)
     const gone = cur.id, next = items[idx + 1] ?? items[idx - 1]
     busy = true
     try {
@@ -155,11 +181,17 @@
       toastError(e)
     } finally {
       busy = false
-      confirming = false
+      if (sel !== null) withdraw() // the next image (or this one, if it stayed) starts unasked
     }
   }
   // ----- delete a whole folder (asks first, like the images do) -----
   let folderConfirm = $state(false)
+  let folderBtn = $state()
+  async function cancelFolder() {
+    folderConfirm = false
+    await tick()
+    folderBtn?.focus()
+  }
   async function removeFolder() {
     if (!folder || busy) return
     const ids = folder.images.map((i) => i.id)
@@ -288,11 +320,13 @@
     <span class="spacer"></span>
     {#if selecting && anyPicked}
       {#if bulkConfirm}
-        <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
-        <button class="btn sm" onclick={() => (bulkConfirm = false)} disabled={busy}>Cancel</button>
-        <button class="btn sm danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
+        <span class="bulk">
+          <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
+          <button class="btn sm" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
+          <button class="btn sm danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
+        </span>
       {:else}
-        <button class="btn sm danger" onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
+        <button class="btn sm danger" bind:this={bulkBtn} onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
       {/if}
     {/if}
     {#if shown.length}
@@ -310,11 +344,11 @@
       <div class="gfolder-acts">
         {#if folderConfirm}
           <span class="ask">Delete {folder.count === 1 ? 'this image' : `these ${folder.count} images`}? <span class="muted">{binNote(folder.count)}</span></span>
-          <button class="btn sm" onclick={() => (folderConfirm = false)} disabled={busy}>Cancel</button>
+          <button class="btn sm" use:takeFocus onclick={cancelFolder} disabled={busy}>Cancel</button>
           <button class="btn sm danger armed" onclick={removeFolder} disabled={busy}><Icon name="trash" />Delete</button>
         {:else if folder.count}
           <InfoTip text="Deletes every image in this folder, with its recipe. The files go to the Recycle Bin. It asks first. The jobs stay in the Queue list." label="About deleting a folder" />
-          <button class="btn sm danger" onclick={() => (folderConfirm = true)}><Icon name="trash" />Delete folder</button>
+          <button class="btn sm danger" bind:this={folderBtn} onclick={() => (folderConfirm = true)}><Icon name="trash" />Delete folder</button>
         {/if}
       </div>
     </section>
@@ -403,8 +437,8 @@
             {#if confirming}
               <span class="ask line">Delete this image? <span class="muted">{binNote(1)}</span></span>
               <span class="spacer"></span>
-              <button class="btn sm" onclick={() => (confirming = false)} disabled={busy}>Cancel</button>
-              <button class="btn sm danger armed" onclick={removeCurrent} disabled={busy}><Icon name="trash" />Delete</button>
+              <button class="btn sm" onclick={withdraw} disabled={busy}>Cancel</button>
+              <button class="btn sm danger armed" bind:this={yesBtn} onclick={removeCurrent} disabled={busy}><Icon name="trash" />Delete</button>
             {:else}
               {#if coverOf}
                 <button class="btn sm" onclick={makeCover} disabled={isCover}><Icon name={isCover ? 'check' : 'image'} />{isCover ? 'Workflow cover' : 'Use as cover'}</button>
@@ -414,7 +448,7 @@
               <InfoTip text="Shows this image as the thumbnail of a LoRA in the Library and on job cards. The LoRAs this image was made with are listed first. In the LoRA's editor you can go back to the automatic cover." label="About LoRA covers" />
               <span class="spacer"></span>
               <InfoTip text="Moves the image file to the Recycle Bin and removes it, with its recipe, from this app. It asks first, and the Del key works too." label="About delete" />
-              <button class="btn sm danger" onclick={() => (confirming = true)} title="Delete (Del)"><Icon name="trash" />Delete</button>
+              <button class="btn sm danger" bind:this={askBtn} onclick={ask} title="Delete (Del)"><Icon name="trash" />Delete</button>
               {#if pickingLora}<LoraCoverPicker imageId={cur.id} used={(r.loras ?? []).map((l) => l.name)} ondone={() => (pickingLora = false)} />{/if}
             {/if}
           </div>
@@ -450,7 +484,9 @@
   .mark.on { background: var(--mint); box-shadow: none; color: var(--mint-ink); }
   .ask { color: var(--text-soft); font-size: 13px; }
   .ask.line { flex-basis: 100%; }
-  .head { flex-wrap: wrap; row-gap: 8px; } /* the delete question takes its own line when the head runs out of room */
+  .head { flex-wrap: wrap; row-gap: 8px; }
+  .bulk { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 1200px) { .bulk { order: 1; flex-basis: 100%; } } /* the question takes its own line under the head */
 
   .viewer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; }
   .scrim { position: absolute; inset: 0; background: rgba(5, 5, 6, 0.82); cursor: default; }
