@@ -268,13 +268,14 @@
    *  planned again; a request that made no cards is sent again. */
   function retryOf(p) {
     const unplanned = cardsOf(p).filter((j) => j.status === 'draft')
+    const was = sent[p.id]
     if (unplanned.length && p.kind !== 'tweak') {
-      return () => {
+      return async () => {
+        if (!(await replan(unplanned))) return
+        if (was) box?.clear(was.request) // the cards carry the request now: the same words must not be planned twice
         dismiss(p.id)
-        replan(unplanned)
       }
     }
-    const was = sent[p.id]
     if (p.kind !== 'plan' || !was) return null
     return async () => {
       box?.clear(was.request) // it goes back there if the plan fails again
@@ -288,9 +289,11 @@
       const p = jobs.length === 1 ? await api.replanJob(jobs[0].id) : await api.replan(jobs.map((j) => j.id))
       for (const j of jobs) upsertJob({ ...j, status: 'planning' })
       show(p)
+      return true
     } catch (e) {
       toastError(e)
       refreshJobs()
+      return false
     }
   }
   // plans that are working or waiting (also ones started in another window or before a reload) are shown
@@ -358,11 +361,11 @@
     {/if}
     <div class="plans">
       {#each working as p (p.id)}
-        {@const cards = cardsOf(p)}
+        {@const made = cardsOf(p)}
         <div out:leave role="presentation" onpointerenter={() => hold(p.id)} onfocusin={() => hold(p.id)}
           onpointerleave={(e) => release(p, e.currentTarget)} onfocusout={(e) => { const node = e.currentTarget; setTimeout(() => node.isConnected && release(p, node)) }}>
-          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} jobs={cards.length}
-            onshow={() => reveal(cards[0].id, true)} onretry={p.status === 'failed' ? retryOf(p) : null} />
+          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} jobs={made.length}
+            onshow={() => reveal(made[0].id, true)} onretry={p.status === 'failed' ? retryOf(p) : null} />
         </div>
       {/each}
       {#each waiting as p (p.id)}
