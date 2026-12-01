@@ -1,5 +1,6 @@
 // Shared live state: routing, ComfyUI health, jobs + progress from the SSE stream, toasts.
 import { api, onReach } from './api.js'
+import { displayName } from './names.js'
 
 // ---------- routing (hash) ----------
 export const route = $state({ name: 'plan', arg: null, query: {} })
@@ -354,7 +355,10 @@ export const jobTitle = (job) => {
   const p = job.fields?.prompts?.value?.[0]
   return p ? clip(p, 56) : 'Untitled job'
 }
+/** The workflow's full title as imported: for tooltips. */
 export const workflowTitle = (id) => (id ? live.workflows.find((w) => w.id === id)?.title || id : 'No workflow yet')
+/** The same on one line, as it reads on screen. */
+export const workflowLabel = (id) => (id ? displayName(workflowTitle(id)).label : workflowTitle(id))
 
 export const isActivePlan = (p) => !!p && p.status !== 'done' && p.status !== 'failed' && p.status !== 'cancelled'
 /** Every planning run that is still working or waiting in the line, in the order submitted (the first is the one being worked on). */

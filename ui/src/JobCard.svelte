@@ -7,7 +7,8 @@
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
   import { api } from './api.js'
-  import { live, toast, toastError, workflowTitle, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
+  import { live, toast, toastError, workflowTitle, workflowLabel, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
+  import { displayName } from './names.js'
   import { pop, dismissable, autogrow } from './motion.js'
 
   // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise)
@@ -108,7 +109,7 @@
   }
   const flagged = (...names) => issuesFor(...names).length > 0 || names.some((n) => F[n]?.note)
   const num = (v) => (v == null ? 'default' : String(v))
-  const loraName = (n) => n.replace(/\.(safetensors|ckpt|pt)$/i, '')
+  const loraName = (n) => displayName(n).name
   const loras = $derived(val('loras') ?? [])
   const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips
   const entryOf = (name) => loraEntries.get(name)
@@ -197,7 +198,7 @@
 <section class="job arrive" class:busy style="animation-delay:{enterAfter}ms" data-job={job.id}>
   {#if busy}<span class="prog indet topbar" aria-hidden="true"><i></i></span>{/if}
   <div class="jh">
-    <h3 title={workflowTitle(job.workflow_id)}>{workflowTitle(job.workflow_id)}</h3>
+    <h3 title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</h3>
     {#if fresh}
       <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
     {:else}
@@ -323,11 +324,11 @@
                   {#if canReplan}
                     <span style="flex:1;min-width:200px;max-width:380px">
                       <select class="select" aria-label="Workflow" value={job.workflow_id ?? ''} onchange={(e) => chooseWorkflow(e.currentTarget.value)}>
-                        {#each choices as x}<option value={x.id}>{x.title}</option>{/each}
+                        {#each choices as x}<option value={x.id} title={x.title}>{displayName(x.title).label}</option>{/each}
                       </select>
                     </span>
                   {:else}
-                    <span>{workflowTitle(job.workflow_id)}</span>
+                    <span title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>
                   {/if}
                 </div>
                 {#if wfField}<div class="whys"><WhyLine field={wfField} /></div>{/if}

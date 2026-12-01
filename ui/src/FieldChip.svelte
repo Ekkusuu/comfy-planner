@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import LoraCover from './LoraCover.svelte'
   import LoraChooser from './LoraChooser.svelte'
+  import { displayName } from './names.js'
   import { pop, dismissable } from './motion.js'
 
   let {
@@ -122,7 +123,7 @@
         <div class="lbl-row"><span>Custom</span>
           <div class="pair"><input class="field num" type="number" min="64" max="4096" step="8" aria-label="Width" bind:value={d.w} />×<input class="field num" type="number" min="64" max="4096" step="8" aria-label="Height" bind:value={d.h} /></div></div>
       {:else if type === 'lora'}
-        <h4>{value.name}</h4>
+        <h4 title={value.name}>{displayName(value.name).name}</h4>
         <label class="lbl-row"><span>Weight</span><input class="field num" type="number" min="-2" max="2" step="0.05" bind:value={d.weight} /></label>
       {:else if type === 'lora-add'}
         <LoraChooser {family} {taken} bind:value={d.name} />

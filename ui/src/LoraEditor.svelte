@@ -193,7 +193,7 @@
         <span class="mine-btns">
           <button type="button" class="btn sm" onclick={() => upload.click()} disabled={busy}><Icon name="upload" />Upload</button>
           {#if entry.cover?.chosen}<button type="button" class="btn sm" onclick={coverAutomatic} disabled={busy}>Automatic</button>{/if}
-          <InfoTip text="Upload a picture, or open an image in the Gallery and press Use as LoRA cover. Automatic goes back to a preview file next to the LoRA, then the Civitai picture." label="About covers" />
+          <InfoTip text="Upload a picture, or open an image in the Gallery and choose More, then Use as LoRA cover. Automatic goes back to a preview file next to the LoRA, then the Civitai picture." label="About covers" />
         </span>
         <input bind:this={upload} class="sr" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-label="Choose a cover picture" onchange={(e) => coverFrom(e.currentTarget.files?.[0])} />
       </div>

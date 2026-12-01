@@ -7,7 +7,7 @@
   import LoraRow from './LoraRow.svelte'
   import { live, refreshLoras, cardUsable } from './store.svelte.js'
   import { matchesQuery, searchText } from './loraCatalogue.js'
-  import { pretty } from './mentions.js'
+  import { displayName } from './names.js'
 
   // family: the workflow's model family (null: not known). taken: LoRAs the job has. value: the chosen file name.
   let { family = null, taken = [], value = $bindable('') } = $props()
@@ -28,7 +28,7 @@
     const used = new Set(taken.map(slashed))
     return [...live.loras.filter((l) => l.state !== 'removed'), ...unseen]
       .filter((l) => !used.has(l.key))
-      .sort((a, b) => pretty(a.key).localeCompare(pretty(b.key), undefined, { sensitivity: 'base', numeric: true }))
+      .sort((a, b) => displayName(a.key).name.localeCompare(displayName(b.key).name, undefined, { sensitivity: 'base', numeric: true }))
   })
   const otherFamily = (l) => !!l.card && !!family && l.card.family !== family
   const fits = (l) => !!l.card && !otherFamily(l) && cardUsable(l.status)

@@ -7,7 +7,7 @@
   import ErrorDetails from './ErrorDetails.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
-  import { live, jobTitle, workflowTitle } from './store.svelte.js'
+  import { live, jobTitle, workflowTitle, workflowLabel } from './store.svelte.js'
 
   let { job, full = false, stage = false, oncancel, onretry, onclear, onmove, onopen, first = false, last = false, grip = false, class: cls = '', ...rest } = $props()
 
@@ -83,7 +83,7 @@
     {:else}
       <div class="t" title={jobTitle(job)}>{jobTitle(job)}</div>
     {/if}
-    <div class="s" class:err={failed} title={full ? `${line} · ${workflowTitle(job.workflow_id)}` : line}>{line}{#if full}{' · ' + workflowTitle(job.workflow_id)}{/if}</div>
+    <div class="s" class:err={failed} title={full ? `${line} · ${workflowTitle(job.workflow_id)}` : line}>{line}{#if full}{' · ' + workflowLabel(job.workflow_id)}{/if}</div>
     {#if failed && job.error}<ErrorDetails error={job.error} />{/if}
     {#if job.status === 'running'}
       <div class="prog" class:indet={!p} role="progressbar" aria-label="Job progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>

@@ -1,7 +1,6 @@
-// Plain helpers for the LoRA catalogue: what a LoRA is called, how it is found, filtered and sorted.
+// Plain helpers for the LoRA catalogue: how a LoRA is found, filtered and sorted.
 // An entry is one item of /api/cards/loras: { key, state, status, card, user_tags, used, modified, cover, ... }.
-
-export const loraName = (key) => key.replace(/\.safetensors$/i, '')
+import { displayName } from './names.js'
 
 /** 'approved' | 'draft' | 'none' (no card yet). */
 export const statusOf = (e) => (e.status === 'approved' ? 'approved' : e.status === 'draft' ? 'draft' : 'none')
@@ -38,7 +37,9 @@ export function passes(e, f) {
 export const SORTS = { name: 'Name', newest: 'Newest', used: 'Most used' }
 
 export function sorted(entries, how) {
-  const byName = (a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base', numeric: true })
+  // by the name shown; files that read the same (in different folders) follow their paths
+  const compare = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
+  const byName = (a, b) => compare(displayName(a.key).name, displayName(b.key).name) || compare(a.key, b.key)
   const by = {
     name: byName,
     newest: (a, b) => b.modified - a.modified || byName(a, b),

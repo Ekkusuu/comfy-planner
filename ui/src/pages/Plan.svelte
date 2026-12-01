@@ -16,6 +16,7 @@
   import { api } from '../api.js'
   import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
+  import { displayName } from '../names.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
   const runnable = $derived(live.workflows.filter((w) => w.runnable))
@@ -393,7 +394,7 @@
         <div class="composer">
           {#if runnable.length}
             <div class="stack" style="gap:10px">
-              <div class="pick-head"><h3>Workflow</h3><InfoTip text="The workflow is the recipe ComfyUI follows. Pick one marked ready; each has its own look and settings, described by its card in the Library." label="About workflows" />{#if pickedWf}<span class="picked" title={pickedWf.title}>{pickedWf.title}</span>{/if}</div>
+              <div class="pick-head"><h3>Workflow</h3><InfoTip text="The workflow is the recipe ComfyUI follows. Pick one marked ready; each has its own look and settings, described by its card in the Library." label="About workflows" />{#if pickedWf}<span class="picked" title={pickedWf.title}>{displayName(pickedWf.title).label}</span>{/if}</div>
               <WorkflowPicker workflows={runnable} value={pick} onchange={(id) => { if (id !== pick) { pick = id; images = [] } }} />
               {#if notReady}<p class="hint">{notReady} {notReady === 1 ? 'workflow isn’t' : 'workflows aren’t'} ready to run. <a href="#/library">See why in Library</a></p>{/if}
             </div>
