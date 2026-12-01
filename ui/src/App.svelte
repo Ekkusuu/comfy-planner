@@ -29,6 +29,7 @@
   const pages = { plan: Plan, queue: Queue, gallery: Gallery, library: Library, how: Guide, settings: Settings, setup: Setup }
   const Page = $derived(pages[route.name])
 
+  let bannerHeight = $state(0) // of the "can't reach" banner: what sticks to the top of a page goes under it (--stick-top)
   let retrying = $state(false)
   async function retry() {
     retrying = true
@@ -58,9 +59,9 @@
     </a>
   </nav>
 
-  <div class="content">
+  <div class="content" style:--stick-top="{live.offline ? bannerHeight : 0}px">
     {#if live.offline}
-      <div class="offline">
+      <div class="offline" bind:offsetHeight={bannerHeight}>
         <div class="banner err" role="alert">
           <Icon name="alert" />
           <div class="tx"><b>Can’t reach Comfy Planner.</b><span>Check that the app is still running. This page reconnects by itself.</span></div>

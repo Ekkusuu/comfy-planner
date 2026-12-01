@@ -9,6 +9,8 @@
   import { api } from './api.js'
   import { live, toast, toastError } from './store.svelte.js'
 
+  let { count = $bindable() } = $props() // how many lists there are, once known (the Library's section switch shows it)
+
   const DEFAULT_PATH = '' // no default folder: the user types the folder with Forge-style wildcard .txt files
 
   let data = $state(null) // GET /api/wildcards
@@ -22,6 +24,9 @@
   let deleting = $state(null) // the list whose delete dialog is open
 
   const lists = $derived(data?.lists ?? [])
+  $effect(() => {
+    if (data && !failed) count = lists.length
+  })
   const folders = $derived.by(() => {
     const out = new Map()
     for (const l of lists) {
@@ -134,9 +139,9 @@
 
 <section class="stack lg">
   <div class="section-head">
-    <h2>Wildcards</h2>
-    <InfoTip title="Wildcards" text={intro} />
+    <h2 class="sr">Wildcards</h2>
     {#if lists.length}<span class="n">{nice(lists.length)} lists, {nice(total)} entries, {on} on</span>{/if}
+    <InfoTip title="Wildcards" text={intro} />
     <span class="spacer"></span>
     {#if lists.length}
       {#if data.sources.length}

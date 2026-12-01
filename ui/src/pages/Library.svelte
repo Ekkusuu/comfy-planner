@@ -24,6 +24,22 @@
   let broken = $state({}) // image id -> its cover failed to load
   let deleting = $state(null) // the workflow whose delete dialog is open: { id, title }
 
+  // One section at a time, each with its own address (#/library, #/library/loras, #/library/wildcards). All three stay in the
+  // page, so a search or an open folder is still there when you come back to its section.
+  const section = $derived(['loras', 'wildcards'].includes(route.arg) ? route.arg : 'workflows')
+  let wildcardCount = $state() // the Wildcards section says how many lists there are
+  const sections = $derived([
+    { id: 'workflows', href: '#/library', label: 'Workflows', count: live.ready ? live.workflows.length : undefined },
+    { id: 'loras', href: '#/library/loras', label: 'LoRAs', count: live.ready && live.loras.length ? live.loras.length : undefined },
+    { id: 'wildcards', href: '#/library/wildcards', label: 'Wildcards', count: wildcardCount },
+  ])
+  let shownSection = untrack(() => section)
+  $effect(() => {
+    if (section === shownSection) return
+    shownSection = section
+    scrollTo(0, 0) // a section starts at its top
+  })
+
   const ready = $derived(live.workflows.filter((w) => w.runnable).length)
   const down = $derived(live.health !== null && !comfyUp())
   const wf = $derived(live.workflows.find((w) => w.id === (open ?? shown)))
@@ -130,13 +146,22 @@
 <svelte:window onkeydown={onkey} />
 
 <main class="page">
-  <div class="head"><h1>Library</h1><span class="spacer"></span><ComfyStatus start={!(importing && down)} /></div>
+  <div class="head sticks">
+    <h1>Library</h1>
+    <nav class="seg sections" aria-label="Library sections">
+      {#each sections as s (s.id)}
+        <a href={s.href} aria-current={section === s.id ? 'page' : undefined}>{s.label}{#if s.count !== undefined}<span class="n">{s.count}</span>{/if}</a>
+      {/each}
+    </nav>
+    <span class="spacer"></span>
+    <ComfyStatus start={!(importing && down && section === 'workflows')} />
+  </div>
 
-  <section class="stack lg">
+  <section class="stack lg" hidden={section !== 'workflows'}>
     <div class="section-head">
-      <h2>Workflows</h2>
-      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it." />
-      {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span><InfoTip text="Ready means every model file the workflow needs is on disk. Missing files means ComfyUI can't find one; add it, then press Re-check." label="What ready means" />{/if}
+      <h2 class="sr">Workflows</h2>
+      {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span>{/if}
+      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Re-check." />
       <span class="spacer"></span>
       {#if wfMissing.length}
         <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
@@ -232,9 +257,9 @@
     {/if}
   </section>
 
-  <LoraCatalogue />
+  <div hidden={section !== 'loras'}><LoraCatalogue /></div>
 
-  <Wildcards />
+  <div hidden={section !== 'wildcards'}><Wildcards bind:count={wildcardCount} /></div>
 </main>
 
 {#if open !== null && wf}
@@ -267,6 +292,8 @@
 {/if}
 
 <style>
+  section[hidden] { display: none; } /* .stack would show it */
+  .sections { margin-left: 10px; }
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .off p { flex: 1; min-width: 240px; font-size: 13px; }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
