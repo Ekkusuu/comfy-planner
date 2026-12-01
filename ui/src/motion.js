@@ -75,6 +75,18 @@ export function dismissable(node, fn) {
   }
 }
 
+/** Report whether a line-clamped element is cutting its text off, now and whenever its size or text changes:
+ *  use:clamped={{ text, report: (cut) => … }} */
+export function clamped(node, param) {
+  const measure = () => param.report(node.scrollHeight > node.clientHeight + 1)
+  const ro = new ResizeObserver(measure)
+  ro.observe(node) // fires once at the start too
+  return {
+    update(next) { param = next; measure() },
+    destroy: () => ro.disconnect(),
+  }
+}
+
 /** Give an element the focus when it appears: the safe answer of a question that just opened. */
 export const takeFocus = (node) => node.focus({ preventScroll: true })
 
