@@ -218,8 +218,8 @@
     </div>
   {:else}
     <div class="lc-tools">
-      <div class="lc-bar">
-        <div class="lc-search">
+      <div class="toolbar">
+        <div class="search-box lc-search">
           <Icon name="search" />
           <input class="field" type="search" aria-label="Search LoRAs" placeholder="Search name, words, tags" bind:value={q} autocomplete="off" spellcheck="false" />
         </div>
@@ -244,7 +244,7 @@
             {#each line.chips as c (c.group + '/' + c.value)}
               <button type="button" class="lc-chip" aria-label="Remove filter {c.text}" onclick={() => toggleFilter(c.group, c.value)}><span>{c.text}</span><Icon name="x" /></button>
             {/each}
-            <button type="button" class="lc-clear" onclick={clearFilters}>Clear filters</button>
+            <button type="button" class="clear-filters" onclick={clearFilters}>Clear filters</button>
           </div>
         </div>
       </div>
@@ -356,11 +356,6 @@
   .lc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
   .lc-tools { container-type: inline-size; }
   /* one toolbar, every control 32px tall; it wraps by group when the page is narrow */
-  .lc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-  .lc-search { position: relative; flex: 1 1 240px; min-width: 240px; display: flex; align-items: center; }
-  .lc-search :global(svg.i) { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
-  .lc-search .field { width: 100%; padding-left: 34px; border-radius: var(--r-lg); }
-  .lc-seg { border-color: var(--line2); }
   .lc-seg button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .lc-n { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
   /* Kind, Family, Tags and Sort stay together: beside the search on a wide page, otherwise on their own row, sort at its right end */
@@ -376,8 +371,6 @@
   .lc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-chip :global(svg.i) { width: 12px; height: 12px; flex: none; color: var(--muted); }
   .lc-chip:hover { border-color: var(--line2); color: var(--text); }
-  .lc-clear { height: 24px; padding: 0 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .lc-clear:hover { color: var(--text); background: var(--raised); }
   .lc-bulk { position: sticky; top: 10px; z-index: 25; display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--shadow-pop); }
   .lc-bulk strong { font-weight: 600; font-size: 13.5px; }
 

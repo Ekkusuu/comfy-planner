@@ -271,6 +271,16 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .pick[aria-checked='true'] { border-style: solid; border-color: var(--mint-line); background: var(--mint-dim); }
 .pick:disabled { opacity: 0.45; border-style: dashed; background: none; }
 
+/* a page's toolbar (Library LoRAs, Gallery): search first, then filters; and the line saying what they leave */
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.search-box { position: relative; flex: 1 1 240px; min-width: 240px; display: flex; align-items: center; }
+.search-box > svg.i { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
+.search-box .field { width: 100%; padding-left: 34px; border-radius: var(--r-lg); }
+.toolbar .seg { border-color: var(--line2); }
+.filter-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 13px; }
+.clear-filters { height: 24px; padding: 0 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+.clear-filters:hover { color: var(--text); background: var(--raised); }
+
 /* drop zone */
 .drops { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 14px; }
 .drop { border: 1px dashed var(--line2); border-radius: var(--r-xl); min-height: 88px; padding: 12px; display: flex; align-items: center; gap: 12px; color: var(--muted); text-align: left; transition: border-color 0.2s var(--ease), background 0.2s var(--ease), color 0.2s var(--ease); }
