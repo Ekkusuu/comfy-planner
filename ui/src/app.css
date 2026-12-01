@@ -197,8 +197,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .p .t.blank .ph { color: var(--text-soft); border-bottom: 1px dashed var(--line2); } /* after the card's quality tags: the part to write */
 .p .t[aria-expanded='false'] { cursor: pointer; }
 .p .t.all { display: block; white-space: pre-wrap; }
-.p .less { justify-self: start; margin-left: -6px; padding: 1px 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-.p .less:hover { color: var(--text); background: var(--raised); }
+.p .pb > .text-btn { margin-left: -6px; } /* its words line up with the prompt's */
 .p .keys { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .p textarea { display: block; width: 100%; background: transparent; border: 0; outline: none; resize: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.55; padding: 0; margin: 0; overflow: hidden; caret-color: var(--mint); }
 .p.editing { box-shadow: inset 0 -1px 0 var(--mint-line); }
@@ -276,13 +275,17 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 
 /* a page's toolbar (Library LoRAs, Gallery): search first, then filters; and the line saying what they leave */
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.search-box { position: relative; flex: 1 1 240px; min-width: 240px; display: flex; align-items: center; }
+/* a search field with its magnifier (SearchBox.svelte); in a toolbar it takes the free width */
+.search-box { position: relative; display: flex; align-items: center; min-width: 0; }
 .search-box > svg.i { position: absolute; left: 11px; color: var(--muted); pointer-events: none; }
 .search-box .field { width: 100%; padding-left: 34px; border-radius: var(--r-lg); }
+.toolbar .search-box { flex: 1 1 240px; min-width: 240px; }
 .toolbar .seg { border-color: var(--line2); }
 .filter-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 13px; }
-.clear-filters { height: 24px; padding: 0 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-.clear-filters:hover { color: var(--text); background: var(--raised); }
+
+/* a small button of words under or beside what it acts on: Show less, Clear filters */
+.text-btn { display: inline-flex; align-items: center; justify-self: start; gap: 6px; min-height: 24px; padding: 0 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+.text-btn:hover:not(:disabled) { color: var(--text); background: var(--raised); }
 
 /* drop zone */
 .drops { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 14px; }
@@ -457,7 +460,11 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .fold summary::before { content: ''; width: 6px; height: 6px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(-45deg); transition: transform 0.3s var(--ease); margin-right: 4px; }
 .fold[open] summary::before { transform: rotate(45deg); }
 .fold summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
-.savebar { position: sticky; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); font-size: 13px; animation: fadein 0.35s var(--ease) backwards; }
+/* the save bar (SaveBar.svelte): at the foot of a page or a side sheet while changes wait */
+.savebar { position: sticky; bottom: 20px; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 10px 10px 16px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-overlay); animation: fadein 0.35s var(--ease) backwards; }
+.savebar .msg { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-soft); font-size: 13.5px; }
+.savebar .msg.err { color: var(--red); }
+.sheet .savebar { bottom: 12px; }
 @media (max-width: 700px) { .cf-grid { grid-template-columns: 1fr; gap: 6px; } .cf-grid > label, .cf-grid > .lb { padding-top: 10px; } }
 
 

@@ -26,6 +26,10 @@
   --red-dim: rgba(255, 138, 128, 0.1);
   --red-line: rgba(255, 138, 128, 0.32);
 
+  /* over pictures: what sits on them, and the ring of an empty check mark */
+  --overlay: rgba(10, 10, 11, 0.78);
+  --ring: rgba(255, 255, 255, 0.55);
+
   --font: 'Geist Variable', Geist, system-ui, sans-serif;
   --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
 

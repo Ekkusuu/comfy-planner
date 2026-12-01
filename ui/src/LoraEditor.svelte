@@ -7,13 +7,13 @@
   import CardDiff from './CardDiff.svelte'
   import ListField from './ListField.svelte'
   import RangeField from './RangeField.svelte'
+  import SaveBar from './SaveBar.svelte'
   import LoraCover from './LoraCover.svelte'
-  import TagEditor from './TagEditor.svelte'
+  import TagInput from './TagInput.svelte'
   import { api } from './api.js'
   import { live, toast, toastError, refreshLoras, changeLoraTags, cardDrafts } from './store.svelte.js'
   import { isBuilding, buildText, clone, same } from './cards.js'
   import { tagsInUse } from './loraCatalogue.js'
-  import { takeFocus } from './motion.js'
 
   let { entry, onclose } = $props() // entry: list entry { key, state, size, ... }; onclose: close the sheet (after "Discard")
 
@@ -206,7 +206,7 @@
     </div>
     <div class="mine-tags">
       <span class="lb"><label for="l-mytags">Your tags</label><InfoTip text="Your own words for finding this LoRA: a place, a mood, a project. You can search and filter by them, and the planner reads them when it looks for a LoRA. They are kept when the card is re-generated." /></span>
-      <TagEditor id="l-mytags" tags={tagList} all={tagsInUse(live.loras)} busy={tagBusy} onadd={(list) => changeTags(list, [])} onremove={(t) => changeTags([], [t])} label="Your tags on this LoRA" />
+      <TagInput mine id="l-mytags" tags={tagList} all={tagsInUse(live.loras)} busy={tagBusy} onadd={(list) => changeTags(list, [])} onremove={(t) => changeTags([], [t])} label="Your tags on this LoRA" />
     </div>
   </section>
 
@@ -315,19 +315,7 @@
     </div>
 
     {#if dirty}
-      <div class="savebar">
-        {#if asking}
-          <span role="alert">Discard your changes?</span>
-          <span class="spacer"></span>
-          <button class="btn" use:takeFocus onclick={keepEditing}>Keep editing</button>
-          <button class="btn danger armed" onclick={discardAndClose}>Discard</button>
-        {:else}
-          <span class="muted">You have unsaved changes</span>
-          <span class="spacer"></span>
-          <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save changes</button>
-        {/if}
-      </div>
+      <SaveBar {asking} {busy} bind:save={saveBtn} onsave={save} ondiscard={discard} onkeep={keepEditing} onleave={discardAndClose} />
     {/if}
   {/if}
 {/if}

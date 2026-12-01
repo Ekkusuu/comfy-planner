@@ -1,11 +1,12 @@
 <script>
   import { untrack } from 'svelte'
   import { api } from '../api.js'
+  import { copyText } from '../clipboard.js'
   import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
-  import { pop } from '../motion.js'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import SettingRow from '../SettingRow.svelte'
+  import SaveBar from '../SaveBar.svelte'
   import TagInput from '../TagInput.svelte'
 
   const KEYS = [
@@ -53,6 +54,8 @@
   const err = (k) => (errors[k] && JSON.stringify(d?.[k]) === errors[k].at ? errors[k].msg : '')
   const bad = $derived(Object.keys(errors).filter(err))
   const isNew = (k) => dirty.includes(k)
+  /** What a TagInput needs for the list setting `k`: it is saved with the rest of the form. */
+  const listOf = (k) => ({ draft: true, tags: d[k], onadd: (list) => (d[k] = [...d[k], ...list]), onremove: (tag) => (d[k] = d[k].filter((x) => x !== tag)) })
 
   function load(c, edits = {}) {
     server = c
@@ -114,23 +117,7 @@
   let copied = $state('') // which snippet was just copied
   let copiedTimer
   async function copy(key, text) {
-    try {
-      try {
-        await navigator.clipboard.writeText(text)
-      } catch {
-        const t = document.createElement('textarea')
-        t.value = text
-        t.style.cssText = 'position:fixed;opacity:0'
-        document.body.append(t)
-        t.select()
-        const ok = document.execCommand('copy')
-        t.remove()
-        if (!ok) throw new Error('copy failed')
-      }
-    } catch {
-      toast("Couldn't copy. Select the text and copy it by hand.", { kind: 'err' })
-      return
-    }
+    if (!(await copyText(text))) return toast("Couldn't copy. Select the text and copy it by hand.", { kind: 'err' })
     copied = key
     clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => (copied = ''), 1600)
@@ -243,11 +230,11 @@
         <SettingRow label="Standing negative tags" id="s-neg" changed={isNew('safety_negative')} error={err('safety_negative')}
           hint={d.safety_negative.length ? '' : 'None. The app adds nothing to your negative prompts.'}
           tip="Tags added to every negative prompt (what you don't want in the image), after the planner and your own edits.">
-          <TagInput bind:value={d.safety_negative} label="Standing negative tags" placeholder="Add a tag and press Enter" invalid={!!err('safety_negative')} />
+          <TagInput {...listOf('safety_negative')} label="Standing negative tags" invalid={!!err('safety_negative')} />
         </SettingRow>
         <SettingRow label="Removed from workflow negatives" id="s-strip" changed={isNew('strip_from_default_negative')} error={err('strip_from_default_negative')}
           tip="Workflows ship with their own negative prompt. These tags are left out when the app uses it. Your workflow files stay as they are, and tags you type into a job are always kept.">
-          <TagInput bind:value={d.strip_from_default_negative} label="Tags removed from workflow negatives" placeholder="Add a tag and press Enter" invalid={!!err('strip_from_default_negative')} />
+          <TagInput {...listOf('strip_from_default_negative')} label="Tags removed from workflow negatives" invalid={!!err('strip_from_default_negative')} />
         </SettingRow>
       </div>
     </section>
@@ -345,7 +332,7 @@
             </SettingRow>
             <SettingRow label="Extra options" id="s-extra" changed={isNew('llm_extra_args')} error={err('llm_extra_args')}
               tip="Anything else to pass to llama-server, one item per entry, like --flash-attn. For advanced tuning only.">
-              <TagInput bind:value={d.llm_extra_args} label="Extra llama-server options" placeholder="Add an option and press Enter" invalid={!!err('llm_extra_args')} />
+              <TagInput {...listOf('llm_extra_args')} label="Extra llama-server options" placeholder="Add an option, press Enter" invalid={!!err('llm_extra_args')} />
             </SettingRow>
           </div>
         </div>
@@ -468,16 +455,8 @@
   {/if}
 
   {#if dirty.length || bad.length}
-    <div class="savebar" role="region" aria-label="Unsaved changes" transition:pop={{ y: 10, scale: 0.98 }}>
-      {#if bad.length}
-        <span class="msg err"><Icon name="alert" />Fix {bad.length === 1 ? 'the highlighted setting' : `${bad.length} highlighted settings`} to save</span>
-      {:else}
-        <span class="msg">{dirty.length} unsaved {dirty.length === 1 ? 'change' : 'changes'}</span>
-      {/if}
-      <span class="spacer"></span>
-      <button class="btn" onclick={discard} disabled={saving}>Discard</button>
-      <button class="btn primary" onclick={save} disabled={saving || !dirty.length} title="Save (Ctrl+S)">{#if saving}<Icon name="loader" /> {/if}Save changes</button>
-    </div>
+    <SaveBar message="{dirty.length} unsaved {dirty.length === 1 ? 'change' : 'changes'}" keys="Ctrl+S" busy={saving} {saving} blocked={!dirty.length}
+      error={bad.length ? `Fix ${bad.length === 1 ? 'the highlighted setting' : `${bad.length} highlighted settings`} to save` : ''} onsave={save} ondiscard={discard} />
   {/if}
 </main>
 
@@ -495,7 +474,7 @@
     .parts { grid-column: 2; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-self: start; top: calc(var(--stick-top, 0px) + 32px); margin: 0; padding: 0; }
     .sheet-col { grid-column: 1; grid-row: 2; }
     .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 32px); }
-    .savebar, .page.settings > .skeleton { grid-column: 1; }
+    .page.settings > :global(.savebar), .page.settings > .skeleton { grid-column: 1; }
   }
   .aside { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
   .gh { display: grid; gap: 3px; }
@@ -529,8 +508,5 @@
   .dl.cfg dt, .dl.cfg dd { padding: 11px 16px; border-top: 1px solid var(--line); }
   .dl.cfg dt:first-of-type, .dl.cfg dt:first-of-type + dd { border-top: 0; }
   .dl.cfg dd { overflow-wrap: anywhere; color: var(--text-soft); }
-  .savebar { position: sticky; bottom: 20px; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-overlay); }
-  .savebar .msg { display: inline-flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 13.5px; }
-  .savebar .msg.err { color: var(--red); }
   @media (max-width: 700px) { .dl.cfg { grid-template-columns: 1fr; } .dl.cfg dd { border-top: 0; padding-top: 0; } }
 </style>

@@ -109,7 +109,7 @@
   {#if prompt}
     <div class="making">
       <p class="prompt" class:all use:clamped={{ text: prompt, report: (v) => (cut = v) }}>{prompt}</p>
-      {#if cut || all}<button class="show" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Show less' : 'Show the whole prompt'}</button>{/if}
+      {#if cut || all}<button class="text-btn" aria-expanded={all} onclick={() => (all = !all)}>{all ? 'Show less' : 'Show the whole prompt'}</button>{/if}
     </div>
   {/if}
   {#if finished.length}
@@ -137,8 +137,7 @@
   .making { display: grid; justify-items: start; gap: 2px; }
   .prompt { color: var(--text-soft); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .prompt.all { display: block; }
-  .show { margin-left: -6px; padding: 1px 6px; border-radius: var(--r-sm); color: var(--muted); font-size: 12.5px; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .show:hover { color: var(--text); background: var(--raised); }
+  .making .text-btn { margin-left: -6px; }
   .made { list-style: none; margin: 0; padding: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .made button { display: block; width: 44px; height: 56px; border-radius: var(--r-md); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.2s var(--ease); }
   .made button:hover { box-shadow: 0 0 0 1px var(--mint-line); }

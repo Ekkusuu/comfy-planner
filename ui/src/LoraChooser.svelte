@@ -4,6 +4,7 @@
   // the arrow keys move the choice from the search field too.
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import SearchBox from './SearchBox.svelte'
   import LoraRow from './LoraRow.svelte'
   import { live, refreshLoras, cardUsable } from './store.svelte.js'
   import { matchesQuery, searchText } from './loraCatalogue.js'
@@ -61,10 +62,7 @@
   {#if !all.length}
     <p class="none">{taken.length ? 'No other LoRA to add.' : 'No LoRAs found. Add files to a ComfyUI loras folder, then Rescan in the Library.'}</p>
   {:else}
-    <div class="find">
-      <Icon name="search" />
-      <input class="field" type="search" aria-label="Find a LoRA" placeholder="Find a LoRA" bind:value={q} onkeydown={arrows} autocomplete="off" spellcheck="false" />
-    </div>
+    <SearchBox label="Find a LoRA" bind:value={q} onkeydown={arrows} />
     <fieldset>
       <legend class="sr">LoRA</legend>
       <div class="list">
@@ -97,9 +95,6 @@
 
 <style>
   .lc { display: grid; gap: 8px; min-width: 0; }
-  .find { position: relative; display: flex; align-items: center; }
-  .find :global(svg.i) { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
-  .find .field { width: 100%; padding-left: 32px; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px; }
   .group { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: var(--r-md); color: var(--muted); font-size: 12.5px; font-weight: 500; text-align: left; transition: color 0.2s var(--ease), background 0.2s var(--ease); }

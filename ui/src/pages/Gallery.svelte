@@ -3,7 +3,10 @@
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import FilterMenu from '../FilterMenu.svelte'
+  import SearchBox from '../SearchBox.svelte'
   import ImageViewer from '../ImageViewer.svelte'
+  import CoverBadge from '../CoverBadge.svelte'
+  import SelectMark from '../SelectMark.svelte'
   import { api } from '../api.js'
   import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted } from '../store.svelte.js'
   import { displayName } from '../names.js'
@@ -351,10 +354,7 @@
   {#if !groupKey && !jobFilter && (imageTotal || filtering)}
     <div class="tools">
       <div class="toolbar">
-        <div class="search-box">
-          <Icon name="search" />
-          <input class="field" type="search" aria-label="Search images by prompt or request" placeholder="Search prompts and requests" bind:value={typed} autocomplete="off" spellcheck="false" />
-        </div>
+        <SearchBox label="Search images by prompt or request" placeholder="Search prompts and requests" bind:value={typed} />
         {#if options.length > 1 || workflows.length}
           <FilterMenu label="Workflow" {options} selected={workflows} wide onpick={toggleWorkflow} />
         {/if}
@@ -366,7 +366,7 @@
       {#if filtering && loaded}
         <p class="filter-line fade-in">
           <span aria-live="polite">Showing {entryTotal} of {imageTotal}</span>
-          <button type="button" class="clear-filters" onclick={clearFilters}>Clear filters</button>
+          <button type="button" class="text-btn" onclick={clearFilters}>Clear filters</button>
         </p>
       {/if}
     </div>
@@ -439,9 +439,9 @@
                   aria-label="{selecting ? 'Select' : 'Open'} folder, {im.count} images: {im.title}">
                   <img src={api.thumbUrl(im.cover_image_id)} alt="" loading="lazy" decoding="async" onload={(e) => (ratios[`c${im.key}`] = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} />
                   <span class="gshade"></span>
-                  <span class="gcount"><Icon name="image" />{im.count}</span>
+                  <CoverBadge at="tr"><Icon name="image" />{im.count}</CoverBadge>
                   <span class="gtitle">{im.title}</span>
-                  {#if selecting}<span class="mark" class:on={onFolder}><Icon name="check" /></span>{/if}
+                  {#if selecting}<SelectMark at="tl" on={onFolder} />{/if}
                 </button>
               {:else}
                 {@const ar = ratio(im)}
@@ -451,8 +451,8 @@
                   aria-pressed={selecting ? on : undefined}
                   aria-label="{selecting ? 'Select' : 'Open'} {im.rating === 1 ? 'favourite ' : ''}image {im.id}: {im.recipe.prompt?.slice(0, 80) ?? ''}">
                   <img src={api.thumbUrl(im.id)} alt="" loading="lazy" decoding="async" onload={(e) => onThumb(im, e)} />
-                  {#if im.rating === 1}<span class="fav"><Icon name="starred" /></span>{/if}
-                  {#if selecting}<span class="mark" class:on><Icon name="check" /></span>{/if}
+                  {#if im.rating === 1}<CoverBadge at="tr" tone="ok" round><Icon name="starred" /></CoverBadge>{/if}
+                  {#if selecting}<SelectMark at="tl" {on} />{/if}
                 </button>
               {/if}
             {/each}
@@ -496,18 +496,11 @@
   .tile.folder { margin: 11px 11px 0 0; box-shadow: 5px -5px 0 -1px var(--raised), 5px -5px 0 0 var(--line2), 10px -10px 0 -2px var(--surface), 10px -10px 0 -1px var(--line); }
   .gshade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(8, 8, 10, 0.86) 0%, rgba(8, 8, 10, 0.3) 42%, rgba(8, 8, 10, 0) 68%); pointer-events: none; }
   .gtitle { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.35; text-align: left; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .gcount { position: absolute; top: 10px; right: 10px; z-index: 1; height: 22px; padding: 0 8px; border-radius: 99px; background: rgba(10, 10, 11, 0.62); color: var(--text); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
-  .gcount :global(svg.i) { width: 12px; height: 12px; }
-  .fav { position: absolute; top: 10px; right: 10px; z-index: 1; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 10, 11, 0.62); color: var(--mint); }
-  .fav :global(svg.i) { width: 12px; height: 12px; }
   .gfolder { display: flex; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-2xl); background: var(--surface); }
   .gfolder-text { min-width: 0; flex: 1; display: grid; gap: 6px; }
   .gfolder-label { font-size: 12px; font-weight: 500; color: var(--muted); }
   .gfolder-request { color: var(--text-soft); font-size: 14px; line-height: 1.55; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .gfolder-acts { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
-  .mark { position: absolute; top: 10px; left: 10px; z-index: 1; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 10, 11, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); color: transparent; transition: background 0.2s var(--ease), box-shadow 0.2s var(--ease), color 0.2s var(--ease); }
-  .mark :global(svg.i) { width: 13px; height: 13px; stroke-width: 2.2; }
-  .mark.on { background: var(--mint); box-shadow: none; color: var(--mint-ink); }
   .ask { color: var(--text-soft); font-size: 13px; }
   .head { flex-wrap: wrap; row-gap: 8px; }
   .bulk { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
