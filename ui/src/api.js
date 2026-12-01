@@ -76,6 +76,8 @@ export const api = {
   galleryGroup: (key) => req('GET', `/api/gallery/groups/${key}`),
   deleteGalleryGroup: (key) => req('DELETE', `/api/gallery/groups/${key}`),
   setOrder: (ids) => req('PUT', '/api/queue/order', { job_ids: ids }),
+  pauseQueue: () => req('POST', '/api/queue/pause'), // the running job finishes, nothing new starts; both answer with the queue's state
+  resumeQueue: () => req('POST', '/api/queue/resume'),
   images: (limit = 200, offset = 0, jobId) =>
     req('GET', `/api/images?limit=${limit}&offset=${offset}${jobId != null ? `&job_id=${jobId}` : ''}`),
   imageUrl: (id) => `/api/images/${id}/file`,
