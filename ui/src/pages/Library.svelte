@@ -39,10 +39,15 @@
     open = id
     shown = id
   }
-  const closeSheet = () => (open = null)
+  let editor = $state() // the open card editor
+  /** Close the sheet, unless the editor has unsaved edits to ask about first. */
+  function closeSheet() {
+    if (editor && !editor.mayClose()) return
+    open = null
+  }
   // Esc leaves a field alone while you type in it
   const typing = (e) => !!e.target.closest?.('input, textarea, select')
-  const sheetEscape = (e) => !typing(e) && closeSheet()
+  const sheetEscape = (e) => !editor?.keepEditing() && !typing(e) && closeSheet()
   /** Esc closes the import list. */
   function onkey(e) {
     if (e.key === 'Escape' && !e.defaultPrevented && !typing(e)) importing = false
@@ -98,7 +103,9 @@
   function deleted() {
     const id = deleting.id
     deleting = null
-    if (open === id) open = null
+    if (open !== id) return
+    editor?.forget()
+    open = null
   }
   const missingText = (m) => (m.input ? `${m.value}` : `${m.class}`)
 </script>
@@ -217,7 +224,7 @@
           </ul>
         </div>
       {/if}
-      <CardEditor {wf} />
+      <CardEditor bind:this={editor} {wf} onclose={() => (open = null)} />
     </div>
   </div>
 {/if}

@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import { api } from '../api.js'
-  import { live, toast, toastError } from '../store.svelte.js'
+  import { live, toast, toastError, unsaved } from '../store.svelte.js'
   import { pop } from '../motion.js'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
@@ -32,14 +32,18 @@
   const bad = $derived(Object.keys(errors).filter(err))
   const isNew = (k) => dirty.includes(k)
 
-  function load(c) {
+  function load(c, edits = {}) {
     server = c
     base = pick(c)
-    d = $state.snapshot(base)
+    d = { ...$state.snapshot(base), ...edits }
     errors = {}
   }
   onMount(async () => {
-    try { load(await api.config()) } catch (e) { toastError(e) }
+    try { load(await api.config(), $state.snapshot(unsaved.settings)) } catch (e) { toastError(e) }
+  })
+  // The changes outlive the page: leaving Settings and coming back shows them still waiting (the rail marks them).
+  $effect(() => {
+    if (d) unsaved.settings = Object.fromEntries(dirty.map((k) => [k, $state.snapshot(d[k])]))
   })
 
   async function save() {

@@ -1,6 +1,6 @@
 <script>
   // The workflow card: build or re-generate it, review the diff, edit the fields, approve.
-  import { untrack } from 'svelte'
+  import { onDestroy, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import CardLoadFailed from './CardLoadFailed.svelte'
@@ -9,10 +9,11 @@
   import RangeField from './RangeField.svelte'
   import { api } from './api.js'
   import { wheelScroll } from './wheelScroll.js'
-  import { live, toast, toastError, refreshWorkflowCards } from './store.svelte.js'
+  import { live, toast, toastError, refreshWorkflowCards, cardDrafts } from './store.svelte.js'
   import { isBuilding, buildText, clone, same, slotRows } from './cards.js'
+  import { takeFocus } from './motion.js'
 
-  let { wf } = $props() // list entry: { id, title, ... }
+  let { wf, onclose } = $props() // wf: list entry { id, title, ... }; onclose: close the sheet (after "Discard")
 
   // Everything below depends on the workflow's id only, not on the list entry, which is replaced on every refresh.
   const id = $derived(wf.id)
@@ -29,14 +30,22 @@
   const hasHires = $derived(!!draft?.settings?.hires)
   const sizeLine = { format: (z) => `${z.w}x${z.h}${z.label ? ' ' + z.label : ''}`, parse: (l) => { const m = l.match(/^(\d+)\s*[x×]\s*(\d+)\s*(.*)$/i); return m ? { w: +m[1], h: +m[2], label: m[3].trim() } : null } }
 
+  let stashAs = '' // the card the draft belongs to, for cardDrafts
+  /** The server's card replaces the one shown. Unsaved edits stay: the ones on screen, or the ones left behind earlier. */
+  function show(out, edits) {
+    data = out
+    draft = out.card ? (edits ?? clone(out.card)) : null
+  }
   async function load(which = id) {
     const mine = ++loads
     loadError = null
     try {
       const out = await api.card('workflows', which)
       if (mine !== loads) return // another workflow was opened, or a newer load started
-      data = out
-      draft = out.card ? clone(out.card) : null
+      stashAs = `workflow:${which}`
+      const edits = dirty ? draft : cardDrafts.get(stashAs)
+      cardDrafts.delete(stashAs)
+      show(out, edits)
     } catch (e) {
       if (mine === loads) loadError = e?.message || String(e)
     }
@@ -62,13 +71,12 @@
     }
   })
 
-  async function run(fn, done) {
+  async function run(fn, done, keepEdits = false) {
     busy = true
     try {
       const out = await fn()
       if (out && out.kind) {
-        data = out
-        draft = out.card ? clone(out.card) : null
+        show(out, keepEdits && dirty ? draft : null)
         refreshWorkflowCards() // the Library list and the request box show the card's status too
       }
       if (done) toast(done)
@@ -91,8 +99,36 @@
     return api.approveCard('workflows', wf.id)
   }, 'Approved')
   const accept = () => run(() => api.acceptCard('workflows', wf.id), 'Using the re-generated card')
-  const reject = () => run(() => api.rejectCard('workflows', wf.id))
+  const reject = () => run(() => api.rejectCard('workflows', wf.id), undefined, true) // keeping the current card keeps your edits to it
   const discard = () => (draft = clone(data.card))
+
+  // ----- leaving with unsaved edits: the save bar asks -----
+  let asking = $state(false)
+  let saveBtn = $state()
+  /** The sheet wants to close: true when it may. With unsaved edits, the save bar asks first. */
+  export function mayClose() {
+    if (!dirty) return true
+    asking = true
+    return false
+  }
+  /** Take the question back (Esc, or "Keep editing"). True when there was one. */
+  export function keepEditing() {
+    if (!asking || !dirty) return false
+    asking = false
+    tick().then(() => saveBtn?.focus())
+    return true
+  }
+  /** Drop the edits without asking: the card is being deleted. */
+  export function forget() {
+    if (dirty) discard()
+  }
+  function discardAndClose() {
+    discard()
+    asking = false
+    onclose()
+  }
+  // leaving the page with the sheet open (a mouse's Back button) keeps the edits for the next visit
+  onDestroy(() => dirty && cardDrafts.set(stashAs, $state.snapshot(draft)))
   const addExample = () => (draft.examples = [...draft.examples, ''])
   const dropExample = (i) => (draft.examples = draft.examples.filter((_, n) => n !== i))
   const grow = (node) => {
@@ -262,10 +298,17 @@
 
     {#if dirty}
       <div class="savebar">
-        <span class="muted">You have unsaved edits</span>
-        <span class="spacer"></span>
-        <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-        <button class="btn primary" onclick={save} disabled={busy}>Save edits</button>
+        {#if asking}
+          <span role="alert">Discard your edits?</span>
+          <span class="spacer"></span>
+          <button class="btn" use:takeFocus onclick={keepEditing}>Keep editing</button>
+          <button class="btn danger armed" onclick={discardAndClose}>Discard</button>
+        {:else}
+          <span class="muted">You have unsaved edits</span>
+          <span class="spacer"></span>
+          <button class="btn" onclick={discard} disabled={busy}>Discard</button>
+          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save edits</button>
+        {/if}
       </div>
     {/if}
   {/if}
