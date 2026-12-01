@@ -17,6 +17,28 @@
     'wildcards_enabled', 'wildcards_llm_picks_lists', 'wildcards_ideas_per_prompt', 'wildcards_entries_per_list', 'embeddings_enabled',
   ]
 
+  // ----- the section list: beside the settings from 1200px, a row above them below that -----
+  const SECTIONS = [['comfy', 'ComfyUI'], ['jobs', 'Jobs'], ['llm', 'Local LLM'], ['cards', 'Cards'], ['wildcards', 'Wildcards'], ['agents', 'AI agents'], ['startup', 'Startup'], ['about', 'About']]
+  let current = $state('comfy')
+  let picked = '' // the section last chosen from the list: it stays marked when the page can't scroll it to the top
+  const part = (id) => document.getElementById(`set-${id}`)
+  function spy() {
+    const ids = SECTIONS.map(([id]) => id).filter(part)
+    if (!ids.length) return
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) {
+      current = part(picked)?.getBoundingClientRect().top >= 0 ? picked : ids.at(-1)
+    } else {
+      current = ids.findLast((id) => part(id).getBoundingClientRect().top <= 160) ?? ids[0]
+    }
+  }
+  function show(id) {
+    picked = current = id
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    part(id).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    part(id).querySelector('h2').focus({ preventScroll: true })
+    spy()
+  }
+
   let server = $state(null) // the config as the app reports it
   let base = $state(null) // editable values as last saved
   let d = $state(null) // what's in the form
@@ -143,7 +165,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onscroll={spy} />
 
 {#snippet snip(key, text, label)}
   <div class="code">
@@ -167,16 +189,22 @@
   <button class="btn" onclick={openModels} disabled={opening}><Icon name={opening ? 'loader' : 'folder'} />Open models folder</button>
 {/snippet}
 
-<main class="page" style="max-width:860px">
+<main class="page settings">
   <div class="head"><h1>Settings</h1></div>
-
-  <p class="note">Changes apply as soon as you save, no restart needed. They are written to <span class="mono">{server?.config_file ?? 'config/app.toml'}</span> with its comments kept.</p>
 
   {#if !d}
     {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
   {:else}
-    <section class="stack">
-      <div class="gh"><h2>ComfyUI</h2><p>The image engine this app drives.</p></div>
+    <nav class="parts" aria-label="Settings sections">
+      {#each SECTIONS as [id, label]}
+        <button type="button" aria-current={current === id ? 'true' : undefined} onclick={() => show(id)}>{label}</button>
+      {/each}
+    </nav>
+    <div class="sheet-col">
+    <p class="note">Changes apply as soon as you save, no restart needed.</p>
+
+    <section class="stack" id="set-comfy">
+      <div class="gh"><h2 tabindex="-1">ComfyUI</h2><p>The image engine this app drives.</p></div>
       <div class="card">
         <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}
           tip="Where ComfyUI is listening. The default is right unless you changed ComfyUI's port.">
@@ -193,8 +221,8 @@
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Jobs</h2><p>Limits and defaults for new jobs.</p></div>
+    <section class="stack" id="set-jobs">
+      <div class="gh"><h2 tabindex="-1">Jobs</h2><p>Limits and defaults for new jobs.</p></div>
       <div class="card">
         <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}
           tip="The most images one job can ask for. It stops a typo from queueing hundreds.">
@@ -224,8 +252,8 @@
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Local LLM</h2><p>The model that plans your jobs and writes cards. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
+    <section class="stack" id="set-llm">
+      <div class="gh"><h2 tabindex="-1">Local LLM</h2><p>The model that plans your jobs and writes cards. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
       {#if noModel}
         <div class="banner setup" role="status">
           <Icon name="alert" />
@@ -324,8 +352,8 @@
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Cards</h2><p>Short notes about each workflow and LoRA that the planner reads.</p></div>
+    <section class="stack" id="set-cards">
+      <div class="gh"><h2 tabindex="-1">Cards</h2><p>Short notes about each workflow and LoRA that the planner reads.</p></div>
       <div class="card">
         <SettingRow label="Planner may use draft cards" id="s-draft" changed={isNew('allow_draft_cards')} error={err('allow_draft_cards')}
           hint={d.allow_draft_cards ? 'Drafts are used too.' : 'Approved cards only.'}
@@ -333,15 +361,15 @@
           <button class="switch" id="s-draft" role="switch" aria-checked={d.allow_draft_cards} aria-label="Planner may use draft cards" onclick={() => (d.allow_draft_cards = !d.allow_draft_cards)}></button>
         </SettingRow>
         <SettingRow label="Civitai token" id="s-civ"
+          hint={server.civitai_token_found ? '' : "Optional. Without it, LoRA cards are built from the file's own metadata. To use it, set CIVITAI_API_TOKEN in your Windows environment and restart the app."}
           tip="Lets the Library look up your LoRAs on Civitai by file hash to fill in trigger words and descriptions. It lives in the CIVITAI_API_TOKEN environment variable. The app never shows or stores it.">
-          <span class="found" id="s-civ"><span class="dot" class:off={!server.civitai_token_found}></span>{server.civitai_token_found ? 'Found' : 'Not found'}</span>
-          {#if !server.civitai_token_found}<p class="hint">Set CIVITAI_API_TOKEN in your Windows environment and restart the app. Without it, LoRA cards are built from the file's own metadata.</p>{/if}
+          <span class="found" id="s-civ"><span class="dot" class:wait={!server.civitai_token_found}></span>{server.civitai_token_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Wildcards</h2><p>Lists of ideas you imported in the Library. How the planner uses them when it writes prompts.</p></div>
+    <section class="stack" id="set-wildcards">
+      <div class="gh"><h2 tabindex="-1">Wildcards</h2><p>Lists of ideas you imported in the Library. How the planner uses them when it writes prompts.</p></div>
       <div class="card">
         <SettingRow label="Offer wildcard ideas to the planner" id="s-wc" changed={isNew('wildcards_enabled')} error={err('wildcards_enabled')}
           hint={d.wildcards_enabled ? 'Ideas are offered.' : 'Off. Typing __list-name__ into a request still works.'}
@@ -359,12 +387,13 @@
           <button class="switch" id="s-emb" role="switch" aria-checked={d.embeddings_enabled} aria-label="Search by meaning" onclick={() => (d.embeddings_enabled = !d.embeddings_enabled)}></button>
         </SettingRow>
         <SettingRow label="Reranking model" id="s-rr"
+          hint={!server.reranker_enabled || !server.reranker_model_found ? 'Optional. The search by meaning is used on its own.' : ''}
           tip="An optional second small model (CPU only) that reads your request together with the best matches of the search by meaning and puts them in better order. It is not shipped with the app: put its file in the models folder, at the path set under [reranker] in config/app.toml, and set enabled = true there. Off by default: the search by meaning works on its own.">
-          <span class="found" id="s-rr"><span class="dot" class:off={!server.reranker_enabled || !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
-          {#if !server.reranker_enabled || !server.reranker_model_found}<p class="hint">Optional. The search by meaning is used on its own.</p>{/if}
+          <!-- amber only when you switched it on and its file is missing; off is a choice -->
+          <span class="found" id="s-rr"><span class="dot" class:wait={!server.reranker_enabled} class:off={server.reranker_enabled && !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
         <SettingRow label="Lists per prompt" id="s-wcl" changed={isNew('wildcards_ideas_per_prompt')} error={err('wildcards_ideas_per_prompt')}
-          tip="How many different lists the ideas for one prompt come from: the lists that match your request best, then open slots like the setting, camera shot, outfit or pose. 0 offers none.">
+          tip="How many different lists the ideas for one prompt come from: the lists that match your request best, then open slots like the setting, camera, outfit or pose. 0 offers none.">
           <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} style="width:110px" />
         </SettingRow>
         <SettingRow label="Ideas per list" id="s-wce" changed={isNew('wildcards_entries_per_list')} error={err('wildcards_entries_per_list')}
@@ -375,8 +404,8 @@
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>AI agents (MCP)</h2>
+    <section class="stack" id="set-agents">
+      <div class="gh"><h2 tabindex="-1">AI agents (MCP)</h2>
         <p>MCP is a standard way for AI agents to use other programs. Connect an agent and it can plan and generate images, edit pictures, manage the queue, and change settings and cards.</p></div>
       <div class="card">
         <SettingRow label="Address" id="s-mcp-url"
@@ -395,21 +424,22 @@
       <p class="limits">Agents can only connect from this computer, and the app has to be running. They can't delete anything, import workflows, download models, or change the settings that decide which programs run or where ComfyUI is.</p>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Set when the app starts</h2>
+    <section class="stack" id="set-startup">
+      <div class="gh"><h2 tabindex="-1">Set when the app starts</h2>
         <p>These are tied to how the app is launched, so they can't be edited here. Change them in config/app.toml and restart. <InfoTip text="The launcher opens the app on this address and keeps your data in this folder. Changing them live would leave windows and files pointing at the old place." label="Why can't I edit these?" /></p></div>
       <dl class="dl cfg">
         {#each launch as [k, v]}<dt>{k}</dt><dd class="mono">{v}</dd>{/each}
       </dl>
     </section>
 
-    <section class="stack" id="about">
-      <div class="gh"><h2>About</h2>
+    <section class="stack" id="set-about">
+      <div class="gh"><h2 tabindex="-1">About</h2>
         <p>To update, download the new installer and run it. Your settings and data are kept.</p></div>
       <dl class="dl cfg">
         <dt>Application</dt><dd>Comfy Planner</dd>
         <dt>Version</dt><dd class="mono" data-testid="app-version">{server.version}</dd>
         {#if server.project_url}<dt>Project page</dt><dd><a href={server.project_url} target="_blank" rel="noopener noreferrer">{server.project_url.replace('https://', '')}</a></dd>{/if}
+        <dt>Settings file</dt><dd><span class="mono">{server.config_file ?? 'config/app.toml'}</span><span class="aside">Saved changes are written here, with its comments kept.</span></dd>
       </dl>
       <div class="card">
         <SettingRow label="Updates" id="s-upd"
@@ -434,6 +464,7 @@
       </div>
       <p class="limits">First start on this computer, or something not working? <a href="#/setup">Run setup again</a>.</p>
     </section>
+    </div>
   {/if}
 
   {#if dirty.length || bad.length}
@@ -451,10 +482,24 @@
 </main>
 
 <style>
-  .note { color: var(--muted); max-width: 64ch; margin-top: -12px; }
-  .note .mono { color: var(--text-soft); overflow-wrap: anywhere; }
+  .page.settings { max-width: 860px; }
+  .sheet-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; min-width: 0; }
+  .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 60px); }
+  .note { color: var(--muted); max-width: 64ch; }
+  .parts { position: sticky; top: var(--stick-top, 0px); z-index: 25; display: flex; flex-wrap: wrap; gap: 2px; margin: -14px 0; padding: 8px 0; background: var(--bg); }
+  .parts button { height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--muted); font-size: 13px; text-align: left; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+  .parts button:hover, .parts button[aria-current] { background: var(--raised); color: var(--text); }
+  @media (min-width: 1200px) {
+    .page.settings { max-width: 1072px; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 32px; }
+    .page.settings > .head { grid-column: 1 / -1; }
+    .parts { grid-column: 2; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-self: start; top: calc(var(--stick-top, 0px) + 32px); margin: 0; padding: 0; }
+    .sheet-col { grid-column: 1; grid-row: 2; }
+    .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 32px); }
+    .savebar, .page.settings > .skeleton { grid-column: 1; }
+  }
+  .aside { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
   .gh { display: grid; gap: 3px; }
-  .gh h2 { font-size: 15px; font-weight: 600; }
+  .gh h2 { justify-self: start; font-size: 15px; font-weight: 600; } /* its focus ring (from the section list) fits the words */
   .gh p { color: var(--muted); font-size: 13px; max-width: 64ch; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .card.inset { margin: 2px 0 4px; }
@@ -462,7 +507,7 @@
   .steps li::marker { color: var(--muted); }
   .banner .tx .steps .mono { display: inline; color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; }
   .banner.setup { align-items: flex-start; }
-  .banner.setup > svg.i { margin-top: 2px; }
+  .banner.setup > :global(svg.i) { margin-top: 2px; }
   .banner.setup .tx { flex: 1 1 320px; }
   .setup.quiet { display: grid; justify-items: start; gap: 12px; padding: 4px 16px 16px; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .more { width: fit-content; }
