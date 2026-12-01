@@ -105,7 +105,7 @@
       let last
       for (const source of data.sources) last = await api.importWildcards(source)
       data = last
-      toast('Imported again. Your on/off and role settings are kept.')
+      toast('Re-imported. Your on/off and role settings are kept.')
     } catch (e) {
       toastError(e)
     } finally {
@@ -164,7 +164,7 @@
       <div>
         <div class="composer" style="gap:8px">
           <h3>Import a wildcard folder</h3>
-          {@render form()}
+          {@render form(false)}
         </div>
       </div>
     </div>
@@ -174,7 +174,7 @@
         <div class="glyph"><Icon name="book" /></div>
         <h3>No wildcards yet</h3>
         <p>Import your Forge “Dynamic Prompts” wildcard folder. The app copies the lists and never changes your originals.</p>
-        <div class="wc-empty-form">{@render form()}</div>
+        <div class="wc-empty-form">{@render form(true)}</div>
       </div>
     {:else}
       <div class="wc-folders">
@@ -243,10 +243,11 @@
   <DeleteDialog kind="wildcard" target={deleting} name={deleting} ondone={deleted} onclose={() => (deleting = null)} />
 {/if}
 
-{#snippet form()}
+<!-- primary: with no list yet the form is the page's next step; in the folded panel its button is a plain one -->
+{#snippet form(primary)}
   <div class="wc-form">
     <input class="field mono" bind:value={path} aria-label="Wildcard folder" spellcheck="false" placeholder="Folder with your wildcard .txt files" onkeydown={(e) => e.key === 'Enter' && path.trim() && !busy && doImport(path)} />
-    <button class="btn primary" onclick={() => doImport(path)} disabled={busy || !path.trim()}>
+    <button class="btn" class:primary onclick={() => doImport(path)} disabled={busy || !path.trim()}>
       {#if busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}<Icon name="import" />Import{/if}
     </button>
   </div>

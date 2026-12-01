@@ -318,7 +318,7 @@
       <span class="keys">Ctrl+Enter</span>
     {/if}
     <button type="button" class="btn" class:primary onclick={submit} disabled={!canPlan}>
-      <Icon name="spark" />{planning ? 'Queue plan' : 'Plan'}
+      <Icon name="spark" />{planning ? 'Plan next' : 'Plan'}
     </button>
     <InfoTip title="Plan" text="The local LLM splits your request into jobs on the workflow you chose, picks LoRAs and settings for each, writes a different prompt per image, and says why. Nothing runs until you press Run. You can plan another request while one is running: it waits in line and is planned next. Ask for as many images as you like: 100 different scenes are planned one by one, each on its own, which takes a while. To keep two things apart, put --- between them (inline or on its own line); each part is planned as a request of its own. For something that applies to all of them, write it first and end it with ===, for example: for all the images use the ink LoRA === a knight --- a cabin --- 5 dragons. Type @ to pick a LoRA by name: a LoRA named that way is always used, at its recommended weight, on the images the text applies to." label="About planning" />
   </div>

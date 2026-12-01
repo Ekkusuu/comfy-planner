@@ -198,11 +198,11 @@
     const skipped = skippedBefore + ready.length - queued
     if (queued) toast(`${queued} ${queued === 1 ? 'job' : 'jobs'} queued${skipped ? `, ${skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
   }
-  async function removeBatch(batch) {
+  async function deleteBatch(batch) {
     try {
       const r = await api.deleteBatch(batch.id)
       await refreshJobs()
-      toast(`${r.deleted} ${r.deleted === 1 ? 'card' : 'cards'} removed`)
+      toast(`${r.deleted} ${r.deleted === 1 ? 'job' : 'jobs'} deleted`)
     } catch (e) {
       toastError(e)
       refreshJobs()
@@ -266,7 +266,7 @@
   }
   /** The jobs a plan made or planned that are cards here. */
   const cardsOf = (p) => drafts.filter((j) => p.job_ids?.includes(j.id))
-  /** What "Try again" does after a failed plan, or null when it can't be repeated from here. Cards the plan left unplanned are
+  /** What "Retry" does after a failed plan, or null when it can't be repeated from here. Cards the plan left unplanned are
    *  planned again; a request that made no cards is sent again. */
   function retryOf(p) {
     const unplanned = cardsOf(p).filter((j) => j.status === 'draft')
@@ -388,7 +388,7 @@
         {/if}
         <button class="btn" id="add-job" onclick={() => (adding ? (adding = false) : openPanel())} aria-expanded={adding}><Icon name={adding ? 'x' : 'plus'} />{adding ? 'Close' : 'Add job by hand'}</button>
         {#if total > 0}
-          <button class="btn primary" onclick={runAll} disabled={running}><Icon name="play" />Run {total} {total === 1 ? 'image' : 'images'}</button>
+          <button class="btn primary" onclick={runAll} disabled={running}><Icon name="play" />Run all ({total} {total === 1 ? 'image' : 'images'})</button>
         {/if}
       </div>
     {/if}
@@ -437,7 +437,7 @@
           {#if card.batch}
             {@const planId = planOf(card)}
             <div class="card-slot" out:leave>
-              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} onremoveall={removeBatch}
+              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} ondeleteall={deleteBatch}
                 onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
             </div>
           {:else}

@@ -161,7 +161,7 @@
     scanning = true
     try {
       await refreshLoras(true)
-      toast('Looked at the LoRA folders again')
+      toast('LoRA folders rescanned')
     } catch (e) {
       toastError(e)
     } finally {
@@ -198,7 +198,7 @@
       <button class="btn" onclick={buildMissing} disabled={queuing} title="Write draft cards for the LoRAs that have none"><Icon name="spark" />Build {loraMissing.length} missing {loraMissing.length === 1 ? 'card' : 'cards'}</button>
     {/if}
     {#if entries.length}
-      <button class="btn" onclick={toggleSelecting} aria-pressed={selecting} class:primary={selecting} title="Choose several LoRAs to tag them together"><Icon name="check" />{selecting ? 'Done' : 'Select'}</button>
+      <button class="btn" onclick={toggleSelecting} aria-pressed={selecting} title="Choose several LoRAs to tag them together">{selecting ? 'Done' : 'Select'}</button>
     {/if}
     <button class="btn" onclick={rescan} disabled={scanning} title="Look at the LoRA folders again for new, changed and removed files">
       <span class:spin={scanning} style="display:grid"><Icon name="retry" /></span>Rescan
