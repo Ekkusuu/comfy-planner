@@ -13,7 +13,7 @@
   import PlanStatus from '../PlanStatus.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, upsertJob, removeJob, getWorkflow, refreshJobs, refreshPlans, prefill, runningJobs, queuedJobs, activePlans, isActivePlan, blockingIssues, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, upsertJob, removeJob, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave } from '../motion.js'
 
   const drafts = $derived(live.jobs.filter((j) => j.status === 'ready' || j.status === 'draft' || j.status === 'planning'))
@@ -78,7 +78,7 @@
     f.seed = auto(d.seed ?? Math.floor(Math.random() * 1e12))
     f.loras = auto((d.loras ?? []).filter((l) => l.name).map((l) => ({ name: l.name, weight: l.weight ?? 1 })), 'the workflow’s own LoRA')
     // a new job starts from the card's quality tags, never from the sample prompt saved in the workflow
-    const prefix = live.workflowCards.find((c) => c.key === wf.id)?.quality_prefix ?? ''
+    const prefix = qualityPrefix(wf.id)
     f.prompts = auto(Array(n).fill(prefix ? `${prefix}, ` : ''))
     if (input?.length) f.input_images = { value: input, source: 'locked', reason: 'set by hand' }
     return f
@@ -145,8 +145,7 @@
   })
 
   // ----- run -----
-  const complete = (j) => (j.fields.prompts?.value ?? []).every((p) => p.trim())
-  const canRun = (j) => j.status === 'ready' && !blockingIssues(j).length && complete(j)
+  const canRun = (j) => j.status === 'ready' && !blockingIssues(j).length && unwrittenAt(j) < 0
   const runnableDrafts = $derived(drafts.filter(canRun))
   const total = $derived(runnableDrafts.reduce((n, j) => n + j.count, 0))
   let running = $state(false)
@@ -164,15 +163,23 @@
       running = false
     }
   }
-  async function runBatch(batch) {
-    try {
-      const r = await api.queueBatch(batch.id)
-      await refreshJobs()
-      toast(`${r.queued} ${r.queued === 1 ? 'job' : 'jobs'} queued${r.skipped ? `, ${r.skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
-    } catch (e) {
-      toastError(e)
-      refreshJobs()
+  /** Run all of a batch: only the jobs the card counted as ready go to the queue (the others still need a prompt or a fix). */
+  async function runBatch(batch, ready) {
+    const skippedBefore = batch.jobs.length - ready.length
+    let queued = 0
+    let failed
+    for (const j of ready) {
+      try {
+        upsertJob(await api.queueJob(j.id))
+        queued++
+      } catch (e) {
+        failed = e
+      }
     }
+    if (failed) toastError(failed)
+    await refreshJobs()
+    const skipped = skippedBefore + ready.length - queued
+    if (queued) toast(`${queued} ${queued === 1 ? 'job' : 'jobs'} queued${skipped ? `, ${skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
   }
   async function removeBatch(batch) {
     try {

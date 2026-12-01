@@ -5,9 +5,11 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { autogrow, clamped } from './motion.js'
+  import { isUnwritten } from './store.svelte.js'
 
   // onchange(prompts, locks): you edited a prompt. onlock(index, locked): you toggled one padlock.
-  let { prompts, locks, items = [], onchange, onlock } = $props()
+  // prefix: the workflow's quality tags; a prompt holding nothing else is still to be written.
+  let { prompts, locks, items = [], prefix = '', onchange, onlock } = $props()
 
   let editing = $state(-1)
   let draft = $state('')
@@ -26,7 +28,7 @@
   const tagLine = (recs) => recs.map((r) => (r.from && r.to ? `\`${r.from}\` → \`${r.to}\`` : r.to ? `added \`${r.to}\`` : r.from ? `removed \`${r.from}\`` : r.why)).join(', ')
   const tagWhy = (recs) => recs.map((r) => r.why).filter(Boolean).join('\n')
 
-  const hidden = (i) => cut[i] && !whole[i] // there is more to read than is showing
+  const hidden = (i) => cut[i] && !whole[i] && !isUnwritten(prompts[i], prefix) // there is more to read than is showing
   function startEdit(i) {
     editing = i
     draft = original = prompts[i]
@@ -70,9 +72,9 @@
           <textarea rows="1" aria-label="Prompt {i + 1}" aria-describedby="prompt-keys" bind:value={draft} use:autogrow use:focusEnd onblur={commit} onkeydown={key}></textarea>
           <span class="keys" id="prompt-keys">Enter saves and locks · Esc cancels</span>
         {:else}
-          <button class="t" class:blank={!text.trim()} class:all={whole[i]} data-prompt={i} use:clamped={{ text, report: (v) => (cut[i] = v) }}
+          <button class="t" class:blank={isUnwritten(text, prefix)} class:all={whole[i]} data-prompt={i} use:clamped={{ text, report: (v) => (cut[i] = v) }}
             aria-expanded={hidden(i) ? false : undefined} title={hidden(i) ? 'Show the whole prompt' : 'Edit this prompt'}
-            onclick={() => (hidden(i) ? (whole[i] = true) : startEdit(i))}>{text.trim() ? text : 'Write a prompt'}</button>
+            onclick={() => (hidden(i) ? (whole[i] = true) : startEdit(i))}>{#if isUnwritten(text, prefix)}{#if text.trim()}<span class="pre">{text.trim()}</span>{' '}{/if}<span class="ph">Write a prompt</span>{:else}{text}{/if}</button>
           {#if whole[i]}<button class="less" onclick={() => { whole[i] = false; back(i) }}>Show less</button>{/if}
         {/if}
         {#if items[i]?.reason}<span class="r">{items[i].reason}</span>{/if}
