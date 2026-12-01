@@ -2,10 +2,13 @@
 
 Nothing here runs unless the user asks (the "Check for updates" button) or has turned on `check_updates_at_start`. The request
 is one anonymous GET of the repository's latest release; it carries no personal data. The answer is kept in memory for an
-hour so repeated clicks don't hit GitHub's rate limit. Errors are never kept, so the next click tries again."""
+hour so repeated clicks don't hit GitHub's rate limit. Errors are never kept, so the next click tries again.
+
+"Update now" (app/self_update.py) asks one more such question: the release behind the offered version, for its files."""
 import re
 import time
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 import httpx
 
@@ -44,7 +47,7 @@ class UpdateChecker:
         self._cache: dict[str, tuple[float, dict]] = {}   # repo -> (time stored, the release facts)
 
     async def check(self, repo: str, current: str) -> dict:
-        """{current, latest, newer, url, notes, checked_at} or {current, error}. Never raises."""
+        """{current, latest, tag, newer, url, notes, checked_at} or {current, error}. Never raises."""
         repo = (repo or "").strip()
         if not repo:
             return {"current": current, "error": "Update checking is turned off (update_repo is empty in config/app.toml)."}
@@ -58,34 +61,48 @@ class UpdateChecker:
             if "error" in release:
                 return {"current": current, "error": release["error"]}
             self._cache[repo] = (time.monotonic(), release)
-        return {"current": current, "latest": release["latest"], "newer": release["offered"] and is_newer(release["latest"], current),
+        return {"current": current, "latest": release["latest"], "tag": release["tag"], "newer": release["offered"] and is_newer(release["latest"], current),
                 "url": release["url"], "notes": release["notes"], "checked_at": release["checked_at"]}
 
-    async def _fetch(self, repo: str) -> dict:
+    async def release(self, repo: str, tag: str) -> tuple[dict, str]:
+        """The release behind `tag` as GitHub describes it, with its files: (answer, "") or ({}, what went wrong). It is asked
+        when an update starts and never kept. `repo` must already have passed check()."""
+        return await self._get(repo, f"tags/{quote(tag, safe='')}", f"The release {tag[:40]} is no longer on GitHub.")
+
+    async def _get(self, repo: str, route: str, missing: str) -> tuple[dict, str]:
+        """GET one release of the repository: (GitHub's answer, "") or ({}, what went wrong in plain words)."""
         try:
             async with httpx.AsyncClient(transport=self._transport, timeout=TIMEOUT,
                                          headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}) as client:
-                res = await client.get(f"https://api.github.com/repos/{repo}/releases/latest")
+                res = await client.get(f"https://api.github.com/repos/{repo}/releases/{route}")
         except httpx.TimeoutException:
-            return {"error": "GitHub did not answer in time. Try again later."}
+            return {}, "GitHub did not answer in time. Try again later."
         except httpx.HTTPError:
-            return {"error": "Couldn't reach GitHub. Check your internet connection."}
+            return {}, "Couldn't reach GitHub. Check your internet connection."
         if res.status_code == 404:
-            return {"error": f"No release was found for {repo}: the repository doesn't exist yet, or it has no published release."}
+            return {}, missing
         if res.status_code in (403, 429):
-            return {"error": "GitHub is limiting requests from this connection right now. Try again in a while."}
+            return {}, "GitHub is limiting requests from this connection right now. Try again in a while."
         if res.status_code != 200:
-            return {"error": f"GitHub answered with an error ({res.status_code}). Try again later."}
+            return {}, f"GitHub answered with an error ({res.status_code}). Try again later."
         try:
             data = res.json()
-            tag = str(data["tag_name"])
-        except (ValueError, KeyError, TypeError):
-            return {"error": "GitHub's answer was not understood."}
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or "tag_name" not in data:
+            return {}, "GitHub's answer was not understood."
+        return data, ""
+
+    async def _fetch(self, repo: str) -> dict:
+        data, error = await self._get(repo, "latest", f"No release was found for {repo}: the repository doesn't exist yet, or it has no published release.")
+        if error:
+            return {"error": error}
+        tag = str(data["tag_name"])
         if parse_version(tag) is None:
             return {"error": f"The latest release is called '{tag[:40]}', which is not a version number."}
         url = str(data.get("html_url") or "")
         if not url.startswith("https://github.com/"):       # only ever link to GitHub itself
             url = f"{project_url(repo)}/releases"
         # a draft or pre-release is shown but never counted as newer (GitHub's "latest" route doesn't return them anyway)
-        return {"latest": tag.lstrip("v"), "offered": not (data.get("draft") or data.get("prerelease")), "url": url, "notes": str(data.get("body") or "")[:NOTES_CHARS].strip(),
+        return {"latest": tag.lstrip("v"), "tag": tag, "offered": not (data.get("draft") or data.get("prerelease")), "url": url, "notes": str(data.get("body") or "")[:NOTES_CHARS].strip(),
                 "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}

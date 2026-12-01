@@ -8,6 +8,7 @@ import hashlib
 import os
 import zipfile
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -27,6 +28,10 @@ USER_AGENT = "ComfyPlanner-setup/1.0"
 
 class DownloadError(Exception):
     """Something went wrong; the message is plain words for the person using the app."""
+
+
+class ChecksumError(DownloadError):
+    """The file arrived, but it is not the expected one (its size or SHA-256 is wrong). It has been deleted."""
 
 
 class Cancelled(Exception):
@@ -80,28 +85,47 @@ class Downloader:
             await self._transfer(asset, part, have, on_progress, cancel)
         if part.stat().st_size != asset.size or await asyncio.to_thread(sha256_file, part) != asset.sha256:
             part.unlink(missing_ok=True)
-            raise DownloadError(f"{asset.name} did not arrive intact (its checksum is wrong), so it was deleted. Try again.")
+            raise ChecksumError(f"{asset.name} did not arrive intact (its checksum is wrong), so it was deleted. Try again.")
         os.replace(part, final)
         return final
 
-    async def _transfer(self, asset: Asset, part: Path, have: int, on_progress, cancel: asyncio.Event):
-        timeout = httpx.Timeout(30, read=60)
+    async def read(self, url: str, limit: int) -> bytes:
+        """The bytes of a small file (a checksum), never more than `limit` of them. Nothing is written to disk."""
+        data = b""
         try:
-            async with httpx.AsyncClient(transport=self.transport, follow_redirects=False, timeout=timeout) as client:
-                url = asset.url
-                for hop in range(MAX_REDIRECTS + 1):
-                    if not self.allow(url, hop == 0):
-                        raise DownloadError(f"Refused to download from {urlsplit(url).hostname or 'an unknown address'}: it is not one of the allowed download sites.")
-                    headers = {"User-Agent": USER_AGENT, **({"Range": f"bytes={have}-"} if have else {})}
-                    async with client.stream("GET", url, headers=headers) as res:
-                        if res.status_code in (301, 302, 303, 307, 308) and res.headers.get("location"):
-                            url = urljoin(url, res.headers["location"])
-                            continue
-                        await self._save(asset, part, have, res, on_progress, cancel)
-                        return
-                raise DownloadError("The download site sent the request around in circles.")
+            async with self._open(url) as res:
+                if res.status_code != 200:
+                    raise DownloadError(f"The download site answered {res.status_code} {res.reason_phrase or ''}".strip() + ". Try again later.")
+                async for chunk in res.aiter_bytes():
+                    data += chunk
+                    if len(data) > limit:
+                        raise DownloadError("A file from the download site is far bigger than expected, so it was not read.")
+        except httpx.HTTPError as e:
+            raise DownloadError(f"The connection to the download site was lost ({type(e).__name__}).") from e
+        return data
+
+    async def _transfer(self, asset: Asset, part: Path, have: int, on_progress, cancel: asyncio.Event):
+        try:
+            async with self._open(asset.url, {"Range": f"bytes={have}-"} if have else {}) as res:
+                await self._save(asset, part, have, res, on_progress, cancel)
         except httpx.HTTPError as e:
             raise DownloadError(f"The connection to the download site was lost ({type(e).__name__}). Press Retry to continue where it stopped.") from e
+
+    @asynccontextmanager
+    async def _open(self, url: str, headers: dict | None = None):
+        """GET `url`, following redirects by hand so that every hop is checked. Yields the last answer, its body unread."""
+        headers = {"User-Agent": USER_AGENT, **(headers or {})}
+        async with httpx.AsyncClient(transport=self.transport, follow_redirects=False, timeout=httpx.Timeout(30, read=60)) as client:
+            for hop in range(MAX_REDIRECTS + 1):
+                if not self.allow(url, hop == 0):
+                    raise DownloadError(f"Refused to download from {urlsplit(url).hostname or 'an unknown address'}: it is not one of the allowed download sites.")
+                async with client.stream("GET", url, headers=headers) as res:
+                    if res.status_code in (301, 302, 303, 307, 308) and res.headers.get("location"):
+                        url = urljoin(url, res.headers["location"])
+                        continue
+                    yield res
+                    return
+            raise DownloadError("The download site sent the request around in circles.")
 
     async def _save(self, asset: Asset, part: Path, have: int, res: httpx.Response, on_progress, cancel: asyncio.Event):
         if res.status_code == 206:
