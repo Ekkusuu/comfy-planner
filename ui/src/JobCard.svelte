@@ -350,7 +350,7 @@
                 <div class="row">
                   <span class="seg" role="radiogroup" aria-label="Seed strategy">
                     {#each [['random', 'Random'], ['fixed', 'Fixed'], ['increment', 'Increment']] as [k, l]}
-                      <button role="radio" aria-checked={strategy === k} onclick={() => setField('seed_strategy', k)}>{l}</button>
+                      <button role="radio" aria-checked={strategy === k} onclick={() => k !== strategy && setField('seed_strategy', k)}>{l}</button>
                     {/each}
                   </span>
                   {#if strategy !== 'random'}
