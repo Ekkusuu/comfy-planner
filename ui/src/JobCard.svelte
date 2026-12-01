@@ -194,7 +194,7 @@
         {#if menuOpen}
           <div class="menu" role="menu" transition:pop>
             <button role="menuitem" onclick={() => { menuOpen = false; onduplicate(job) }}><Icon name="copy" />Duplicate</button>
-            <button role="menuitem" class="danger" onclick={() => { menuOpen = false; onremove(job) }}><Icon name="trash" />Delete</button>
+            <button role="menuitem" class="danger" onclick={(e) => { menuOpen = false; onremove(job, e.detail === 0) }}><Icon name="trash" />Delete</button>
           </div>
         {/if}
       </div>

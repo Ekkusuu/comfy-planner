@@ -1,7 +1,10 @@
 <script>
   // A batch in the queue: the jobs one request made, as one collapsible row with done/total progress.
   // Used on Queue (full) and in Plan's side queue. Expanding lists its jobs; the actions apply to the whole batch.
+  // Cancelling asks first while an image is being made or more than one is still to come.
+  import { tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import CancelQuestion from './CancelQuestion.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
   import { live, batchThumb, imageTotals, workflowTitle, jobTitle, clip } from './store.svelte.js'
@@ -16,6 +19,23 @@
   const failed = $derived(jobs.filter((j) => j.status === 'failed').length)
   const stopped = $derived(jobs.filter((j) => j.status === 'cancelled').length)
   const totals = $derived(imageTotals(jobs))
+
+  const left = $derived(imageTotals(jobs.filter((j) => j.status === 'queued' || j.status === 'running')))
+  const costly = $derived(running || (waiting && left.total - left.done > 1))
+  let asking = $state(false)
+  let cancelBtn = $state()
+  function pressCancel() {
+    if (costly) asking = true
+    else oncancel(batch)
+  }
+  async function keepIt() {
+    asking = false
+    await tick()
+    cancelBtn?.focus()
+  }
+  $effect(() => {
+    if (!costly) asking = false // it finished while the question was open
+  })
   const partial = $derived.by(() => {
     const j = jobs.find((x) => x.status === 'running')
     return j ? (live.progress[j.id]?.frac ?? 0) : 0
@@ -82,9 +102,13 @@
       <button class="icon-btn" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(batch) }}><Icon name="x" /></button>
     {/if}
     {#if active && oncancel}
-      <button class="icon-btn" aria-label="Cancel the rest of the batch" title="Cancel the rest" onclick={(e) => { e.stopPropagation(); oncancel(batch) }}><Icon name="x" /></button>
+      <button class="icon-btn danger" bind:this={cancelBtn} aria-label="Cancel the rest of the batch" title="Cancel the rest of the batch" aria-expanded={costly ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name="stop" /></button>
     {/if}
   </div>
+  {#if asking && costly}
+    <CancelQuestion question={totals.done ? 'Cancel the rest?' : 'Cancel this batch?'} keep={running ? 'Keep running' : 'Keep queued'} yes="Cancel batch"
+      onkeep={keepIt} onyes={() => { asking = false; oncancel(batch) }} />
+  {/if}
   {#if open}
     <ul class="bx-jobs">
       {#each jobs as job (job.id)}
