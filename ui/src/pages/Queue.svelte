@@ -6,7 +6,7 @@
   import QueueRow from '../QueueRow.svelte'
   import BatchRow from '../BatchRow.svelte'
   import { api } from '../api.js'
-  import { live, go, toastError, upsertJob, refreshJobs, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, upsertJob, refreshJobs, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
 
   // Rows: a single job, or one row for the jobs of a batch (a request that gave several jobs). A batch sits in the section its
   // state belongs to: running if any job runs, queued if any waits, otherwise done (all done) or failed/cancelled.
@@ -42,6 +42,32 @@
       if (e.batch) { await api.clearBatch(e.id); await refreshJobs() } else upsertJob(await api.clearJob(e.job.id))
     } catch (err) { toastError(err) }
   }
+
+  // ----- the section heads: clear every done row, retry every job that failed (cancelled ones were your choice) -----
+  const failedJobs = $derived(problems.flatMap(jobsOf).filter((j) => j.status === 'failed'))
+  const countJobs = (n) => `${n} ${n === 1 ? 'job' : 'jobs'}`
+  let sweeping = $state(false)
+  async function sweep(items, act, said) {
+    sweeping = true
+    let done = 0
+    try {
+      for (const item of items) {
+        await act(item)
+        done++
+      }
+      toast(said)
+    } catch (err) {
+      toastError(err)
+    }
+    await refreshJobs()
+    sweeping = false
+    await tick()
+    // the section, and the button pressed, may be gone: go on from the first thing left to press
+    if (done && document.activeElement === document.body) document.querySelector('main button:not(:disabled), main a.btn')?.focus()
+  }
+  const clearDone = () => sweep([...done], (e) => (e.batch ? api.clearBatch(e.id) : api.clearJob(e.job.id)),
+    `${countJobs(done.flatMap(jobsOf).length)} cleared. The images stay in the Gallery.`)
+  const retryFailed = () => sweep([...failedJobs], (j) => api.retryJob(j.id, 'failed'), `${countJobs(failedJobs.length)} back in the queue`)
 
   // ----- reorder queued rows: arrows or drag. A batch moves with all of its queued jobs. -----
   const queuedIds = (e) => jobsOf(e).filter((j) => j.status === 'queued').map((j) => j.id)
@@ -176,7 +202,11 @@
 
     {#if done.length}
       <section class="q-full">
-        <div class="section-head"><h2>Done</h2><span class="n">{done.length}</span><InfoTip text="X clears a job or a whole batch from this list. Its images stay in the Gallery." label="About clearing done jobs" /></div>
+        <div class="section-head">
+          <h2>Done</h2><span class="n">{done.length}</span><InfoTip text="X clears one job or batch from this list, Clear done clears all of these. Images stay in the Gallery." label="About clearing done jobs" />
+          <span class="spacer"></span>
+          <button class="btn sm" onclick={clearDone} disabled={sweeping}><Icon name="x" />Clear done</button>
+        </div>
         {#each done as entry (entry.key)}
           {#if entry.batch}
             <BatchRow batch={entry} full onclear={clear} onopen={openInGallery} />
@@ -189,7 +219,13 @@
 
     {#if problems.length}
       <section class="q-full">
-        <div class="section-head"><h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that failed. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" /></div>
+        <div class="section-head">
+          <h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that are missing. Retry all failed does that for every failed job and leaves the cancelled ones. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" />
+          <span class="spacer"></span>
+          {#if failedJobs.length}
+            <button class="btn sm" onclick={retryFailed} disabled={sweeping}><Icon name="retry" />Retry all failed</button>
+          {/if}
+        </div>
         {#each problems as entry (entry.key)}
           {#if entry.batch}
             <BatchRow batch={entry} full onretry={retry} onclear={clear} onopen={openInGallery} />
