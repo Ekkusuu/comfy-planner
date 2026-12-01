@@ -639,6 +639,7 @@ def _check_against_object_info(fields: dict, oi: dict):
         if value is not None and options and value not in options:
             raise JobError(f"{name} '{value}' is not available in ComfyUI.")
     lora_options = oi.get("LoraLoaderModelOnly", {}).get("input", {}).get("required", {}).get("lora_name", [[]])[0]
+    known = {n.replace("\\", "/") for n in lora_options}      # either slash: the worker sends ComfyUI's spelling (graph.as_listed)
     for lora in fields["loras"]["value"]:
-        if lora_options and lora["name"] not in lora_options:
+        if lora_options and lora["name"].replace("\\", "/") not in known:
             raise JobError(f"LoRA '{lora['name']}' not found in ComfyUI's loras folder.")

@@ -28,6 +28,13 @@ def replace_links(graph: dict, old: list, new):
                 node["inputs"][name] = new
 
 
+def as_listed(loras: list[dict], listed: list[str]) -> list[dict]:
+    """The recipe's LoRAs under the names ComfyUI lists. The app names LoRA files with forward slashes; ComfyUI on Windows
+    lists one in a subfolder with backslashes, and takes no other spelling."""
+    spelled = {n.replace("\\", "/"): n for n in listed}
+    return [{**lora, "name": spelled.get(lora["name"].replace("\\", "/"), lora["name"])} for lora in loras]
+
+
 def remove_lora_loaders(graph: dict, loader_ids: list[str]):
     """Delete existing LoRA loaders, reconnecting their consumers to what fed them."""
     for nid in loader_ids:

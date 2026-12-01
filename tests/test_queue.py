@@ -141,6 +141,16 @@ async def test_jobs_run_in_queue_order(store, worker, tagwf):
     assert [g["41"]["inputs"]["seed"] for g in worker.comfy.graphs] == [2, 1]
 
 
+async def test_a_lora_in_a_subfolder_is_sent_under_comfys_own_name(store, worker, tagwf, comfy, oi):
+    listed = {"LoraLoaderModelOnly": {"input": {"required": {"lora_name": [["style\\ink.safetensors"]]}}}}
+    comfy.oi = {**oi, **listed}
+    job = store.create_job(tagwf["id"], 1, {"prompts": [PROMPT], "loras": [{"name": "style/ink.safetensors", "weight": 0.8}]},
+                           queue=True, object_info=comfy.oi)      # either slash is the same file
+    await run_until_idle(worker)
+    assert comfy.graphs[0]["lora_1"]["inputs"]["lora_name"] == "style\\ink.safetensors"
+    assert store.get_job(job["id"])["images"][0]["recipe"]["loras"][0]["name"] == "style/ink.safetensors"    # ours stays as it was
+
+
 async def test_cancel_queued_job(store, worker, tagwf):
     job = make_job(store, tagwf["id"], count=2, queue=True)
     cancelled = await worker.cancel_job(job["id"])
