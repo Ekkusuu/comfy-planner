@@ -110,9 +110,9 @@
   const num = (v) => (v == null ? 'default' : String(v))
   const loraName = (n) => n.replace(/\.(safetensors|ckpt|pt)$/i, '')
   const loras = $derived(val('loras') ?? [])
-  const usable = $derived(opt.loras.filter((n) => !loras.some((l) => l.name === n)))
-  const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips and the chooser
+  const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips
   const entryOf = (name) => loraEntries.get(name)
+  const family = $derived(live.workflowCards.find((c) => c.key === job.workflow_id)?.family ?? null) // which LoRAs fit
   const w = $derived(val('width'))
   const h = $derived(val('height'))
 
@@ -244,7 +244,7 @@
               onsave={(v, lock) => saveLora(i, v, lock)} onunlock={() => setLock(['loras'], false)} onremove={() => removeLora(i)} />
           {/each}
           {#if loras.length < live.config.max_loras}
-            <FieldChip type="lora-add" options={usable} {entryOf} lockable={false} onsave={(v) => setField('loras', [...loras, v], true)} />
+            <FieldChip type="lora-add" {family} taken={loras.map((l) => l.name)} lockable={false} onsave={(v) => setField('loras', [...loras, v], true)} />
           {/if}
         </div>
 
