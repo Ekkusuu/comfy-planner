@@ -127,19 +127,19 @@
 </div>
 
 <style>
-  .run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; max-width: 560px; }
+  .run { flex: 1; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; min-width: 0; }
   .bars { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; gap: 8px 12px; align-items: center; font-size: var(--fs-sm); }
   .bars .prog { margin: 0; }
   .label { color: var(--muted); }
-  .value { color: var(--text-soft); text-align: right; min-width: 11ch; }
+  .value { color: var(--text-soft); min-width: 12ch; } /* right after its bar; the width keeps the bars still as it changes */
   .time { display: flex; flex-wrap: wrap; gap: 2px 18px; color: var(--muted); font-size: var(--fs-sm); }
   .time .mono { color: var(--text-soft); }
-  .making { display: grid; justify-items: start; gap: 2px; }
+  .making { display: grid; justify-items: start; gap: 2px; max-width: 72ch; }
   .prompt { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; user-select: text; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .prompt.all { display: block; }
   .making .text-btn { margin-left: -6px; }
-  .made { list-style: none; margin: 0; padding: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .made button { display: block; width: 44px; height: 56px; border-radius: var(--r-md); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.2s var(--ease); }
+  .made { list-style: none; margin: auto 0 0; padding: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .made button { display: block; width: 60px; height: 76px; border-radius: var(--r-md); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.2s var(--ease); }
   .made button:hover { box-shadow: 0 0 0 1px var(--mint-line); }
   .made img { width: 100%; height: 100%; object-fit: cover; animation: fadein 0.45s var(--ease) backwards; }
   .rest { color: var(--muted); padding-right: 4px; }

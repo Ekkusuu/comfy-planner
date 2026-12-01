@@ -78,7 +78,7 @@
   {:else}
     <span class="thumb ph"><Icon name="image" /></span>
   {/if}
-  <div style="min-width:0">
+  <div class="q-main">
     {#if onopen && cover && !stage}
       <button class="t cover" title={jobTitle(job)} onclick={() => onopen(job)}>{jobTitle(job)}</button>
     {:else}
