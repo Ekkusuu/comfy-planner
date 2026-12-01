@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import LoraCover from './LoraCover.svelte'
+  import LoraRow from './LoraRow.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
   import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
@@ -265,11 +266,9 @@
     {#if menu}
       <div class="at-menu" id="rq-at" role="listbox" aria-label="LoRAs">
         {#each rows as l, i (l.key)}
-          <button type="button" class="at-row" class:on={i === active} id="rq-at-{i}" role="option" aria-selected={i === active} tabindex="-1" title={l.key}
+          <button type="button" class="lora-row" class:on={i === active} id="rq-at-{i}" role="option" aria-selected={i === active} tabindex="-1" title={l.key}
             onmousedown={(e) => e.preventDefault()} onmousemove={() => (active = i)} onclick={() => insert(l)}>
-            <span class="at-thumb"><LoraCover entry={l} /></span>
-            <span class="at-name">{pretty(l.key)}</span>
-            <span class="at-kind">{l.card.kind}</span>
+            <LoraRow entry={l} note={l.card.kind} />
           </button>
         {/each}
       </div>
@@ -350,11 +349,7 @@
   .rq-input { position: relative; }
   /* the menu hangs under the textarea and over what follows it (chips, the bar); .rq doesn't clip */
   .at-menu { position: absolute; z-index: 30; left: -8px; right: -8px; top: calc(100% + 6px); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 1px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-pop); animation: fadein 0.18s var(--ease) backwards; }
-  .at-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 4px 10px 4px 4px; border-radius: var(--r-lg); text-align: left; color: var(--text-soft); font-size: 13.5px; }
-  .at-row.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--mint-line); }
   .at-thumb { position: relative; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
-  .at-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .at-kind { flex: none; color: var(--faint); font-size: 12px; text-transform: capitalize; }
   .named { display: flex; flex-wrap: wrap; gap: 6px; }
   .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: 12.5px; max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
   .at-chip .at-thumb { width: 28px; height: 28px; border-radius: 5px; box-shadow: none; }
