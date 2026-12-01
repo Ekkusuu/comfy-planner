@@ -384,6 +384,31 @@ export function batchThumb(jobs) {
 // A "pending prefill" from the gallery ("Use as new job"), consumed by the Plan page.
 export const prefill = $state({ recipe: null })
 
+// ---------- deleting a card, with a way back ----------
+export const leaving = $state([]) // ids of cards taken off the screen whose Undo is still up
+/** Take a card away at once, and delete it on the server only when the Undo toast goes. Returns the toast's id.
+ *  (An app closed in that moment keeps the card.) */
+export function deleteWithUndo(job) {
+  leaving.push(job.id)
+  const back = () => {
+    const i = leaving.indexOf(job.id)
+    if (i >= 0) leaving.splice(i, 1)
+  }
+  return toast('Job deleted', {
+    action: { label: 'Undo', run: back },
+    onleave: async () => {
+      try {
+        if (live.jobs.some((j) => j.id === job.id)) await api.deleteJob(job.id) // it may be gone already: its batch was removed
+        removeJob(job.id)
+      } catch (e) {
+        toastError(e)
+        await refreshJobs()
+      }
+      back()
+    },
+  })
+}
+
 // ---------- start ComfyUI ----------
 export const ui = $state({ starting: false })
 export async function startComfy() {

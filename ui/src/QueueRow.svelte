@@ -1,6 +1,9 @@
 <script>
   // One job in the queue: thumbnail, title, state line, progress, actions. Used on Plan (side) and Queue (full).
+  // Cancelling a running job asks first (it throws away work); a waiting one is cancelled at once (Retry brings it back).
+  import { tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import CancelQuestion from './CancelQuestion.svelte'
   import LivePreview from './LivePreview.svelte'
   import { api } from './api.js'
   import { live, thumbFor, jobTitle, workflowTitle } from './store.svelte.js'
@@ -11,6 +14,22 @@
   const done = $derived(counts.done ?? 0)
   const p = $derived(live.progress[job.id])
   const thumb = $derived(thumbFor(job.id))
+
+  let asking = $state(false)
+  let cancelBtn = $state()
+  const running = $derived(job.status === 'running')
+  function pressCancel() {
+    if (running) asking = true
+    else oncancel(job)
+  }
+  async function keepRunning() {
+    asking = false
+    await tick()
+    cancelBtn?.focus()
+  }
+  $effect(() => {
+    if (!running) asking = false // it finished while the question was open
+  })
 
   // Live look at the image being generated: the newest step preview, swapped in only once it has loaded (no flicker).
   let frame = $state(null) // { job, url } of the newest preview that has loaded
@@ -78,7 +97,11 @@
       <button class="icon-btn" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(job) }}><Icon name="x" /></button>
     {/if}
     {#if (job.status === 'queued' || job.status === 'running') && oncancel}
-      <button class="icon-btn" aria-label="Cancel job" title="Cancel" onclick={(e) => { e.stopPropagation(); oncancel(job) }}><Icon name="x" /></button>
+      <button class="icon-btn danger" bind:this={cancelBtn} aria-label="Cancel job" title="Cancel job" aria-expanded={running ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name="stop" /></button>
     {/if}
   </div>
+  {#if asking && running}
+    <CancelQuestion question={done ? 'Cancel the rest of this job?' : 'Cancel this job?'} keep="Keep running" yes="Cancel job"
+      onkeep={keepRunning} onyes={() => { asking = false; oncancel(job) }} />
+  {/if}
 </div>

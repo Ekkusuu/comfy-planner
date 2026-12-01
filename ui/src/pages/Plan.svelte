@@ -13,10 +13,10 @@
   import PlanStatus from '../PlanStatus.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, upsertJob, removeJob, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave } from '../motion.js'
 
-  const drafts = $derived(live.jobs.filter((j) => j.status === 'ready' || j.status === 'draft' || j.status === 'planning'))
+  const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
   const runnable = $derived(live.workflows.filter((w) => w.runnable))
   const cards = $derived(groupJobs(drafts)) // a request that gave several jobs is one batch card
   const sideJobs = $derived(queueEntries().filter((e) => ['running', 'queued'].includes(entryState(e))).slice(0, 6))
@@ -108,14 +108,12 @@
       toastError(e)
     }
   }
-  async function remove(job) {
-    try {
-      await api.deleteJob(job.id)
-      removeJob(job.id)
-    } catch (e) {
-      toastError(e)
-      refreshJobs()
-    }
+  /** Delete a card, with a few seconds to take it back. From the keyboard, the focus goes to Undo (the card is gone). */
+  async function remove(job, byKeyboard) {
+    const id = deleteWithUndo(job)
+    if (!byKeyboard) return
+    await tick()
+    document.querySelector(`[data-toast="${id}"] .act`)?.focus()
   }
 
   // ----- "Use as new job" from the gallery -----
