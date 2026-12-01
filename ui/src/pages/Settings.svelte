@@ -1,11 +1,11 @@
 <script>
-  import { onMount } from 'svelte'
+  import { untrack } from 'svelte'
   import { api } from '../api.js'
-  import { live, toast, toastError } from '../store.svelte.js'
-  import { pop } from '../motion.js'
+  import { copyText } from '../clipboard.js'
+  import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
   import Icon from '../Icon.svelte'
-  import InfoTip from '../InfoTip.svelte'
   import SettingRow from '../SettingRow.svelte'
+  import SaveBar from '../SaveBar.svelte'
   import TagInput from '../TagInput.svelte'
 
   const KEYS = [
@@ -16,6 +16,28 @@
     'allow_draft_cards', 'check_updates_at_start',
     'wildcards_enabled', 'wildcards_llm_picks_lists', 'wildcards_ideas_per_prompt', 'wildcards_entries_per_list', 'embeddings_enabled',
   ]
+
+  // ----- the section list: beside the settings from 1200px, a row above them below that -----
+  const SECTIONS = [['comfy', 'ComfyUI'], ['jobs', 'Jobs'], ['llm', 'Local LLM'], ['cards', 'Cards'], ['wildcards', 'Wildcards'], ['agents', 'AI agents'], ['startup', 'Startup'], ['about', 'About']]
+  let current = $state('comfy')
+  let picked = '' // the section last chosen from the list: it stays marked when the page can't scroll it to the top
+  const part = (id) => document.getElementById(`set-${id}`)
+  function spy() {
+    const ids = SECTIONS.map(([id]) => id).filter(part)
+    if (!ids.length) return
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) {
+      current = part(picked)?.getBoundingClientRect().top >= 0 ? picked : ids.at(-1)
+    } else {
+      current = ids.findLast((id) => part(id).getBoundingClientRect().top <= 160) ?? ids[0]
+    }
+  }
+  function show(id) {
+    picked = current = id
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    part(id).scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    part(id).querySelector('h2').focus({ preventScroll: true })
+    spy()
+  }
 
   let server = $state(null) // the config as the app reports it
   let base = $state(null) // editable values as last saved
@@ -31,15 +53,25 @@
   const err = (k) => (errors[k] && JSON.stringify(d?.[k]) === errors[k].at ? errors[k].msg : '')
   const bad = $derived(Object.keys(errors).filter(err))
   const isNew = (k) => dirty.includes(k)
+  /** What a TagInput needs for the list setting `k`: it is saved with the rest of the form. */
+  const listOf = (k) => ({ draft: true, tags: d[k], onadd: (list) => (d[k] = [...d[k], ...list]), onremove: (tag) => (d[k] = d[k].filter((x) => x !== tag)) })
 
-  function load(c) {
+  function load(c, edits = {}) {
     server = c
     base = pick(c)
-    d = $state.snapshot(base)
+    d = { ...$state.snapshot(base), ...edits }
     errors = {}
   }
-  onMount(async () => {
-    try { load(await api.config()) } catch (e) { toastError(e) }
+  async function fetchConfig() {
+    try { load(await api.config(), $state.snapshot(unsaved.settings)) } catch (e) { toastLoadError(e) }
+  }
+  // on arrival, and again once an app that was out of reach answers
+  $effect(() => {
+    if (!live.offline) untrack(() => d || fetchConfig())
+  })
+  // The changes outlive the page: leaving Settings and coming back shows them still waiting (the rail marks them).
+  $effect(() => {
+    if (d) unsaved.settings = Object.fromEntries(dirty.map((k) => [k, $state.snapshot(d[k])]))
   })
 
   async function save() {
@@ -84,23 +116,7 @@
   let copied = $state('') // which snippet was just copied
   let copiedTimer
   async function copy(key, text) {
-    try {
-      try {
-        await navigator.clipboard.writeText(text)
-      } catch {
-        const t = document.createElement('textarea')
-        t.value = text
-        t.style.cssText = 'position:fixed;opacity:0'
-        document.body.append(t)
-        t.select()
-        const ok = document.execCommand('copy')
-        t.remove()
-        if (!ok) throw new Error('copy failed')
-      }
-    } catch {
-      toast("Couldn't copy. Select the text and copy it by hand.", { kind: 'err' })
-      return
-    }
+    if (!(await copyText(text))) return toast("Couldn't copy. Select the text and copy it by hand.", { kind: 'err' })
     copied = key
     clearTimeout(copiedTimer)
     copiedTimer = setTimeout(() => (copied = ''), 1600)
@@ -135,7 +151,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onkey} />
+<svelte:window onkeydown={onkey} onscroll={spy} />
 
 {#snippet snip(key, text, label)}
   <div class="code">
@@ -159,65 +175,67 @@
   <button class="btn" onclick={openModels} disabled={opening}><Icon name={opening ? 'loader' : 'folder'} />Open models folder</button>
 {/snippet}
 
-<main class="page" style="max-width:860px">
+<main class="page settings">
   <div class="head"><h1>Settings</h1></div>
 
-  <p class="note">Changes apply as soon as you save, no restart needed. They are written to <span class="mono">{server?.config_file ?? 'config/app.toml'}</span> with its comments kept.</p>
-
   {#if !d}
-    <div class="skeleton" aria-hidden="true"></div>
+    {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
   {:else}
-    <section class="stack">
-      <div class="gh"><h2>ComfyUI</h2><p>The image engine this app drives.</p></div>
+    <nav class="parts" aria-label="Settings sections">
+      {#each SECTIONS as [id, label]}
+        <button type="button" aria-current={current === id ? 'true' : undefined} onclick={() => show(id)}>{label}</button>
+      {/each}
+    </nav>
+    <div class="sheet-col">
+    <p class="note">Changes apply as soon as you save, no restart needed.</p>
+
+    <section class="stack" id="set-comfy">
+      <div class="gh"><h2 tabindex="-1">ComfyUI</h2><p>The image engine this app drives.</p></div>
       <div class="card">
-        <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}
-          tip="Where ComfyUI is listening. The default is right unless you changed ComfyUI's port.">
+        <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}>
           <input class="field mono" id="s-url" bind:value={d.comfy_url} spellcheck="false" />
         </SettingRow>
         <SettingRow label="Install folder" id="s-dir" changed={isNew('comfy_install_dir')} error={err('comfy_install_dir')}
-          tip="The ComfyUI folder that holds models, custom_nodes and user. The app reads LoRA files and your saved workflows from here and never changes your install.">
+          hint="Where your LoRAs and saved workflows are read from. The app never changes it.">
           <input class="field mono" id="s-dir" bind:value={d.comfy_install_dir} placeholder="Not set" spellcheck="false" />
         </SettingRow>
         <SettingRow label="Start command" id="s-cli" changed={isNew('comfy_cli')} error={err('comfy_cli')}
-          tip="What the Start ComfyUI button runs when ComfyUI is off. “comfy” is the comfy-cli tool.">
+          hint="Run by Start ComfyUI. “comfy” is the comfy-cli tool.">
           <input class="field mono" id="s-cli" bind:value={d.comfy_cli} spellcheck="false" style="max-width:240px" />
         </SettingRow>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Jobs</h2><p>Limits and defaults for new jobs.</p></div>
+    <section class="stack" id="set-jobs">
+      <div class="gh"><h2 tabindex="-1">Jobs</h2><p>Limits and defaults for new jobs.</p></div>
       <div class="card">
-        <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}
-          tip="The most images one job can ask for. It stops a typo from queueing hundreds.">
+        <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}>
           <input class="field num" id="s-max" type="number" min="1" max="100" step="1" bind:value={d.max_images_per_job} style="width:110px" />
         </SettingRow>
         <SettingRow label="Images per request, at most" id="s-req" changed={isNew('max_images_per_request')} error={err('max_images_per_request')}
-          tip="The most images one request on the Plan page may add up to, however it is split. A request for 100 images becomes 100 images, each planned on its own, and this caps a typo like 10000.">
+          hint="One request on Plan, however it is split.">
           <input class="field num" id="s-req" type="number" min="1" max="2000" step="1" bind:value={d.max_images_per_request} style="width:110px" />
         </SettingRow>
-        <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}
-          tip="A LoRA is a small add-on model that changes style or adds a character. This is how many one job may combine; more tends to muddy the result.">
+        <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}>
           <input class="field num" id="s-loras" type="number" min="0" max="10" step="1" bind:value={d.max_loras} style="width:110px" />
         </SettingRow>
         <SettingRow label="Hires pass on by default" id="s-hires" changed={isNew('hires_default')} error={err('hires_default')}
-          tip="Hires redraws each image larger for more detail and takes longer. This is what new jobs start with; you can change it per job.">
+          hint="A second, larger pass: more detail, slower.">
           <button class="switch" id="s-hires" role="switch" aria-checked={d.hires_default} aria-label="Hires pass on by default" onclick={() => (d.hires_default = !d.hires_default)}></button>
         </SettingRow>
         <SettingRow label="Standing negative tags" id="s-neg" changed={isNew('safety_negative')} error={err('safety_negative')}
-          hint={d.safety_negative.length ? '' : 'None. The app adds nothing to your negative prompts.'}
-          tip="Tags added to every negative prompt (what you don't want in the image), after the planner and your own edits.">
-          <TagInput bind:value={d.safety_negative} label="Standing negative tags" placeholder="Add a tag and press Enter" invalid={!!err('safety_negative')} />
+          hint={d.safety_negative.length ? 'Added to every negative prompt.' : 'None. The app adds nothing to your negative prompts.'}>
+          <TagInput {...listOf('safety_negative')} label="Standing negative tags" invalid={!!err('safety_negative')} />
         </SettingRow>
         <SettingRow label="Removed from workflow negatives" id="s-strip" changed={isNew('strip_from_default_negative')} error={err('strip_from_default_negative')}
           tip="Workflows ship with their own negative prompt. These tags are left out when the app uses it. Your workflow files stay as they are, and tags you type into a job are always kept.">
-          <TagInput bind:value={d.strip_from_default_negative} label="Tags removed from workflow negatives" placeholder="Add a tag and press Enter" invalid={!!err('strip_from_default_negative')} />
+          <TagInput {...listOf('strip_from_default_negative')} label="Tags removed from workflow negatives" invalid={!!err('strip_from_default_negative')} />
         </SettingRow>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Local LLM</h2><p>The model that plans your jobs and writes cards. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
+    <section class="stack" id="set-llm">
+      <div class="gh"><h2 tabindex="-1">Local LLM</h2><p>The model that plans your jobs and writes cards. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
       {#if noModel}
         <div class="banner setup" role="status">
           <Icon name="alert" />
@@ -230,8 +248,7 @@
       {/if}
       <div class="card">
         <SettingRow label="Model" id="s-model" changed={isNew('llm_model')} error={err('llm_model')}
-          hint={chosen ? (chosen.found ? chosen.path : `File not found: ${chosen.path}`) : ''}
-          tip="Which of your local models does the planning. Add or change model files under Advanced.">
+          hint={chosen ? (chosen.found ? chosen.path : `File not found: ${chosen.path}`) : ''}>
           <select class="select" id="s-model" bind:value={d.llm_model} style="min-width:200px">
             {#each modelNames as name}<option value={name}>{name}</option>{/each}
           </select>
@@ -262,7 +279,7 @@
         <div>
           <div class="card inset">
             <SettingRow label="Model files" id="s-files" changed={isNew('llm_models')} error={err('llm_models')}
-              tip="The .gguf file for each model name. A relative path starts in the project folder.">
+              hint="The .gguf file for each model name. A relative path starts in the project folder.">
               <div class="files">
                 {#each modelNames as name}
                   <span class="fname mono">{name}</span>
@@ -271,69 +288,63 @@
               </div>
             </SettingRow>
             <SettingRow label="llama-server" id="s-bin" changed={isNew('llm_binary')} error={err('llm_binary')}
-              hint={server.llm_binary_found || isNew('llm_binary') ? '' : 'File not found.'}
-              tip="The llama.cpp program that loads and runs the model.">
+              hint={server.llm_binary_found || isNew('llm_binary') ? 'The llama.cpp program that runs the model.' : 'File not found.'}>
               <input class="field mono" id="s-bin" bind:value={d.llm_binary} spellcheck="false" />
             </SettingRow>
             <SettingRow label="Layers on the GPU" id="s-gpu" changed={isNew('llm_gpu_layers')} error={err('llm_gpu_layers')}
-              tip="How many of the model's layers run on the graphics card. 99 means all of them, which is fastest.">
+              hint="Model layers on the graphics card. 99 means all of them, which is fastest.">
               <input class="field num" id="s-gpu" type="number" min="0" max="999" step="1" bind:value={d.llm_gpu_layers} style="width:110px" />
             </SettingRow>
             <SettingRow label="Let the model think first" id="s-think" changed={isNew('llm_enable_thinking')} error={err('llm_enable_thinking')}
-              tip="Lets the model reason before it answers. Slower, and planning is faster and more reliable with it off.">
+              hint="Slower. Planning is faster and more reliable with it off.">
               <button class="switch" id="s-think" role="switch" aria-checked={d.llm_enable_thinking} aria-label="Let the model think first" onclick={() => (d.llm_enable_thinking = !d.llm_enable_thinking)}></button>
             </SettingRow>
             <SettingRow label="Temperature" id="s-temp" changed={isNew('llm_temperature')} error={err('llm_temperature')}
-              tip="How adventurous the model is, from 0 to 2. Low values are steady and repeatable; higher ones are more varied.">
+              hint="From 0 to 2. Low is steady and repeatable, high is more varied.">
               <input class="field num" id="s-temp" type="number" min="0" max="2" step="0.05" bind:value={d.llm_temperature} style="width:110px" />
             </SettingRow>
             <SettingRow label="Longest reply" id="s-tokens" changed={isNew('llm_max_tokens')} error={err('llm_max_tokens')}
-              hint="Tokens"
-              tip="The most the model may write in one answer. Raise it if plans come back cut off.">
+              hint="Tokens. Raise it if plans come back cut off.">
               <input class="field num" id="s-tokens" type="number" min="64" step="100" bind:value={d.llm_max_tokens} style="width:130px" />
             </SettingRow>
             <SettingRow label="Wait for it to start" id="s-start" changed={isNew('llm_start_timeout')} error={err('llm_start_timeout')}
-              hint="Seconds"
-              tip="How long to wait for the model to finish loading before giving up. Big models on a slow disk need longer.">
+              hint="Seconds. Big models on a slow disk need longer.">
               <input class="field num" id="s-start" type="number" min="10" step="10" bind:value={d.llm_start_timeout} style="width:110px" />
             </SettingRow>
             <SettingRow label="Wait for it to stop" id="s-stop" changed={isNew('llm_stop_timeout')} error={err('llm_stop_timeout')}
-              hint="Seconds"
-              tip="How long to wait for the model to quit by itself before it is closed by force.">
+              hint="Seconds before it is closed by force.">
               <input class="field num" id="s-stop" type="number" min="1" step="1" bind:value={d.llm_stop_timeout} style="width:110px" />
             </SettingRow>
             <SettingRow label="Keep it loaded" id="s-keep" changed={isNew('llm_keep_loaded_seconds')} error={err('llm_keep_loaded_seconds')}
-              hint="Seconds"
-              tip="How long the model stays loaded after planning, so the next plan starts at once. It is always closed first when an image is waiting to be generated. 0 closes it right away.">
+              hint="Seconds after planning. 0 closes it at once; a waiting image always closes it first.">
               <input class="field num" id="s-keep" type="number" min="0" step="30" bind:value={d.llm_keep_loaded_seconds} style="width:110px" />
             </SettingRow>
             <SettingRow label="Extra options" id="s-extra" changed={isNew('llm_extra_args')} error={err('llm_extra_args')}
-              tip="Anything else to pass to llama-server, one item per entry, like --flash-attn. For advanced tuning only.">
-              <TagInput bind:value={d.llm_extra_args} label="Extra llama-server options" placeholder="Add an option and press Enter" invalid={!!err('llm_extra_args')} />
+              hint="Passed to llama-server, one item per tag, like --flash-attn.">
+              <TagInput {...listOf('llm_extra_args')} label="Extra llama-server options" placeholder="Add an option, press Enter" invalid={!!err('llm_extra_args')} />
             </SettingRow>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Cards</h2><p>Short notes about each workflow and LoRA that the planner reads.</p></div>
+    <section class="stack" id="set-cards">
+      <div class="gh"><h2 tabindex="-1">Cards</h2><p>Short notes about each workflow and LoRA that the planner reads.</p></div>
       <div class="card">
         <SettingRow label="Planner may use draft cards" id="s-draft" changed={isNew('allow_draft_cards')} error={err('allow_draft_cards')}
-          hint={d.allow_draft_cards ? 'Drafts are used too.' : 'Approved cards only.'}
-          tip="A draft is a card the LLM wrote that you haven't checked. Off keeps the planner to cards you approved in the Library, so it only acts on notes you trust.">
+          hint={d.allow_draft_cards ? 'Drafts are used too: cards the LLM wrote that you haven’t checked.' : 'Approved cards only.'}>
           <button class="switch" id="s-draft" role="switch" aria-checked={d.allow_draft_cards} aria-label="Planner may use draft cards" onclick={() => (d.allow_draft_cards = !d.allow_draft_cards)}></button>
         </SettingRow>
         <SettingRow label="Civitai token" id="s-civ"
+          hint={server.civitai_token_found ? '' : "Optional. Without it, LoRA cards are built from the file's own metadata. To use it, set CIVITAI_API_TOKEN in your Windows environment and restart the app."}
           tip="Lets the Library look up your LoRAs on Civitai by file hash to fill in trigger words and descriptions. It lives in the CIVITAI_API_TOKEN environment variable. The app never shows or stores it.">
-          <span class="found" id="s-civ"><span class="dot" class:off={!server.civitai_token_found}></span>{server.civitai_token_found ? 'Found' : 'Not found'}</span>
-          {#if !server.civitai_token_found}<p class="hint">Set CIVITAI_API_TOKEN in your Windows environment and restart the app. Without it, LoRA cards are built from the file's own metadata.</p>{/if}
+          <span class="found" id="s-civ"><span class="dot" class:wait={!server.civitai_token_found}></span>{server.civitai_token_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Wildcards</h2><p>Lists of ideas you imported in the Library. How the planner uses them when it writes prompts.</p></div>
+    <section class="stack" id="set-wildcards">
+      <div class="gh"><h2 tabindex="-1">Wildcards</h2><p>Lists of ideas you imported in the Library. How the planner uses them when it writes prompts.</p></div>
       <div class="card">
         <SettingRow label="Offer wildcard ideas to the planner" id="s-wc" changed={isNew('wildcards_enabled')} error={err('wildcards_enabled')}
           hint={d.wildcards_enabled ? 'Ideas are offered.' : 'Off. Typing __list-name__ into a request still works.'}
@@ -351,33 +362,31 @@
           <button class="switch" id="s-emb" role="switch" aria-checked={d.embeddings_enabled} aria-label="Search by meaning" onclick={() => (d.embeddings_enabled = !d.embeddings_enabled)}></button>
         </SettingRow>
         <SettingRow label="Reranking model" id="s-rr"
+          hint={!server.reranker_enabled || !server.reranker_model_found ? 'Optional. The search by meaning is used on its own.' : ''}
           tip="An optional second small model (CPU only) that reads your request together with the best matches of the search by meaning and puts them in better order. It is not shipped with the app: put its file in the models folder, at the path set under [reranker] in config/app.toml, and set enabled = true there. Off by default: the search by meaning works on its own.">
-          <span class="found" id="s-rr"><span class="dot" class:off={!server.reranker_enabled || !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
-          {#if !server.reranker_enabled || !server.reranker_model_found}<p class="hint">Optional. The search by meaning is used on its own.</p>{/if}
+          <!-- amber only when you switched it on and its file is missing; off is a choice -->
+          <span class="found" id="s-rr"><span class="dot" class:wait={!server.reranker_enabled} class:off={server.reranker_enabled && !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
         <SettingRow label="Lists per prompt" id="s-wcl" changed={isNew('wildcards_ideas_per_prompt')} error={err('wildcards_ideas_per_prompt')}
-          tip="How many different lists the ideas for one prompt come from: the lists that match your request best, then open slots like the setting, camera shot, outfit or pose. 0 offers none.">
+          hint="How many lists feed one prompt. 0 offers none.">
           <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} style="width:110px" />
         </SettingRow>
         <SettingRow label="Ideas per list" id="s-wce" changed={isNew('wildcards_entries_per_list')} error={err('wildcards_entries_per_list')}
-          hint="Large jobs get fewer so the planner’s prompt stays short."
-          tip="How many random lines are drawn from each chosen list, for each prompt. Every prompt gets its own draw, which is what makes the images different.">
+          hint="Drawn anew for every prompt. Large jobs get fewer.">
           <input class="field num" id="s-wce" type="number" min="1" max="30" step="1" bind:value={d.wildcards_entries_per_list} style="width:110px" />
         </SettingRow>
       </div>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>AI agents (MCP)</h2>
+    <section class="stack" id="set-agents">
+      <div class="gh"><h2 tabindex="-1">AI agents (MCP)</h2>
         <p>MCP is a standard way for AI agents to use other programs. Connect an agent and it can plan and generate images, edit pictures, manage the queue, and change settings and cards.</p></div>
       <div class="card">
-        <SettingRow label="Address" id="s-mcp-url"
-          tip="Where agents connect. It is the app address plus /mcp, so it follows the port set in config/app.toml.">
+        <SettingRow label="Address" id="s-mcp-url">
           {@render snip('url', mcpUrl, 'agent address')}
         </SettingRow>
         <SettingRow label="JSON config" id="s-mcp-json"
-          hint="For agents that read their MCP servers from a settings file."
-          tip="Add this to the agent's MCP configuration. The server name can be anything; comfy-planner is a suggestion.">
+          hint="For agents that read their MCP servers from a settings file.">
           <button class="more flat" id="s-mcp-json" aria-expanded={showJson} onclick={() => (showJson = !showJson)}>{showJson ? 'Hide' : 'Show'} the JSON config<Icon name="chevron" /></button>
           <div class="details" class:open={showJson}>
             <div>{@render snip('json', mcpJson, 'JSON config')}</div>
@@ -387,25 +396,26 @@
       <p class="limits">Agents can only connect from this computer, and the app has to be running. They can't delete anything, import workflows, download models, or change the settings that decide which programs run or where ComfyUI is.</p>
     </section>
 
-    <section class="stack">
-      <div class="gh"><h2>Set when the app starts</h2>
-        <p>These are tied to how the app is launched, so they can't be edited here. Change them in config/app.toml and restart. <InfoTip text="The launcher opens the app on this address and keeps your data in this folder. Changing them live would leave windows and files pointing at the old place." label="Why can't I edit these?" /></p></div>
+    <section class="stack" id="set-startup">
+      <div class="gh"><h2 tabindex="-1">Set when the app starts</h2>
+        <p>These are tied to how the app is launched, so they can't be edited here. Change them in config/app.toml and restart.</p></div>
       <dl class="dl cfg">
         {#each launch as [k, v]}<dt>{k}</dt><dd class="mono">{v}</dd>{/each}
       </dl>
     </section>
 
-    <section class="stack" id="about">
-      <div class="gh"><h2>About</h2>
+    <section class="stack" id="set-about">
+      <div class="gh"><h2 tabindex="-1">About</h2>
         <p>To update, download the new installer and run it. Your settings and data are kept.</p></div>
       <dl class="dl cfg">
         <dt>Application</dt><dd>Comfy Planner</dd>
         <dt>Version</dt><dd class="mono" data-testid="app-version">{server.version}</dd>
         {#if server.project_url}<dt>Project page</dt><dd><a href={server.project_url} target="_blank" rel="noopener noreferrer">{server.project_url.replace('https://', '')}</a></dd>{/if}
+        <dt>Settings file</dt><dd><span class="mono">{server.config_file ?? 'config/app.toml'}</span><span class="aside">Saved changes are written here, with its comments kept.</span></dd>
       </dl>
       <div class="card">
         <SettingRow label="Updates" id="s-upd"
-          tip="Asks GitHub for the latest release of the project and compares it with this version. It sends one anonymous request and nothing else, and only when you press the button.">
+          hint="One anonymous request to GitHub, only when you press the button.">
           <button class="btn" id="s-upd" onclick={checkUpdates} disabled={checking || !server.update_repo}><Icon name={checking ? 'loader' : 'retry'} />Check for updates</button>
           {#if !server.update_repo}
             <p class="upd">Update checking is turned off (update_repo is empty in config/app.toml).</p>
@@ -419,42 +429,48 @@
           {/if}
         </SettingRow>
         <SettingRow label="Check when the app opens" id="s-updstart" changed={isNew('check_updates_at_start')} error={err('check_updates_at_start')}
-          hint={d.check_updates_at_start ? 'On. The app asks GitHub once each time it opens.' : 'Off. Nothing is sent unless you press the button.'}
-          tip="When on, the app checks for a newer version once after it opens and shows a small notice if there is one. Off by default, so the app contacts nothing unless you ask.">
+          hint={d.check_updates_at_start ? 'On. The app asks GitHub once each time it opens.' : 'Off. Nothing is sent unless you press the button.'}>
           <button class="switch" id="s-updstart" role="switch" aria-checked={d.check_updates_at_start} aria-label="Check for updates when the app opens" onclick={() => (d.check_updates_at_start = !d.check_updates_at_start)}></button>
         </SettingRow>
       </div>
       <p class="limits">First start on this computer, or something not working? <a href="#/setup">Run setup again</a>.</p>
     </section>
+    </div>
   {/if}
 
   {#if dirty.length || bad.length}
-    <div class="savebar" role="region" aria-label="Unsaved changes" transition:pop={{ y: 10, scale: 0.98 }}>
-      {#if bad.length}
-        <span class="msg err"><Icon name="alert" />Fix {bad.length === 1 ? 'the highlighted setting' : `${bad.length} highlighted settings`} to save</span>
-      {:else}
-        <span class="msg">{dirty.length} unsaved {dirty.length === 1 ? 'change' : 'changes'}</span>
-      {/if}
-      <span class="spacer"></span>
-      <button class="btn" onclick={discard} disabled={saving}>Discard</button>
-      <button class="btn primary" onclick={save} disabled={saving || !dirty.length} title="Save (Ctrl+S)">{#if saving}<Icon name="loader" /> {/if}Save changes</button>
-    </div>
+    <SaveBar message="{dirty.length} unsaved {dirty.length === 1 ? 'change' : 'changes'}" keys="Ctrl+S" busy={saving} {saving} blocked={!dirty.length}
+      error={bad.length ? `Fix ${bad.length === 1 ? 'the highlighted setting' : `${bad.length} highlighted settings`} to save` : ''} onsave={save} ondiscard={discard} />
   {/if}
 </main>
 
 <style>
-  .note { color: var(--muted); max-width: 64ch; margin-top: -12px; }
-  .note .mono { color: var(--text-soft); overflow-wrap: anywhere; }
+  .page.settings { max-width: 860px; }
+  .sheet-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; min-width: 0; }
+  .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 60px); }
+  .note { color: var(--muted); max-width: 64ch; }
+  .parts { position: sticky; top: var(--stick-top, 0px); z-index: 25; display: flex; flex-wrap: wrap; gap: 2px; margin: -14px 0; padding: 8px 0; background: var(--bg); }
+  .parts button { height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); text-align: left; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
+  .parts button:hover, .parts button[aria-current] { background: var(--raised); color: var(--text); }
+  @media (min-width: 1200px) {
+    .page.settings { max-width: 1072px; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 32px; }
+    .page.settings > .head { grid-column: 1 / -1; }
+    .parts { grid-column: 2; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-self: start; top: calc(var(--stick-top, 0px) + 32px); margin: 0; padding: 0; }
+    .sheet-col { grid-column: 1; grid-row: 2; }
+    .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 32px); }
+    .page.settings > :global(.savebar), .page.settings > .skeleton { grid-column: 1; }
+  }
+  .aside { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); }
   .gh { display: grid; gap: 3px; }
-  .gh h2 { font-size: 15px; font-weight: 600; }
-  .gh p { color: var(--muted); font-size: 13px; max-width: 64ch; }
+  .gh h2 { justify-self: start; font-size: var(--fs-lg); font-weight: 600; } /* its focus ring (from the section list) fits the words */
+  .gh p { color: var(--muted); font-size: var(--fs-sm); max-width: 64ch; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .card.inset { margin: 2px 0 4px; }
-  .steps { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--text-soft); font-size: 13px; line-height: 1.5; max-width: 64ch; }
+  .steps { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--text-soft); font-size: var(--fs-md); line-height: 1.5; max-width: 64ch; }
   .steps li::marker { color: var(--muted); }
-  .banner .tx .steps .mono { display: inline; color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; }
+  .banner .tx .steps .mono { display: inline; color: var(--text); font-size: var(--fs-sm); overflow-wrap: anywhere; }
   .banner.setup { align-items: flex-start; }
-  .banner.setup > svg.i { margin-top: 2px; }
+  .banner.setup > :global(svg.i) { margin-top: 2px; }
   .banner.setup .tx { flex: 1 1 320px; }
   .setup.quiet { display: grid; justify-items: start; gap: 12px; padding: 4px 16px 16px; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .more { width: fit-content; }
@@ -463,12 +479,12 @@
   .code { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 4px 4px 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
   .code pre { flex: 1; min-width: 0; margin: 0; padding: 4px 0; line-height: 20px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
   .code .icon-btn.done { color: var(--mint); }
-  .limits { color: var(--muted); font-size: 12.5px; line-height: 1.45; max-width: 64ch; }
+  .limits { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; max-width: 64ch; }
   .limits a, .dl.cfg dd a, .upd a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
   .limits a:hover, .dl.cfg dd a:hover, .upd a:hover { text-decoration-color: var(--text-soft); }
-  .upd { font-size: 12.5px; line-height: 1.45; max-width: 60ch; color: var(--muted); }
+  .upd { font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; color: var(--muted); }
   .upd.err { color: var(--red); }
-  .notes { max-width: 60ch; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .notes { max-width: 60ch; max-height: 120px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
   .files { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; width: 100%; }
   .fname { color: var(--muted); }
   .found { display: inline-flex; align-items: center; gap: 8px; height: 32px; color: var(--text-soft); }
@@ -476,8 +492,5 @@
   .dl.cfg dt, .dl.cfg dd { padding: 11px 16px; border-top: 1px solid var(--line); }
   .dl.cfg dt:first-of-type, .dl.cfg dt:first-of-type + dd { border-top: 0; }
   .dl.cfg dd { overflow-wrap: anywhere; color: var(--text-soft); }
-  .savebar { position: sticky; bottom: 20px; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-overlay); }
-  .savebar .msg { display: inline-flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 13.5px; }
-  .savebar .msg.err { color: var(--red); }
   @media (max-width: 700px) { .dl.cfg { grid-template-columns: 1fr; } .dl.cfg dd { border-top: 0; padding-top: 0; } }
 </style>

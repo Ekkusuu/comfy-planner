@@ -1,6 +1,7 @@
 """Gallery folders: a batch is one folder, a hand-made job with several images too, single images stay single;
 the folder's own listing, deleting a folder, and data that was made before batches existed."""
 import sqlite3
+from pathlib import Path
 
 from app.config import Config
 from app.db import Database, dumps
@@ -51,6 +52,43 @@ def test_a_batch_is_one_folder_and_single_images_stay_single(app):
     assert image["recipe"]["prompt"] == "solo" and image["workflow_id"] == app.ids["tagwf"] and image["status"] == "done"
 
 
+def test_the_gallery_counts_single_images_and_images_per_workflow(app):
+    make_world(app)
+    res = app.client.get("/api/gallery").json()
+    assert res["singles"] == 2 and res["workflows"] == {app.ids["tagwf"]: 10}
+    assert app.client.get("/api/gallery?limit=1").json()["singles"] == 2                # not only the ones on this page
+
+
+def test_a_filtered_gallery_lists_the_matching_images_without_folders(app):
+    batch, single, manual3, manual1 = make_world(app)
+    find = lambda **params: app.client.get("/api/gallery", params=params).json()
+    knights = find(q="KNIGHTS dragons")                                                 # both words, in the request of the batch
+    assert knights["total"] == knights["singles"] == 5 and knights["images"] == 10
+    assert {e["type"] for e in knights["entries"]} == {"image"} and {e["job_id"] for e in knights["entries"]} == set(batch["job_ids"])
+    assert [e["job_id"] for e in find(q="solo")["entries"]] == [manual1["id"]]          # a prompt
+    assert find(q="by hand")["total"] == 3 and find(q="cat knights")["total"] == 0      # a description; every word has to be there
+    page = find(q="knights", limit=2, offset=4)
+    assert page["total"] == 5 and len(page["entries"]) == 1
+    assert find(workflow=[app.ids["tagwf"]])["total"] == 10 and find(workflow=["nothing"])["total"] == 0
+    assert find(q="   ")["total"] == 4                                                  # no word: the folders are back
+
+
+def test_favourites_are_marked_filtered_and_lead_the_folder_cover(app):
+    batch, *_ = make_world(app)
+    second = app.job(batch["job_ids"][1])["images"][1]["id"]
+    res = app.client.put(f"/api/images/{second}/favourite", json={"favourite": True})
+    assert res.status_code == 200 and res.json()["rating"] == 1 and res.json()["workflow_id"] == app.ids["tagwf"]
+    only = app.client.get("/api/gallery", params={"favourites": True}).json()
+    assert [e["id"] for e in only["entries"]] == [second] and only["total"] == 1
+    folder = next(e for e in app.client.get("/api/gallery").json()["entries"] if e.get("key") == f"b{batch['id']}")
+    assert folder["cover_image_id"] == second
+    assert app.client.put(f"/api/images/{second}/favourite", json={"favourite": False}).json()["rating"] is None
+    assert app.client.get("/api/gallery", params={"favourites": True}).json()["total"] == 0
+    assert app.client.put("/api/images/9999/favourite", json={"favourite": True}).status_code == 404
+    app.state.store.db.execute("UPDATE images SET status = 'failed' WHERE id = ?", (second,))
+    assert app.client.put(f"/api/images/{second}/favourite", json={"favourite": True}).status_code == 400
+
+
 def test_the_cover_is_the_first_image_or_the_first_favourite(app):
     batch, *_ = make_world(app)
     jobs = [app.job(i) for i in batch["job_ids"]]
@@ -89,13 +127,26 @@ def test_a_folder_lists_its_images_in_plan_order(app):
         assert app.client.get(f"/api/gallery/groups/{key}").status_code == 404
 
 
-def test_deleting_a_folder_deletes_its_images_and_files_only(app):
+def test_a_folder_delete_that_stops_half_way_keeps_the_images_that_did_not_move(app, recycle_bin):
+    batch, *_ = make_world(app)
+    store = app.state.store
+    images = app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]
+    recycle_bin.fail_on = Path(images[2]["file_path"]).name
+    res = app.client.delete(f"/api/gallery/groups/b{batch['id']}")
+    assert res.status_code == 400 and "2 of the 5 images were moved to the Recycle Bin" in res.json()["detail"]
+    left = app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]
+    assert [i["id"] for i in left] == [i["id"] for i in images[2:]]
+    assert all((store.config.images_dir / i["file_path"]).is_file() for i in left)
+
+
+def test_deleting_a_folder_deletes_its_images_and_files_only(app, recycle_bin):
     batch, single, manual3, manual1 = make_world(app)
     store = app.state.store
     files = [store.config.images_dir / i["file_path"] for i in app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]]
     assert all(f.is_file() for f in files)
     other = store.get_job(single["job_ids"][0])["images"][0]
     assert app.client.delete(f"/api/gallery/groups/b{batch['id']}").json() == {"deleted": 5}
+    assert recycle_bin.moved == files
     assert not any(f.exists() for f in files) and app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["count"] == 0
     assert store.get_image(other["id"]) and (store.config.images_dir / store.get_image(other["id"])["file_path"]).is_file()
     assert [e["type"] for e in app.client.get("/api/gallery").json()["entries"]] == ["image", "group", "image"]

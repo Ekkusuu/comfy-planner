@@ -17,13 +17,13 @@
     {/each}
   </div>
 {:else}
-  <p class="muted" style="font-size:13px">The re-generated card is the same as the current one.</p>
+  <p class="muted" style="font-size:var(--fs-sm)">The re-generated card is the same as the current one.</p>
 {/if}
 
 <style>
-  .diff { border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden; font-size: 13px; }
+  .diff { border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden; font-size: var(--fs-sm); }
   .diff-head, .diff-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 9px 12px; }
-  .diff-head { color: var(--muted); font-size: 12px; font-weight: 500; background: var(--bg); }
+  .diff-head { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; background: var(--bg); }
   .diff-row { border-top: 1px solid var(--line); align-items: start; }
   .lb { color: var(--muted); }
   .old, .new { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-radius: var(--r-sm); padding: 2px 6px; margin: -2px -6px; }

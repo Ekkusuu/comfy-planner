@@ -1,16 +1,21 @@
 <script>
+  import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import FieldChip from './FieldChip.svelte'
   import DropZone from './DropZone.svelte'
   import InfoTip from './InfoTip.svelte'
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
+  import Menu from './Menu.svelte'
   import { api } from './api.js'
-  import { live, toast, toastError, workflowTitle, blockingIssues } from './store.svelte.js'
-  import { pop, dismissable, autogrow } from './motion.js'
+  import { live, toast, toastError, workflowTitle, workflowLabel, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
+  import { displayName, sentence } from './names.js'
+  import { autogrow } from './motion.js'
 
-  // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise)
-  let { job, wf, delay = 0, onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
+  // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise).
+  // batchRequest: the request of the batch card this card is open in, which already shows it.
+  let { job, wf, delay = 0, batchRequest = '', onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
+  const enterAfter = untrack(() => delay) // the entrance happens once: a later change of `delay` must not hide the card again
 
   const F = $derived(job.fields ?? {})
   const val = (name) => F[name]?.value
@@ -34,7 +39,15 @@
     seed: 'Seed', seed_strategy: 'Seed', hires: 'Hires', hires_steps: 'Hires', hires_denoise: 'Hires', negative: 'Negative', input_images: 'Input image', count: 'Images' }
 
   let detailsOpen = $state(false)
-  let menuOpen = $state(false)
+
+  // ----- the head: what the job is of leads; the workflow and the image count sit under it -----
+  const actions = [
+    { label: 'Duplicate', icon: 'copy', run: () => onduplicate(job) },
+    { label: 'Delete', icon: 'trash', danger: true, moves: true, run: (byKeyboard) => onremove(job, byKeyboard) },
+  ]
+  const words = (s) => (s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  // the request is shown when it says more than the title above it, or than the batch around it
+  const asked = $derived([job.description, batchRequest].some((s) => words(s) === words(meta.request)) ? '' : (meta.request ?? ''))
 
   // ----- saving: one request at a time per card; the backend keeps the fields a request doesn't mention -----
   let chain = Promise.resolve()
@@ -79,15 +92,15 @@
     if (bad) return ['Check this', bad.message]
     if (f?.note) return ['Adjusted', f.note]
     if (f?.source === 'locked') return ['Locked by you', f.reason && f.reason !== 'set by hand' ? f.reason : 'Kept when you re-plan']
-    return [planned ? 'Chosen by the LLM' : 'Workflow default', f?.reason ? f.reason[0].toUpperCase() + f.reason.slice(1) : auto]
+    return [planned ? 'Chosen by the LLM' : 'Workflow default', sentence(f?.reason) || auto]
   }
   const flagged = (...names) => issuesFor(...names).length > 0 || names.some((n) => F[n]?.note)
   const num = (v) => (v == null ? 'default' : String(v))
-  const loraName = (n) => n.replace(/\.(safetensors|ckpt|pt)$/i, '')
+  const loraName = (n) => displayName(n).name
   const loras = $derived(val('loras') ?? [])
-  const usable = $derived(opt.loras.filter((n) => !loras.some((l) => l.name === n)))
-  const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips and the chooser
+  const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips
   const entryOf = (name) => loraEntries.get(name)
+  const family = $derived(live.workflowCards.find((c) => c.key === job.workflow_id)?.family ?? null) // which LoRAs fit
   const w = $derived(val('width'))
   const h = $derived(val('height'))
 
@@ -99,13 +112,17 @@
   // ----- prompts: locked one by one (field.locks); every prompt locked = the whole field is locked -----
   const prompts = $derived(val('prompts') ?? [])
   const plocks = $derived(prompts.map((_, i) => F.prompts?.source === 'locked' || !!F.prompts?.locks?.[i]))
-  const emptyAt = $derived(prompts.findIndex((p) => !p.trim()))
+  const blank = $derived(prompts.flatMap((p, i) => (isUnwritten(p, qualityPrefix(job.workflow_id)) ? [i] : []))) // still to be written
+  const blankImages = $derived(prompts.length === 1 && blank.length ? job.count : blank.length) // one prompt can serve every image
   const scene = $derived(meta.scene ?? null)
   const sceneLine = $derived(scene ? [scene.subjects, scene.outfit, scene.pose, scene.setting, scene.lighting].filter(Boolean).join(' · ') : '')
   const sceneRating = $derived(scene?.rating && scene.rating !== 'general' ? scene.rating : '')
   const ratingInPrompts = $derived(!!sceneRating && prompts.some((p) => p.split(',').map((t) => t.trim().toLowerCase()).includes(sceneRating)))
   const gaps = $derived(meta.wildcard_gaps ?? [])
   const sceneTitle = $derived('The concrete scene the prompts were written from. The rating is the tag written into the prompt; edit a prompt to remove it.')
+  // why the prompts read as they do (their reasons, the scene, the wildcards): one toggle for all of it
+  let showWhy = $state(false)
+  const explained = $derived(!!scene || gaps.length > 0 || (F.prompts?.items ?? []).some((it) => it?.reason || it?.tagcheck?.length || it?.ideas?.used?.length))
   const promptsChange = (value, locks) => ({ raw: { value, locks, source: 'auto', reason: F.prompts?.reason ?? '' } })
   const savePrompts = (value, locks) => save({ prompts: promptsChange(value, locks) })
   const lockPrompt = (i, locked) => enqueue(() => api.setLocks(job.id, { prompts: [i], locked }))
@@ -154,7 +171,7 @@
     setField('input_images', next, true)
   }
 
-  const canRun = $derived(job.status === 'ready' && !blocking.length && emptyAt < 0 && prompts.length > 0)
+  const canRun = $derived(job.status === 'ready' && !blocking.length && !blank.length && prompts.length > 0)
   const loraText = $derived(loras.length ? loras.map((l) => `${loraName(l.name)} ${l.weight}`).join(', ') : 'None')
   const lockedPrompts = $derived(plocks.filter(Boolean).length)
 </script>
@@ -168,43 +185,38 @@
   <div class="whys"><WhyLine field={F[names[0]]} {fallback} issues={issuesFor(...names)} /></div>
 {/snippet}
 
-<section class="job arrive" class:busy style="animation-delay:{delay}ms">
+<section class="job arrive" class:busy style="animation-delay:{enterAfter}ms" data-job={job.id}>
   {#if busy}<span class="prog indet topbar" aria-hidden="true"><i></i></span>{/if}
   <div class="jh">
-    <h3 title={workflowTitle(job.workflow_id)}>{workflowTitle(job.workflow_id)}</h3>
-    {#if fresh}
-      <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
-    {:else}
-      <FieldChip type="count" ghost lockable={false} display="{job.count} {job.count === 1 ? 'image' : 'images'}" value={job.count} min={1} max={maxImages} step={1} onsave={(v) => setCount(v)} />
-    {/if}
-    {#if !fresh}
-      <InfoTip title="Auto and locked" text="Grey chips were chosen by the LLM (or are the workflow's defaults). Mint chips with a lock are yours: click a chip to change it and it locks, and a re-plan leaves it alone. Click the lock to hand it back. The line under each prompt says why it differs from the others." label="About auto and locked values" />
-    {/if}
-    <span class="spacer"></span>
-    {#if busy}
-      <span class="working">{fresh ? 'Planning' : 'Re-planning around your locks'}</span>
-    {:else}
-      {#if blocking.length}<span class="badge draft"><Icon name="alert" />Needs attention</span>{/if}
-      {#if canReplan}
-        <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
-      {/if}
-      <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
-      <div class="menu-wrap" use:dismissable={() => (menuOpen = false)}>
-        <button class="icon-btn" aria-label="Job actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
-        {#if menuOpen}
-          <div class="menu" role="menu" transition:pop>
-            <button role="menuitem" onclick={() => { menuOpen = false; onduplicate(job) }}><Icon name="copy" />Duplicate</button>
-            <button role="menuitem" class="danger" onclick={() => { menuOpen = false; onremove(job) }}><Icon name="trash" />Delete</button>
-          </div>
+    <div class="jt">
+      <h3 title={job.description ? undefined : workflowTitle(job.workflow_id)}>{job.description || workflowLabel(job.workflow_id)}</h3>
+      <div class="jm">
+        {#if job.description}<span class="jwf" title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>{/if}
+        {#if fresh}
+          <span class="chip ghost static">{job.count} {job.count === 1 ? 'image' : 'images'}</span>
+        {:else}
+          <FieldChip type="count" ghost lockable={false} display="{job.count} {job.count === 1 ? 'image' : 'images'}" value={job.count} min={1} max={maxImages} step={1} onsave={(v) => setCount(v)} />
+          
         {/if}
       </div>
-    {/if}
+    </div>
+    <div class="ja">
+      {#if busy}
+        <span class="working">{fresh ? 'Planning' : 'Re-planning around your locks'}</span>
+      {:else}
+        {#if blocking.length}<span class="badge draft"><Icon name="alert" />Needs attention</span>{/if}
+        {#if canReplan}
+          <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
+        {/if}
+        <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
+        <Menu label="Job actions" items={actions} />
+      {/if}
+    </div>
   </div>
 
-  {#if job.description}<p class="desc">{job.description}</p>{/if}
-  {#if meta.request}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{meta.request}</span></p>{/if}
+  {#if asked}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{asked}</span></p>{/if}
   {#if job.error && job.status === 'draft'}
-    <div class="need"><span class="msg"><Icon name="alert" />{job.error}</span>{#if canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}</div>
+    <div class="need"><span class="msg"><Icon name="alert" />{job.error}</span></div>
   {/if}
 
   {#if fresh}
@@ -218,7 +230,7 @@
               onsave={(v, lock) => saveLora(i, v, lock)} onunlock={() => setLock(['loras'], false)} onremove={() => removeLora(i)} />
           {/each}
           {#if loras.length < live.config.max_loras}
-            <FieldChip type="lora-add" options={usable} {entryOf} lockable={false} onsave={(v) => setField('loras', [...loras, v], true)} />
+            <FieldChip type="lora-add" {family} taken={loras.map((l) => l.name)} lockable={false} onsave={(v) => setField('loras', [...loras, v], true)} />
           {/if}
         </div>
 
@@ -253,41 +265,42 @@
         </div>
       {/if}
 
-      {#if emptyAt >= 0}
-        <div class="need"><span class="msg"><Icon name="alert" />Image {emptyAt + 1} has no prompt yet. This job is skipped until it does.</span></div>
+      {#if blank.length}
+        <div class="need"><span class="msg"><Icon name="alert" />{blankImages === 1 ? `Image ${blank[0] + 1} has no prompt yet. This job is skipped until it does.` : `${blankImages} images have no prompt yet. This job is skipped until they do.`}</span></div>
       {/if}
 
       {#each otherIssues as issue}
         <div class="need">
           <span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{#if issue.field !== 'job'}<b>{LABELS[issue.field] ?? issue.field}</b>{/if}{issue.message}</span>
-          {#if issue.code === 'llm_failed' && canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}
           {#if issue.code === 'no_card'}<a class="pick" href="#/library">Open Library</a><a class="pick" href="#/settings">Open Settings</a>{/if}
         </div>
       {/each}
 
-      {#if prompts.length}
-        <PromptList {prompts} locks={plocks} items={F.prompts?.items ?? []} onchange={savePrompts} onlock={lockPrompt} />
+      {#each promptIssues as issue}
+        <div class="need"><span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{issue.message}</span></div>
+      {/each}
+
+      {#if explained}
+        <button class="more why-toggle" aria-expanded={showWhy} onclick={() => (showWhy = !showWhy)}><Icon name="chevron" />Why {prompts.length === 1 ? 'this prompt' : 'these prompts'}</button>
       {/if}
-      {#if scene}
+      {#if showWhy && scene}
         <div class="job-scene" title={sceneTitle}>
           {#if sceneRating}<span class="job-scene-rating">{sceneRating}</span>{/if}
           <span class="job-scene-text"><b>Scene</b> {sceneLine}</span>
           {#if sceneRating}<span class="job-scene-hint">{ratingInPrompts ? 'rating tag in the prompt' : 'rating not in the prompt'}</span>{/if}
         </div>
       {/if}
-      {#if gaps.length}
+      {#if showWhy && gaps.length}
         <div class="job-scene" title="None of your enabled wildcard lists has entries for this part of the picture, so the model wrote it. Import or switch on a list that has some to draw from your own.">
           <span class="job-scene-hint">No wildcard list covers {new Intl.ListFormat('en').format(gaps)}; the model wrote {gaps.length === 1 ? 'it' : 'them'}.</span>
         </div>
       {/if}
-      {#each promptIssues as issue}
-        <div class="need">
-          <span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{issue.message}</span>
-          {#if issue.code === 'llm_failed' && canReplan}<button class="pick" onclick={() => onreplan(job)}>Re-plan</button>{/if}
-        </div>
-      {/each}
+      {#if prompts.length}
+        <PromptList {prompts} why={showWhy} locks={plocks} items={F.prompts?.items ?? []} prefix={qualityPrefix(job.workflow_id)} onchange={savePrompts} onlock={lockPrompt} />
+      {/if}
 
       {#if wf}
+        <button class="more" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevron" />Settings and reasons</button>
         <div class="details" class:open={detailsOpen}>
           <div>
             <dl class="dl">
@@ -297,11 +310,11 @@
                   {#if canReplan}
                     <span style="flex:1;min-width:200px;max-width:380px">
                       <select class="select" aria-label="Workflow" value={job.workflow_id ?? ''} onchange={(e) => chooseWorkflow(e.currentTarget.value)}>
-                        {#each choices as x}<option value={x.id}>{x.title}</option>{/each}
+                        {#each choices as x}<option value={x.id} title={x.title}>{displayName(x.title).label}</option>{/each}
                       </select>
                     </span>
                   {:else}
-                    <span>{workflowTitle(job.workflow_id)}</span>
+                    <span title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>
                   {/if}
                 </div>
                 {#if wfField}<div class="whys"><WhyLine field={wfField} /></div>{/if}
@@ -327,7 +340,7 @@
                 <dd><div class="row"><span class="mono">{num(val('sampler'))}</span>{@render lockBtn(['sampler'], 'sampler')}</div>{@render why(['sampler'], 'The workflow’s sampler')}</dd>
               {/if}
               {#if slots.scheduler}
-                <dt>Scheduler<InfoTip text="How noise is removed across the steps. Leave it unless the workflow's card says otherwise." /></dt>
+                <dt>Scheduler</dt>
                 <dd>
                   <div class="row">
                     <span style="width:200px">
@@ -350,7 +363,7 @@
                 <div class="row">
                   <span class="seg" role="radiogroup" aria-label="Seed strategy">
                     {#each [['random', 'Random'], ['fixed', 'Fixed'], ['increment', 'Increment']] as [k, l]}
-                      <button role="radio" aria-checked={strategy === k} onclick={() => setField('seed_strategy', k)}>{l}</button>
+                      <button role="radio" aria-checked={strategy === k} onclick={() => k !== strategy && setField('seed_strategy', k)}>{l}</button>
                     {/each}
                   </span>
                   {#if strategy !== 'random'}
@@ -395,7 +408,6 @@
             </dl>
           </div>
         </div>
-        <button class="more" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevron" />Settings and reasons</button>
       {/if}
     </div>
   {/if}

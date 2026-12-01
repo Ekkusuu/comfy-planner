@@ -1,4 +1,8 @@
 // Thin fetch wrapper. Errors carry the backend's `detail` message so they can be shown as is.
+// onReach(fn): fn(false) after a request the app never answered, fn(true) after any answer (the store keeps live.offline).
+let reached = () => {}
+export const onReach = (fn) => (reached = fn)
+
 async function req(method, path, body, raw) {
   const opt = { method, headers: {} }
   if (raw !== undefined) opt.body = raw
@@ -10,8 +14,10 @@ async function req(method, path, body, raw) {
   try {
     res = await fetch(path, opt)
   } catch {
-    throw new Error("Can't reach the Comfy Planner app. Is it running?")
+    reached(false)
+    throw Object.assign(new Error("Can't reach the Comfy Planner app. Is it running?"), { offline: true })
   }
+  reached(true)
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     let fields
@@ -51,7 +57,7 @@ export const api = {
   setCover: (id, imageId) => req('PUT', `/api/workflows/${id}/cover`, { image_id: imageId }),
   workflow: (id) => req('GET', `/api/workflows/${id}`),
   importWorkflow: (path) => req('POST', '/api/workflows/import', { path }),
-  jobs: () => req('GET', '/api/jobs'),
+  jobChanges: (since = '') => req('GET', `/api/jobs/changes?since=${encodeURIComponent(since)}`), // {rev, full, jobs, gone}
   job: (id) => req('GET', `/api/jobs/${id}`),
   createJob: (body) => req('POST', '/api/jobs', body),
   patchJob: (id, patch) => req('PATCH', `/api/jobs/${id}`, patch),
@@ -68,20 +74,28 @@ export const api = {
   retryJob: (id, mode = 'failed') => req('POST', `/api/jobs/${id}/retry`, { mode }),
   moveJob: (id, delta) => req('POST', `/api/jobs/${id}/move`, { delta }),
   cancelPlan: (id) => req('POST', `/api/plans/${id}/cancel`),
-  queueBatch: (id) => req('POST', `/api/batches/${id}/queue`),
   cancelBatch: (id) => req('POST', `/api/batches/${id}/cancel`),
   clearBatch: (id) => req('POST', `/api/batches/${id}/clear`),
   deleteBatch: (id) => req('DELETE', `/api/batches/${id}`),
-  gallery: (limit = 200, offset = 0) => req('GET', `/api/gallery?limit=${limit}&offset=${offset}`),
+  // filters: { q, workflows, favourites }; with any of them the answer lists matching images, without folders
+  gallery: (limit = 200, offset = 0, { q = '', workflows = [], favourites = false } = {}) => {
+    const query = new URLSearchParams({ limit, offset, ...(q && { q }), ...(favourites && { favourites }) })
+    for (const id of workflows) query.append('workflow', id)
+    return req('GET', `/api/gallery?${query}`)
+  },
   galleryGroup: (key) => req('GET', `/api/gallery/groups/${key}`),
   deleteGalleryGroup: (key) => req('DELETE', `/api/gallery/groups/${key}`),
   setOrder: (ids) => req('PUT', '/api/queue/order', { job_ids: ids }),
+  pauseQueue: () => req('POST', '/api/queue/pause'), // the running job finishes, nothing new starts; both answer with the queue's state
+  resumeQueue: () => req('POST', '/api/queue/resume'),
   images: (limit = 200, offset = 0, jobId) =>
     req('GET', `/api/images?limit=${limit}&offset=${offset}${jobId != null ? `&job_id=${jobId}` : ''}`),
   imageUrl: (id) => `/api/images/${id}/file`,
   thumbUrl: (id, size = 512) => `/api/images/${id}/thumb?size=${size}`,
   previewUrl: (jobId, number) => `/api/jobs/${jobId}/preview?n=${number}`, // newest step preview of a running job; n only keeps the browser from reusing an older frame
   deleteImage: (id) => req('DELETE', `/api/images/${id}`),
+  setFavourite: (id, favourite) => req('PUT', `/api/images/${id}/favourite`, { favourite }),
+  openImageFolder: (id) => req('POST', `/api/images/${id}/open-folder`),
   // cards: kind is 'workflows' or 'loras'; key is the workflow id or the LoRA file name
   cards: (kind) => req('GET', `/api/cards/${kind}`),
   card: (kind, key) => req('GET', `/api/cards/${kind}/${encodeURI(key)}`),

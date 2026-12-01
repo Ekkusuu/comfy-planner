@@ -9,6 +9,7 @@
 //   - WebView2 setup: profile folder, settings, background colour
 //   - behaviour: links to other sites open in the default browser, a small right-click menu,
 //     F5 / Ctrl+R reload, a Save dialog for downloads, a plain "cannot reach the server" page
+//   - file and folder pickers the page can ask for (the setup page's Browse buttons)
 //
 // Plain C# 5 (see Launcher.cs). The DPI awareness that keeps the window sharp is declared in app.manifest.
 
@@ -100,6 +101,7 @@ namespace ComfyPlanner
         private bool _lowMemory;        // hidden or minimized: the WebView2 is asked to use less memory (SetLowMemory)
         private bool _showingError;     // the "cannot reach the server" page is up
         private bool _allowDataPage;    // the next navigation is our own error page
+        private bool _picking;          // a file or folder dialog the page asked for is open
 
         public AppWindow(string root, string url, Action<string> log)
         {
@@ -162,6 +164,13 @@ namespace ComfyPlanner
                 _web.NewWindowRequested += OnNewWindowRequested;
                 _web.ContextMenuRequested += OnContextMenuRequested;
                 _web.DownloadStarting += OnDownloadStarting;
+                _web.WebMessageReceived += OnWebMessageReceived;
+                // Tells the page, before its own scripts run, that this window can open the pickers.
+                await _web.AddScriptToExecuteOnDocumentCreatedAsync("window.comfyPlannerHost = { picker: true };");
+                if (IsDisposed)
+                {
+                    return null;
+                }
 
                 _showTimer.Start();
                 _web.Navigate(_url);
@@ -431,6 +440,83 @@ namespace ComfyPlanner
             finally
             {
                 deferral.Complete();
+            }
+        }
+
+        // ---------- file and folder pickers ----------
+
+        // A page is never told where a file is, so it asks here: "pick|folder|<where to start>" or
+        // "pick|model|<where to start>". The answer is "picked|<kind>|<path>", with an empty path when the dialog was
+        // closed. Only the app's own pages are heard, and all they learn is the path the user chose.
+        private void OnWebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            if (!IsAppUrl(e.Source))
+            {
+                return;
+            }
+            string message;
+            try
+            {
+                message = e.TryGetWebMessageAsString();
+            }
+            catch (ArgumentException)
+            {
+                return; // not a string
+            }
+            string[] parts = (message ?? "").Split(new char[] { '|' }, 3);
+            if (_picking || parts.Length != 3 || parts[0] != "pick" || (parts[1] != "folder" && parts[1] != "model"))
+            {
+                return;
+            }
+            _picking = true;
+            string kind = parts[1];
+            string start = parts[2];
+            // Not from inside this handler: a dialog runs its own message loop, which the WebView2 does not allow here.
+            BeginInvoke(new MethodInvoker(delegate
+            {
+                string path = Pick(kind, start);
+                _picking = false;
+                if (_web != null)
+                {
+                    _web.PostWebMessageAsString("picked|" + kind + "|" + path);
+                }
+            }));
+        }
+
+        // The chosen path, or "" when the dialog was closed (or could not be shown).
+        private string Pick(string kind, string start)
+        {
+            try
+            {
+                if (kind == "folder")
+                {
+                    using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+                    {
+                        dialog.Description = "Choose the ComfyUI folder: the one that holds main.py.";
+                        dialog.ShowNewFolderButton = false;
+                        if (Directory.Exists(start))
+                        {
+                            dialog.SelectedPath = start;
+                        }
+                        return dialog.ShowDialog(this) == DialogResult.OK ? dialog.SelectedPath : "";
+                    }
+                }
+                using (OpenFileDialog dialog = new OpenFileDialog())
+                {
+                    dialog.Title = "Choose a language model";
+                    dialog.Filter = "Language models (*.gguf)|*.gguf|All files|*.*";
+                    dialog.RestoreDirectory = true;
+                    if (File.Exists(start))
+                    {
+                        dialog.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(start));
+                    }
+                    return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : "";
+                }
+            }
+            catch (Exception ex)
+            {
+                _log("the file picker failed: " + ex.Message);
+                return "";
             }
         }
 

@@ -1,5 +1,7 @@
 """Image thumbnails, deleting images, and workflow covers over the HTTP API."""
+import os
 import sqlite3
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -69,13 +71,33 @@ def test_thumb_without_file_is_404(client, config):
     assert client.get(f"/api/images/{job['images'][0]['id']}/thumb").status_code == 404
 
 
-def test_delete_image_removes_row_file_thumbs_and_cover_pin(client, config):
+def test_open_folder_opens_only_the_folder_of_an_image(client, config, monkeypatch):
+    opened = []
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(os, "startfile", opened.append, raising=False)      # no test opens a window
+    _, (first, second) = make_images(client, config)
+    assert client.post(f"/api/images/{first}/open-folder").json() == {"opened": True}
+    assert opened == [str((config.images_dir / "2026-01-01").resolve())]
+
+    assert client.post("/api/images/999/open-folder").status_code == 404
+    db = client.app.state.store.db
+    outside = config.data_dir / "elsewhere.png"
+    outside.write_bytes(b"x")
+    db.execute("UPDATE images SET file_path = '../elsewhere.png' WHERE id = ?", (second,))      # a record pointing away
+    assert client.post(f"/api/images/{second}/open-folder").status_code == 403
+    db.execute("UPDATE images SET file_path = 'gone/away.png' WHERE id = ?", (second,))
+    assert client.post(f"/api/images/{second}/open-folder").status_code == 404
+    assert len(opened) == 1
+
+
+def test_delete_image_removes_row_file_thumbs_and_cover_pin(client, config, recycle_bin):
     wf_id, (first, second) = make_images(client, config)
     path = config.images_dir / client.get(f"/api/images/{first}").json()["file_path"]
     client.get(f"/api/images/{first}/thumb?size=256")
     assert client.put(f"/api/workflows/{wf_id}/cover", json={"image_id": first}).json()["cover_image_id"] == first
 
     assert client.delete(f"/api/images/{first}").json() == {"deleted": first}
+    assert recycle_bin.moved == [path]                              # to the Recycle Bin, never a permanent delete
     assert client.get(f"/api/images/{first}").status_code == 404
     assert not path.exists() and not list(config.thumbs_dir.glob(f"{first}-*"))
     assert [i["id"] for i in client.get("/api/images").json()] == [second]
@@ -83,6 +105,25 @@ def test_delete_image_removes_row_file_thumbs_and_cover_pin(client, config):
     assert wf["cover_pinned"] is False and wf["cover_image_id"] == second   # pin cleared, newest image shown
     assert client.get(f"/api/jobs/{client.get(f'/api/images/{second}').json()['job_id']}").status_code == 200  # job stays
     assert client.delete(f"/api/images/{first}").status_code == 404
+
+
+def test_an_image_windows_refuses_to_recycle_is_kept(client, config, recycle_bin):
+    wf_id, (first, _) = make_images(client, config)
+    path = config.images_dir / client.get(f"/api/images/{first}").json()["file_path"]
+    client.get(f"/api/images/{first}/thumb?size=256")
+    recycle_bin.fail_on = path.name
+
+    res = client.delete(f"/api/images/{first}")
+    assert res.status_code == 409 and "Nothing was changed" in res.json()["detail"]
+    assert path.is_file() and list(config.thumbs_dir.glob(f"{first}-*"))
+    assert client.get(f"/api/images/{first}").status_code == 200
+
+
+def test_an_image_whose_file_is_already_gone_can_still_be_deleted(client, config, recycle_bin):
+    _, (first, _) = make_images(client, config)
+    (config.images_dir / client.get(f"/api/images/{first}").json()["file_path"]).unlink()
+    assert client.delete(f"/api/images/{first}").status_code == 200
+    assert recycle_bin.moved == [] and client.get(f"/api/images/{first}").status_code == 404
 
 
 def test_delete_refuses_unfinished_images(client, config):

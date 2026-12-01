@@ -3,9 +3,6 @@
 
 export const stem = (key) => key.replace(/\\/g, '/').split('/').pop().replace(/\.(safetensors|ckpt|pt)$/i, '')
 
-/** The name as a person reads it: "style-a-anima-base-epoch-05" is "style a anima base epoch 05". */
-export const pretty = (key) => stem(key).replace(/[-_]+/g, ' ')
-
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** [{ start, end, key }] of every mention in the text, in the order written. `keys` are LoRA file names. */

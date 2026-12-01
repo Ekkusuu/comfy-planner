@@ -7,11 +7,13 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import LoraCover from './LoraCover.svelte'
+  import LoraRow from './LoraRow.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
-  import { live, previews, toastError, getWorkflow, refreshLoras } from './store.svelte.js'
+  import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
   import { autogrow } from './motion.js'
-  import { mentioned, pretty, scan, stem, typing, withoutMention } from './mentions.js'
+  import { mentioned, scan, stem, typing, withoutMention } from './mentions.js'
+  import { displayName } from './names.js'
 
   // onplan(request, workflowId, inputImages) -> Promise<boolean>: true when the plan was accepted (the box is cleared then).
   // `planning`: a plan is already running; the box stays open, and a new request joins the line behind it.
@@ -32,23 +34,16 @@
   let images = $state(draft.images) // names on ComfyUI, from POST /api/comfy/upload
   let uploading = $state(0)
   let area
-  let picker
+  let picker = $state()
   let chosen = $state(localStorage.getItem(KEY))
   let open = $state(!localStorage.getItem(KEY)) // the tiles stay open until a workflow is chosen
   let needed = $state(0) // input images the chosen workflow needs (0 unless it edits pictures)
   let broken = $state(false) // the chosen workflow's cover failed to load
 
-  // workflows the planner can use: runnable, with an approved card (or a draft one when drafts are allowed)
-  const cardOk = (c) => c.status === 'approved' || (live.config.allow_draft_cards && c.status === 'draft')
-  const usable = $derived(
-    live.workflows
-      .map((w) => ({ w, c: live.workflowCards.find((c) => c.key === w.id) }))
-      .filter(({ w, c }) => w.runnable && c && cardOk(c))
-      .map(({ w, c }) => ({ ...w, best_for: c.best_for, purpose: c.purpose })) // what it is for, shown on the tiles
-  )
+  const usable = $derived(planWorkflows())
   const skipped = $derived(live.workflows.length - usable.length)
   const current = $derived(usable.find((w) => w.id === chosen) ?? null)
-  const noCards = $derived(live.ready && usable.length === 0)
+  const currentName = $derived(current ? displayName(current.title) : null)
   const edits = $derived(current?.kind === 'edit')
   const missingImages = $derived(edits && images.length < 1) // the first image is required, more are optional
   const canPlan = $derived(!!current && text.trim().length > 0 && uploading === 0 && !missingImages)
@@ -64,8 +59,9 @@
     const id = current?.kind === 'edit' ? current.id : null
     needed = 0
     broken = false
-    if (id) getWorkflow(id).then((w) => { if (current?.id === id) needed = w.slots?.input_images?.length ?? 1 }).catch(toastError)
-    else if (current) images = [] // not before the workflows have loaded: a saved draft keeps its images until then
+    if (id && !live.offline) getWorkflow(id).then((w) => { if (current?.id === id) needed = w.slots?.input_images?.length ?? 1 }).catch(toastLoadError)
+    // not before the workflows have loaded (a saved draft keeps its images until then), nor while you browse the tiles
+    else if (current && !open) images = []
   })
   $effect(() => {
     // the draft follows the box; an empty box leaves nothing behind
@@ -80,13 +76,24 @@
     requestAnimationFrame(regrow) // a restored long text gets its height once the box is laid out
   })
 
-  async function choose(id) {
+  let line = $state() // the chosen workflow's one line, which opens the tiles again
+  /** A click, Enter or Space on a tile picks it and folds the list. The arrow keys only move the choice: the list stays. */
+  async function choose(id, browsing = false) {
     chosen = id
     localStorage.setItem(KEY, id)
+    if (browsing) return
     await new Promise((r) => setTimeout(r, 380)) // let the tick land before the tiles fold away
     open = false
     await tick()
-    if (!text.trim()) area?.focus({ preventScroll: true })
+    ;(text.trim() ? line : area)?.focus({ preventScroll: true })
+  }
+  /** Esc in the list folds it and goes back to the chosen workflow's line. */
+  async function tilesKey(e) {
+    if (e.key !== 'Escape' || !current) return
+    e.preventDefault()
+    open = false
+    await tick()
+    line?.focus({ preventScroll: true })
   }
 
   function regrow() {
@@ -95,7 +102,7 @@
   async function submit() {
     if (!canPlan) return
     const request = text.trim()
-    const sent = [...images]
+    const sent = edits ? [...images] : []
     if (await onplan(request, current.id, sent)) {
       text = ''
       images = []
@@ -111,11 +118,18 @@
     }
   }
 
+  /** The request was sent again from its failed status: take it out of the box, if it still sits there as it was. */
+  export function clear(request) {
+    if (text.trim() !== request) return
+    text = ''
+    images = []
+    requestAnimationFrame(regrow)
+  }
+
   // ----- @: pick a LoRA by name -----
   const family = $derived(live.workflowCards.find((c) => c.key === chosen)?.family ?? null)
   const loraKeys = $derived(live.loras.filter((l) => l.card).map((l) => l.key))
-  const loraCardOk = (l) => l.status === 'approved' || (live.config.allow_draft_cards && l.status === 'draft')
-  const takes = (l) => !!l.card && l.state !== 'removed' && loraCardOk(l) && l.card.family === family // the planner would use it
+  const takes = (l) => !!l.card && l.state !== 'removed' && cardUsable(l.status) && l.card.family === family // the planner would use it
   const named = $derived(mentioned(text, loraKeys))
   let typed = $state(null) // { at, query }: the word after an @ at the caret
   let active = $state(0)
@@ -131,7 +145,7 @@
   const menu = $derived(rows.length > 0) // with nothing to offer it stays closed: an @ is also how artist tags are written
   const chips = $derived(named.map((key) => {
     const l = live.loras.find((x) => x.key === key)
-    return { key, entry: l, ok: takes(l), why: !loraCardOk(l) ? 'its card is not approved' : l.card.family !== family ? `it is a ${l.card.family} LoRA` : 'it is not available' }
+    return { key, entry: l, ok: takes(l), why: !cardUsable(l?.status) ? 'its card is not approved' : l.card.family !== family ? `it is a ${l.card.family} LoRA` : 'it is not available' }
   }))
 
   function look() {
@@ -205,7 +219,7 @@
     <div class="wf">
       <div class="wf-head">
         {#if current}
-          <button type="button" class="sel" class:open aria-expanded={open} aria-controls="rq-tiles" title={open ? 'Close the list' : 'Change the workflow'} onclick={() => (open = !open)}>
+          <button type="button" class="sel" class:open bind:this={line} aria-expanded={open} aria-controls="rq-tiles" title={open ? 'Close the list' : 'Change the workflow'} onclick={() => (open = !open)} onkeydown={(e) => open && tilesKey(e)}>
             <span class="mini">
               {#if current.cover_image_id !== null && !broken}
                 <img src={api.thumbUrl(current.cover_image_id, 384)} alt="" decoding="async" onerror={() => (broken = true)} />
@@ -213,7 +227,7 @@
                 <Icon name={edits ? 'wand' : 'image'} />
               {/if}
             </span>
-            <span class="nm-wf">{current.title}</span>
+            <span class="nm-wf" title={current.title}>{currentName.name}{#if currentName.variant}<span class="variant">{currentName.variant}</span>{/if}</span>
             <span class="chev"><Icon name="chevron" /></span>
           </button>
         {:else}
@@ -223,7 +237,7 @@
       </div>
       <div class="reveal" class:open id="rq-tiles">
         <div>
-          <div class="tiles">
+          <div class="tiles" onkeydown={tilesKey} role="presentation">
             <WorkflowPicker workflows={usable} value={chosen} onchange={choose} />
             {#if skipped}
               <p class="skipped">{skipped} {skipped === 1 ? 'workflow isn’t' : 'workflows aren’t'} listed: {skipped === 1 ? 'it is' : 'they are'} not runnable or {skipped === 1 ? 'has' : 'have'} no approved card. <a href="#/library">See why in Library</a></p>
@@ -254,11 +268,9 @@
     {#if menu}
       <div class="at-menu" id="rq-at" role="listbox" aria-label="LoRAs">
         {#each rows as l, i (l.key)}
-          <button type="button" class="at-row" class:on={i === active} id="rq-at-{i}" role="option" aria-selected={i === active} tabindex="-1" title={l.key}
+          <button type="button" class="lora-row" class:on={i === active} id="rq-at-{i}" role="option" aria-selected={i === active} tabindex="-1" title={l.key}
             onmousedown={(e) => e.preventDefault()} onmousemove={() => (active = i)} onclick={() => insert(l)}>
-            <span class="at-thumb"><LoraCover entry={l} /></span>
-            <span class="at-name">{pretty(l.key)}</span>
-            <span class="at-kind">{l.card.kind}</span>
+            <LoraRow entry={l} note={l.card.kind} />
           </button>
         {/each}
       </div>
@@ -270,9 +282,9 @@
       {#each chips as c (c.key)}
         <span class="at-chip" class:off={!c.ok} title={c.ok ? `${c.key} is used at its recommended weight` : `${c.key} is not used: ${c.why}`}>
           <span class="at-thumb"><LoraCover entry={c.entry} /></span>
-          <span class="at-nm">{pretty(c.key)}</span>
+          <span class="at-nm">{displayName(c.key).name}</span>
           {#if !c.ok}<span class="at-off">not used</span>{/if}
-          <button type="button" class="at-x" aria-label="Remove {pretty(c.key)} from the request" onclick={() => unname(c.key)}><Icon name="x" /></button>
+          <button type="button" class="at-x" aria-label="Remove {displayName(c.key).name} from the request" onclick={() => unname(c.key)}><Icon name="x" /></button>
         </span>
       {/each}
     </div>
@@ -306,17 +318,10 @@
       <span class="keys">Ctrl+Enter</span>
     {/if}
     <button type="button" class="btn" class:primary onclick={submit} disabled={!canPlan}>
-      <Icon name="spark" />{planning ? 'Queue plan' : 'Plan'}
+      <Icon name="spark" />{planning ? 'Plan next' : 'Plan'}
     </button>
     <InfoTip title="Plan" text="The local LLM splits your request into jobs on the workflow you chose, picks LoRAs and settings for each, writes a different prompt per image, and says why. Nothing runs until you press Run. You can plan another request while one is running: it waits in line and is planned next. Ask for as many images as you like: 100 different scenes are planned one by one, each on its own, which takes a while. To keep two things apart, put --- between them (inline or on its own line); each part is planned as a request of its own. For something that applies to all of them, write it first and end it with ===, for example: for all the images use the ink LoRA === a knight --- a cabin --- 5 dragons. Type @ to pick a LoRA by name: a LoRA named that way is always used, at its recommended weight, on the images the text applies to." label="About planning" />
   </div>
-
-  {#if noCards}
-    <p class="warn">
-      <Icon name="alert" />
-      <span>Planning needs a runnable workflow with an approved card, and none is ready yet. <a href="#/library">Approve one in the Library</a>, or <a href="#/settings">allow draft cards in Settings</a>.</span>
-    </p>
-  {/if}
 </div>
 
 <style>
@@ -327,55 +332,48 @@
   .tiles :global(.picker) { position: static; }
   .tiles :global(.nav) { top: 2px; right: -6px; }
   .wf-head { display: flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding-right: 64px; }
-  .ask { font-size: 13.5px; font-weight: 500; color: var(--text-soft); margin-right: 2px; }
+  .ask { font-size: var(--fs-md); font-weight: 500; color: var(--text-soft); margin-right: 2px; }
   .sel { display: inline-flex; align-items: center; gap: 9px; min-width: 0; height: 36px; margin-left: -4px; padding: 0 8px 0 4px; border-radius: var(--r-lg); color: var(--text); transition: background 0.2s var(--ease); }
   .sel:hover { background: var(--raised); }
   .sel:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
-  .mini { width: 32px; height: 26px; border-radius: 6px; overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); display: grid; place-items: center; flex: none; color: var(--faint); }
+  .mini { width: 32px; height: 26px; border-radius: var(--r-sm); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); display: grid; place-items: center; flex: none; color: var(--faint); }
   .mini img { width: 100%; height: 100%; object-fit: cover; }
   .mini :global(svg.i) { width: 14px; height: 14px; }
-  .nm-wf { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
+  .nm-wf { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 500; }
+  .variant { margin-left: 8px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
   .chev { display: grid; color: var(--faint); transition: transform 0.35s var(--ease), color 0.2s var(--ease); }
   .sel:hover .chev { color: var(--text-soft); }
   .sel.open .chev { transform: rotate(180deg); }
   .chev :global(svg.i) { width: 14px; height: 14px; }
   .tiles { display: grid; gap: 6px; padding: 2px 0 4px; }
-  .skipped { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+  .skipped { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--muted); }
   .skipped a { color: var(--text-soft); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; transition: text-decoration-color 0.2s var(--ease); }
   .skipped a:hover { text-decoration-color: var(--text-soft); }
   .rq-input { position: relative; }
   /* the menu hangs under the textarea and over what follows it (chips, the bar); .rq doesn't clip */
   .at-menu { position: absolute; z-index: 30; left: -8px; right: -8px; top: calc(100% + 6px); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 1px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-pop); animation: fadein 0.18s var(--ease) backwards; }
-  .at-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 4px 10px 4px 4px; border-radius: var(--r-lg); text-align: left; color: var(--text-soft); font-size: 13.5px; }
-  .at-row.on { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--mint-line); }
-  .at-thumb { position: relative; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
-  .at-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .at-kind { flex: none; color: var(--faint); font-size: 12px; text-transform: capitalize; }
+  .at-thumb { position: relative; width: 34px; height: 34px; border-radius: var(--r-sm); overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
   .named { display: flex; flex-wrap: wrap; gap: 6px; }
-  .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: 12.5px; max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
-  .at-chip .at-thumb { width: 28px; height: 28px; border-radius: 5px; box-shadow: none; }
+  .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
+  .at-chip .at-thumb { width: 28px; height: 28px; border-radius: calc(var(--r-md) - 3px); box-shadow: none; }
   .at-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .at-chip.off .at-nm { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line2); }
-  .at-off { flex: none; color: var(--amber); font-size: 12px; }
-  .at-x { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; flex: none; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .at-x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+  .at-off { flex: none; color: var(--amber); font-size: var(--fs-xs); }
+  .at-x { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; flex: none; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .at-x:hover { color: var(--text); background: var(--hover); }
   .at-x :global(svg.i) { width: 12px; height: 12px; }
-  textarea { display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: 15px; line-height: 1.6; caret-color: var(--mint); }
+  textarea { display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: var(--fs-lg); line-height: 1.6; caret-color: var(--mint); }
   textarea::placeholder { color: var(--faint); }
   .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
-  .keys { color: var(--faint); font-family: var(--mono); font-size: 12px; margin-right: 2px; }
-  .need-wf { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+  .keys { color: var(--faint); font-family: var(--mono); font-size: var(--fs-xs); margin-right: 2px; }
+  .need-wf { color: var(--muted); font-size: var(--fs-sm); margin-right: 2px; }
   .imgs { display: flex; flex-wrap: wrap; gap: 6px; }
-  .img { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: 12.5px; max-width: 240px; animation: fadein 0.35s var(--ease) backwards; }
-  .img img { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; flex: none; }
+  .img { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); max-width: 240px; animation: fadein 0.35s var(--ease) backwards; }
+  .img img { width: 28px; height: 28px; border-radius: calc(var(--r-md) - 3px); object-fit: cover; flex: none; }
   .img > :global(svg.i) { margin: 0 6px; }
   .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
   .img.up { padding-right: 10px; }
-  .x { width: 24px; height: 24px; border-radius: 5px; display: grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
-  .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+  .x { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .x:hover { color: var(--text); background: var(--hover); }
   .x :global(svg.i) { width: 12px; height: 12px; }
-  .warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 11px; border-radius: var(--r-md); background: var(--amber-dim); border: 1px solid var(--amber-line); color: var(--text-soft); font-size: 13px; line-height: 1.45; }
-  .warn :global(svg.i) { color: var(--amber); margin-top: 1px; }
-  .warn a { color: var(--text); border-bottom: 1px solid var(--amber-line); }
-  .warn a:hover { border-color: var(--amber); }
 </style>

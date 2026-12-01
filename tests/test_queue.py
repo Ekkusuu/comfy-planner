@@ -121,6 +121,17 @@ async def test_failed_image_marks_job_failed_and_retry_only_reruns_failed(store,
     assert store.retry_job(job["id"], "all")["status"] == "queued"        # whole job again
 
 
+async def test_a_retried_job_starts_its_clock_again(store, worker, tagwf, comfy, db):
+    job = make_job(store, tagwf["id"], count=2, queue=True)
+    comfy.fail_with = ComfyError("node 41: out of memory")
+    await run_until_idle(worker)
+    db.execute("UPDATE jobs SET started_at = '2026-01-01T00:00:00+00:00' WHERE id = ?", (job["id"],))    # long ago
+    assert store.retry_job(job["id"], "failed")["started_at"] is None       # waiting again: not started
+    comfy.fail_with = None
+    await run_until_idle(worker)
+    assert not store.get_job(job["id"])["started_at"].startswith("2026-01-01")
+
+
 async def test_reorder_and_move(store, tagwf):
     ids = [make_job(store, tagwf["id"], queue=True)["id"] for _ in range(3)]
     assert store.queued_ids() == ids
@@ -139,6 +150,16 @@ async def test_jobs_run_in_queue_order(store, worker, tagwf):
     store.move_job(b, -1)
     await run_until_idle(worker)
     assert [g["41"]["inputs"]["seed"] for g in worker.comfy.graphs] == [2, 1]
+
+
+async def test_a_lora_in_a_subfolder_is_sent_under_comfys_own_name(store, worker, tagwf, comfy, oi):
+    listed = {"LoraLoaderModelOnly": {"input": {"required": {"lora_name": [["style\\ink.safetensors"]]}}}}
+    comfy.oi = {**oi, **listed}
+    job = store.create_job(tagwf["id"], 1, {"prompts": [PROMPT], "loras": [{"name": "style/ink.safetensors", "weight": 0.8}]},
+                           queue=True, object_info=comfy.oi)      # either slash is the same file
+    await run_until_idle(worker)
+    assert comfy.graphs[0]["lora_1"]["inputs"]["lora_name"] == "style\\ink.safetensors"
+    assert store.get_job(job["id"])["images"][0]["recipe"]["loras"][0]["name"] == "style/ink.safetensors"    # ours stays as it was
 
 
 async def test_cancel_queued_job(store, worker, tagwf):
@@ -220,6 +241,7 @@ async def test_restart_resets_running_to_queued(store, worker, tagwf, db):
     store.recover()                                                         # what happens at app start
     again = store.get_job(job["id"])
     assert again["status"] == "queued" and [i["status"] for i in again["images"]] == ["pending", "pending"]
+    assert again["started_at"] is None                                      # elapsed time doesn't count the time the app was off
 
 
 async def test_comfy_down_pauses_with_message_then_continues(store, worker, tagwf, comfy):

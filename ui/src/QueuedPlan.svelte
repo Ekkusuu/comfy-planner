@@ -21,6 +21,6 @@
 
 <style>
   .qp { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px 4px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); animation: fadein 0.4s var(--ease) backwards; }
-  .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); font-size: 13.5px; }
-  .turn { flex: none; color: var(--muted); font-size: 12.5px; }
+  .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); font-size: var(--fs-md); }
+  .turn { flex: none; color: var(--muted); font-size: var(--fs-sm); }
 </style>

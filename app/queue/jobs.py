@@ -1,8 +1,11 @@
 """Jobs and their images in SQLite: create from field values, state changes, ordering."""
+import asyncio
+
 from app.config import Config
 from app.db import Database, dumps, now
 from app.fields import (SEED_STRATEGIES, blocking, clamp_number, make_issue, normalize_fields, plain_values, prompt_locks, round_size,
                         seed_for_image, settle_prompts)
+from app.library import trash
 from app.library.card_models import LoraCard, WorkflowCard
 from app.library.cards import CardStore
 from app.library.workflows import WorkflowLibrary
@@ -11,6 +14,7 @@ from app.planning.lora_words import clean_prompts
 from app.planning.scene import scene_text
 from app.planning.intent import intent_text
 from app.planning import content_safety
+from app.queue.changes import JobChanges
 from app.thumbs import remove_thumbs
 from app.wildcards.expand import expand_for_image, find_tokens, unknown_refs
 from app.wildcards.ideas import idea_record
@@ -55,6 +59,7 @@ class JobStore:
                  cards: CardStore | None = None):
         self.db, self.config, self.library, self.wildcards, self.cards = db, config, library, wildcards, cards
         self._job_columns: list[str] | None = None      # the jobs table's columns, read once for list_jobs
+        self._changes = JobChanges(db)
 
     # ---------- create ----------
 
@@ -186,24 +191,42 @@ class JobStore:
             job["images"] = self.db.rows("SELECT * FROM images WHERE job_id = ? ORDER BY idx", (job_id,))
         return job
 
-    def list_jobs(self, status: str | None = None) -> list[dict]:
-        """Jobs with per-image status counts (no recipes). A job the user cleared from the Queue page comes back slim: `fields` is empty and
-        `meta` holds only the request (the Gallery shows it), so the list stays small however many finished jobs there are. get_job has
-        everything."""
+    def list_jobs(self, status: str | None = None, after: int | None = None) -> list[dict]:
+        """Jobs with per-image status counts (no recipes) and the id of each one's cover: its first finished image, or None.
+        A job the user cleared from the Queue page comes back slim: `fields` is empty and `meta` holds only the request (the
+        Gallery shows it), so the list stays small however many finished jobs there are. get_job has everything.
+        `after` keeps only the jobs written since that change number (see changes)."""
         if self._job_columns is None:
             self._job_columns = [r["name"] for r in self.db.conn.execute("PRAGMA table_info(jobs)")]
         slim = {"fields": "'{}'", "meta": "json_object('request', json_extract(j.meta, '$.request'))"}
         columns = ", ".join(f"CASE WHEN j.cleared_at IS NULL THEN j.{c} ELSE {slim[c]} END AS {c}" if c in slim else f"j.{c}"
                             for c in self._job_columns)
-        sql = (f"SELECT {columns}, p.request AS batch_request FROM jobs j LEFT JOIN plans p ON p.id = j.batch_id"
-               + (" WHERE j.status = ?" if status else "") + " ORDER BY j.position, j.id")
-        jobs = self.db.rows(sql, (status,) if status else ())
+        changed = "IN (SELECT job_id FROM job_changes WHERE rev > ?)"
+        wanted = [(sql, value) for sql, value in (("j.status = ?", status), (f"j.id {changed}", after)) if value is not None]
+        where = " WHERE " + " AND ".join(sql for sql, _ in wanted) if wanted else ""
+        jobs = self.db.rows(f"SELECT {columns}, p.request AS batch_request FROM jobs j LEFT JOIN plans p ON p.id = j.batch_id"
+                            f"{where} ORDER BY j.position, j.id", tuple(value for _, value in wanted))
         counts: dict[int, dict] = {}
-        for r in self.db.rows("SELECT job_id, status, COUNT(*) AS n FROM images GROUP BY job_id, status"):
+        covers: dict[int, int] = {}
+        where, params = ("", ()) if after is None else (f"WHERE job_id {changed}", (after,))
+        # with MIN(idx) in the query, SQLite takes the bare `id` from that same row
+        for r in self.db.rows(f"SELECT job_id, status, COUNT(*) AS n, MIN(idx), id FROM images {where} GROUP BY job_id, status", params):
             counts.setdefault(r["job_id"], {})[r["status"]] = r["n"]
+            if r["status"] == "done":
+                covers[r["job_id"]] = r["id"]
         for job in jobs:
             job["image_counts"] = counts.get(job["id"], {})
+            job["cover_image_id"] = covers.get(job["id"])
         return jobs
+
+    def changes(self, since: str = "") -> dict:
+        """The job list, or only what changed in it since an earlier answer: {rev, full, jobs, gone}. Hand `rev` back as
+        `since` to get the jobs added or changed meanwhile and the ids of the deleted ones (`gone`). `full`: `jobs` is the
+        whole list (the first call, or a `since` this app can't answer)."""
+        after = self._changes.after(since)
+        rev = self._changes.rev()
+        return {"rev": rev, "full": after is None, "jobs": self.list_jobs(after=after),
+                "gone": [] if after is None else self._changes.deleted(after)}
 
     def get_image(self, image_id: int) -> dict:
         image = self.db.row("SELECT i.*, j.workflow_id FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.id = ?", (image_id,))
@@ -220,17 +243,43 @@ class JobStore:
                                 WHERE {where} ORDER BY i.finished_at DESC, i.id DESC LIMIT ? OFFSET ?""",
                             (*params, limit, offset))
 
-    def delete_image(self, image_id: int):
-        """Remove an image's row, its file and its cached thumbnails. A pinned workflow cover falls back to the
-        newest image. The job stays, even with no images left."""
+    def set_favourite(self, image_id: int, favourite: bool) -> dict:
+        """Mark a finished image as a favourite (its `rating` becomes 1) or take the mark off. A favourite leads its folder's
+        cover, and the planner reads the prompts of favourites as examples of what you like."""
+        if self.get_image(image_id)["status"] != "done":
+            raise JobError("Only a finished image can be a favourite.")
+        self.db.execute("UPDATE images SET rating = ? WHERE id = ?", (1 if favourite else None, image_id))
+        return self.get_image(image_id)
+
+    async def delete_image(self, image_id: int):
+        """Delete one finished image (see delete_images)."""
         image = self.get_image(image_id)
         if image["status"] in ("pending", "running"):
             raise ImageBusy("This image hasn't finished yet. Cancel its job instead.")
-        self.db.execute("UPDATE workflows SET cover_image_id = NULL WHERE cover_image_id = ?", (image_id,))
-        self.db.execute("DELETE FROM images WHERE id = ?", (image_id,))
-        if image["file_path"]:
-            (self.config.images_dir / image["file_path"]).unlink(missing_ok=True)
-        remove_thumbs(self.config, image_id)
+        await self.delete_images([image])
+
+    async def delete_images(self, images: list[dict]):
+        """Move the images' files to the Recycle Bin (never a permanent delete), then remove their rows and cached
+        thumbnails. A pinned workflow cover falls back to the newest image. The jobs stay, even with no images left.
+        When Windows refuses a file, that image and the ones after it are kept."""
+        files = {i["id"]: self.config.images_dir / i["file_path"] for i in images if i["file_path"]}
+        files = {image_id: path for image_id, path in files.items() if path.is_file()}      # one that is already gone only loses its row
+        try:
+            await asyncio.to_thread(trash.trash_files, list(files.values()))
+        except trash.TrashError as e:
+            moved = [i for i in images if files.get(i["id"]) in e.moved]
+            if not moved:
+                raise
+            self._forget_images(moved)
+            raise JobError(f"{e} {len(moved)} of the {len(images)} images were moved to the Recycle Bin before that; "
+                           "delete the rest again.") from e
+        self._forget_images(images)
+
+    def _forget_images(self, images: list[dict]):
+        for image in images:
+            self.db.execute("UPDATE workflows SET cover_image_id = NULL WHERE cover_image_id = ?", (image["id"],))
+            self.db.execute("DELETE FROM images WHERE id = ?", (image["id"],))
+            remove_thumbs(self.config, image["id"])
 
     # ---------- state changes ----------
 
@@ -292,7 +341,8 @@ class JobStore:
             (job_id,)).rowcount
         if reset == 0:
             raise JobError(f"Job {job_id} has no failed or cancelled images to retry.")
-        self.db.execute("UPDATE jobs SET status = 'queued', position = ?, error = NULL, finished_at = NULL, cleared_at = NULL WHERE id = ?",
+        # a new run: its start is when the worker takes it up again, so elapsed times leave out the wait in between
+        self.db.execute("UPDATE jobs SET status = 'queued', position = ?, error = NULL, started_at = NULL, finished_at = NULL, cleared_at = NULL WHERE id = ?",
                         (self._next_position(), job_id))
         return self.get_job(job_id)
 
@@ -492,7 +542,7 @@ class JobStore:
     def recover(self):
         """After a restart: a job that was running goes back to the queue, its running image to pending."""
         self.db.execute("UPDATE images SET status = 'pending', started_at = NULL WHERE status = 'running'")
-        self.db.execute("UPDATE jobs SET status = 'queued' WHERE status = 'running'")
+        self.db.execute("UPDATE jobs SET status = 'queued', started_at = NULL WHERE status = 'running'")      # the time the app was off doesn't count
         self.db.execute("UPDATE jobs SET status = 'draft', error = 'Planning was interrupted when the app stopped. Re-plan this job.' "
                         "WHERE status = 'planning'")
         self.db.execute("UPDATE plans SET status = 'failed', error = 'The app stopped before planning finished.', finished_at = ? "
@@ -598,6 +648,7 @@ def _check_against_object_info(fields: dict, oi: dict):
         if value is not None and options and value not in options:
             raise JobError(f"{name} '{value}' is not available in ComfyUI.")
     lora_options = oi.get("LoraLoaderModelOnly", {}).get("input", {}).get("required", {}).get("lora_name", [[]])[0]
+    known = {n.replace("\\", "/") for n in lora_options}      # either slash: the worker sends ComfyUI's spelling (graph.as_listed)
     for lora in fields["loras"]["value"]:
-        if lora_options and lora["name"] not in lora_options:
+        if lora_options and lora["name"].replace("\\", "/") not in known:
             raise JobError(f"LoRA '{lora['name']}' not found in ComfyUI's loras folder.")
