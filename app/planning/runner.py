@@ -48,6 +48,11 @@ class PlanRunner:
         self._cancelled: set[int] = set()       # plans the user cancelled: they stop before their next job
         self._preparing: set[asyncio.Task] = set()     # the start-up work begun when a plan is created (see _prepare)
 
+    @property
+    def busy(self) -> bool:
+        """True while a plan is being worked on or waits in the line."""
+        return bool(self._line)
+
     # ---------- requests ----------
 
     def plan(self, request: str, workflow_id: str, input_images: list[str] | None = None) -> dict:
