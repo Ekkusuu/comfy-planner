@@ -226,10 +226,10 @@
           </div>
         {/if}
         <div class="card">
-          <SettingRow label="Address" id="su-url" error={comfyErrors.comfy_url} hint="Where ComfyUI answers. The usual address is http://127.0.0.1:8188.">
+          <SettingRow label="Address" id="su-url" error={comfyErrors.comfy_url}>
             <input class="field mono" id="su-url" bind:value={url} spellcheck="false" />
           </SettingRow>
-          <SettingRow label="ComfyUI folder" id="su-dir" error={comfyErrors.comfy_install_dir} hint="The folder that holds main.py, models and user. The app reads from it and never changes your install.">
+          <SettingRow label="ComfyUI folder" id="su-dir" error={comfyErrors.comfy_install_dir} hint="The folder with main.py, models and user. The app never changes it.">
             <div class="path">
               <input class="field mono" id="su-dir" bind:value={folder} spellcheck="false" placeholder="C:\Users\you\ComfyUI_windows_portable\ComfyUI" />
               {#if browsable}
@@ -299,7 +299,7 @@
       <SetupStep n={3} title="Language model" done={modelOk} lede="A GGUF file is a language model packaged for llama.cpp. Comfy Planner doesn't download one: choose one you already have, sized to fit your graphics card's memory.">
         {#if modelOk}<p class="state ok"><span class="dot"></span>Using: {items.llm_model.detail}</p>{/if}
         <div class="card">
-          <SettingRow label="Model file" id="su-path" error={modelErrors.path} hint="The full path of a .gguf file, or a path inside the app folder like models/your-model.gguf. The file stays where it is.">
+          <SettingRow label="Model file" id="su-path" error={modelErrors.path} hint="A .gguf file’s full path, or one in the app folder like models/your-model.gguf. It stays where it is.">
             <div class="path">
               <input class="field mono" id="su-path" bind:value={modelPath} oninput={pathInput} spellcheck="false" placeholder="D:\models\your-model.gguf" />
               {#if browsable}

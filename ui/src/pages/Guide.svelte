@@ -123,7 +123,7 @@
     </dl>
   </section>
 
-  <p class="foot">Hover the <span class="i-hint"><Icon name="info" /></span> next to a setting or button anywhere in the app for a short explanation.</p>
+  <p class="foot">Hover the <span class="i-hint"><Icon name="info" /></span> wherever you see it for a short explanation.</p>
 </main>
 
 <style>

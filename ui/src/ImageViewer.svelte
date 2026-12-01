@@ -311,12 +311,12 @@
   .canvas.zoomed { display: grid; overflow: auto; cursor: grab; touch-action: pan-x pan-y; }
   .canvas.zoomed:active { cursor: grabbing; }
   .canvas.zoomed .big { position: static; height: auto; max-width: none; margin: auto; border-radius: 0; cursor: inherit; }
-  .nav-btn { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: var(--overlay); border: 1px solid var(--line2); display: grid; place-items: center; color: var(--text); transition: background 0.2s var(--ease), opacity 0.2s var(--ease); }
+  .nav-btn { position: absolute; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: var(--overlay-control); border: 1px solid var(--line2); display: grid; place-items: center; color: var(--text); transition: background 0.2s var(--ease), opacity 0.2s var(--ease); }
   .nav-btn:hover:not(:disabled) { background: var(--float); }
   .nav-btn:disabled { opacity: 0; pointer-events: none; }
   .nav-btn.l { left: 14px; }
   .nav-btn.r { right: 14px; }
-  .under { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 3px 3px 3px 12px; border-radius: var(--r-xl); background: var(--overlay); border: 1px solid var(--line2); white-space: nowrap; }
+  .under { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 3px 3px 3px 12px; border-radius: var(--r-xl); background: var(--overlay-control); border: 1px solid var(--line2); white-space: nowrap; }
   .under .at { color: var(--text-soft); }
   .under .seg { border: 0; }
   .under .seg button:disabled { opacity: 0.45; }

@@ -192,16 +192,15 @@
     <section class="stack" id="set-comfy">
       <div class="gh"><h2 tabindex="-1">ComfyUI</h2><p>The image engine this app drives.</p></div>
       <div class="card">
-        <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}
-          hint="Where ComfyUI is listening. Change it only if you changed ComfyUI’s port.">
+        <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}>
           <input class="field mono" id="s-url" bind:value={d.comfy_url} spellcheck="false" />
         </SettingRow>
         <SettingRow label="Install folder" id="s-dir" changed={isNew('comfy_install_dir')} error={err('comfy_install_dir')}
-          hint="The folder with models, custom_nodes and user. The app reads LoRAs and saved workflows from it and never changes your install.">
+          hint="Where your LoRAs and saved workflows are read from. The app never changes it.">
           <input class="field mono" id="s-dir" bind:value={d.comfy_install_dir} placeholder="Not set" spellcheck="false" />
         </SettingRow>
         <SettingRow label="Start command" id="s-cli" changed={isNew('comfy_cli')} error={err('comfy_cli')}
-          hint="What Start ComfyUI runs when it is off. “comfy” is the comfy-cli tool.">
+          hint="Run by Start ComfyUI. “comfy” is the comfy-cli tool.">
           <input class="field mono" id="s-cli" bind:value={d.comfy_cli} spellcheck="false" style="max-width:240px" />
         </SettingRow>
       </div>
@@ -210,24 +209,22 @@
     <section class="stack" id="set-jobs">
       <div class="gh"><h2 tabindex="-1">Jobs</h2><p>Limits and defaults for new jobs.</p></div>
       <div class="card">
-        <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}
-          hint="The most one job can ask for, so a typo can’t queue hundreds.">
+        <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}>
           <input class="field num" id="s-max" type="number" min="1" max="100" step="1" bind:value={d.max_images_per_job} style="width:110px" />
         </SettingRow>
         <SettingRow label="Images per request, at most" id="s-req" changed={isNew('max_images_per_request')} error={err('max_images_per_request')}
-          hint="The most images one request on Plan may add up to, however it is split.">
+          hint="One request on Plan, however it is split.">
           <input class="field num" id="s-req" type="number" min="1" max="2000" step="1" bind:value={d.max_images_per_request} style="width:110px" />
         </SettingRow>
-        <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}
-          hint="LoRAs are small add-on models. More than a few on one job tend to muddy the picture.">
+        <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}>
           <input class="field num" id="s-loras" type="number" min="0" max="10" step="1" bind:value={d.max_loras} style="width:110px" />
         </SettingRow>
         <SettingRow label="Hires pass on by default" id="s-hires" changed={isNew('hires_default')} error={err('hires_default')}
-          hint="Redraws each image larger for more detail; takes longer. New jobs start with this.">
+          hint="A second, larger pass: more detail, slower.">
           <button class="switch" id="s-hires" role="switch" aria-checked={d.hires_default} aria-label="Hires pass on by default" onclick={() => (d.hires_default = !d.hires_default)}></button>
         </SettingRow>
         <SettingRow label="Standing negative tags" id="s-neg" changed={isNew('safety_negative')} error={err('safety_negative')}
-          hint={d.safety_negative.length ? 'Added to every negative prompt: what you don’t want in the picture.' : 'None. The app adds nothing to your negative prompts.'}>
+          hint={d.safety_negative.length ? 'Added to every negative prompt.' : 'None. The app adds nothing to your negative prompts.'}>
           <TagInput {...listOf('safety_negative')} label="Standing negative tags" invalid={!!err('safety_negative')} />
         </SettingRow>
         <SettingRow label="Removed from workflow negatives" id="s-strip" changed={isNew('strip_from_default_negative')} error={err('strip_from_default_negative')}
@@ -319,7 +316,7 @@
               <input class="field num" id="s-stop" type="number" min="1" step="1" bind:value={d.llm_stop_timeout} style="width:110px" />
             </SettingRow>
             <SettingRow label="Keep it loaded" id="s-keep" changed={isNew('llm_keep_loaded_seconds')} error={err('llm_keep_loaded_seconds')}
-              hint="Seconds it stays loaded after planning. 0 closes it at once; a waiting image always closes it first.">
+              hint="Seconds after planning. 0 closes it at once; a waiting image always closes it first.">
               <input class="field num" id="s-keep" type="number" min="0" step="30" bind:value={d.llm_keep_loaded_seconds} style="width:110px" />
             </SettingRow>
             <SettingRow label="Extra options" id="s-extra" changed={isNew('llm_extra_args')} error={err('llm_extra_args')}
@@ -371,11 +368,11 @@
           <span class="found" id="s-rr"><span class="dot" class:wait={!server.reranker_enabled} class:off={server.reranker_enabled && !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
         <SettingRow label="Lists per prompt" id="s-wcl" changed={isNew('wildcards_ideas_per_prompt')} error={err('wildcards_ideas_per_prompt')}
-          hint="How many lists the ideas for one prompt come from. 0 offers none.">
+          hint="How many lists feed one prompt. 0 offers none.">
           <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} style="width:110px" />
         </SettingRow>
         <SettingRow label="Ideas per list" id="s-wce" changed={isNew('wildcards_entries_per_list')} error={err('wildcards_entries_per_list')}
-          hint="Random lines drawn from each list, anew for every prompt. Large jobs get fewer.">
+          hint="Drawn anew for every prompt. Large jobs get fewer.">
           <input class="field num" id="s-wce" type="number" min="1" max="30" step="1" bind:value={d.wildcards_entries_per_list} style="width:110px" />
         </SettingRow>
       </div>
@@ -385,12 +382,11 @@
       <div class="gh"><h2 tabindex="-1">AI agents (MCP)</h2>
         <p>MCP is a standard way for AI agents to use other programs. Connect an agent and it can plan and generate images, edit pictures, manage the queue, and change settings and cards.</p></div>
       <div class="card">
-        <SettingRow label="Address" id="s-mcp-url"
-          hint="Where agents connect: the app’s address plus /mcp.">
+        <SettingRow label="Address" id="s-mcp-url">
           {@render snip('url', mcpUrl, 'agent address')}
         </SettingRow>
         <SettingRow label="JSON config" id="s-mcp-json"
-          hint="For agents that read their MCP servers from a settings file. The server name can be anything.">
+          hint="For agents that read their MCP servers from a settings file.">
           <button class="more flat" id="s-mcp-json" aria-expanded={showJson} onclick={() => (showJson = !showJson)}>{showJson ? 'Hide' : 'Show'} the JSON config<Icon name="chevron" /></button>
           <div class="details" class:open={showJson}>
             <div>{@render snip('json', mcpJson, 'JSON config')}</div>
@@ -419,7 +415,7 @@
       </dl>
       <div class="card">
         <SettingRow label="Updates" id="s-upd"
-          hint="Asks GitHub for the latest release: one anonymous request, only when you press the button.">
+          hint="One anonymous request to GitHub, only when you press the button.">
           <button class="btn" id="s-upd" onclick={checkUpdates} disabled={checking || !server.update_repo}><Icon name={checking ? 'loader' : 'retry'} />Check for updates</button>
           {#if !server.update_repo}
             <p class="upd">Update checking is turned off (update_repo is empty in config/app.toml).</p>
