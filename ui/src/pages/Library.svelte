@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
@@ -11,7 +11,7 @@
   import { isBuilding } from '../cards.js'
   import { fade } from '../motion.js'
   import { modal } from '../modal.js'
-  import { live, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp } from '../store.svelte.js'
+  import { live, route, toast, toastError, refreshWorkflows, refreshWorkflowCards, refreshLoras, recheckWorkflows, comfyUp, startComfy, ui } from '../store.svelte.js'
 
   let open = $state(null) // workflow id
   let shown = $state(null) // last opened id, kept while the side sheet fades out
@@ -77,6 +77,7 @@
     if (err) toastError(err)
     else toast('Checked against ComfyUI')
   }
+  let importPanel = $state()
   async function showImport() {
     importing = !importing
     if (importing) {
@@ -84,6 +85,20 @@
       try { saved = await api.savedWorkflows() } catch (e) { saved = []; toastError(e) }
     }
   }
+  /** Open the list from somewhere else than its own button (which is then gone): the focus goes with it. */
+  async function openImport() {
+    if (!importing) showImport()
+    await tick()
+    importPanel?.focus({ preventScroll: true })
+  }
+  // a link can open the import list (?import=1) or one workflow's card (?workflow=id): Plan's next step does
+  $effect(() => {
+    const { workflow, import: wantsImport } = route.query
+    if (!wantsImport && !(workflow && live.workflows.some((w) => w.id === workflow))) return
+    untrack(() => (wantsImport ? openImport() : openSheet(workflow)))
+    history.replaceState(null, '', '#/library') // done once: coming back doesn't open it again
+    route.query = {}
+  })
   const importedFor = (path) => live.workflows.find((w) => w.source_path === path)
   async function doImport(item) {
     busyPath = item.path
@@ -113,7 +128,7 @@
 <svelte:window onkeydown={onkey} />
 
 <main class="page">
-  <div class="head"><h1>Library</h1><span class="spacer"></span><ComfyStatus /></div>
+  <div class="head"><h1>Library</h1><span class="spacer"></span><ComfyStatus start={!(importing && down)} /></div>
 
   <section class="stack lg">
     <div class="section-head">
@@ -132,9 +147,16 @@
 
     <div class="reveal" class:open={importing}>
       <div>
-        <div class="composer" style="gap:6px">
+        <div class="composer" style="gap:6px" tabindex="-1" bind:this={importPanel} aria-label="Import a workflow" role="group">
           <h3>Saved in ComfyUI</h3>
-          {#if down}<p class="muted" style="font-size:13px">ComfyUI is offline. Importing needs it running, so it can check your model files.</p>{/if}
+          {#if down}
+            <div class="off">
+              <p class="muted">ComfyUI is offline. Importing needs it running, so it can check your model files.</p>
+              <button class="btn sm" class:primary={!live.workflows.length} onclick={startComfy} disabled={ui.starting}>
+                {#if ui.starting}<span class="spin" style="display:grid"><Icon name="loader" /></span>Starting{:else}<Icon name="play" />Start ComfyUI{/if}
+              </button>
+            </div>
+          {/if}
           {#if saved === null}
             <p class="muted">Looking for workflows…</p>
           {:else if !saved.length}
@@ -162,12 +184,14 @@
     {:else if !live.workflows.length && live.offline}
       <!-- not known, so nothing is claimed: the banner says why -->
     {:else if !live.workflows.length}
-      <div class="empty fade-in">
-        <div class="glyph"><Icon name="box" /></div>
-        <h3>No workflows yet</h3>
-        <p>Import a workflow you saved in ComfyUI. The app keeps its own converted copy and never changes your original.</p>
-        <button class="btn primary" onclick={showImport}><Icon name="import" />Import</button>
-      </div>
+      {#if !importing}
+        <div class="empty fade-in">
+          <div class="glyph"><Icon name="box" /></div>
+          <h3>No workflows yet</h3>
+          <p>Import a workflow you saved in ComfyUI. The app keeps its own converted copy and never changes your original.</p>
+          <button class="btn primary" onclick={openImport}><Icon name="import" />Import</button>
+        </div>
+      {/if}
     {:else}
       <div class="wfgrid">
         {#each live.workflows as w (w.id)}
@@ -236,6 +260,8 @@
 {/if}
 
 <style>
+  .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .off p { flex: 1; min-width: 240px; font-size: 13px; }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
   .imports li { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
   .imports li:first-child { border-top: 0; }

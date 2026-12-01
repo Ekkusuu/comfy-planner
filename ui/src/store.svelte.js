@@ -361,6 +361,16 @@ export const isActivePlan = (p) => !!p && p.status !== 'done' && p.status !== 'f
 export const activePlans = () => Object.values(live.plans).filter(isActivePlan).sort((a, b) => a.id - b.id)
 export const blockingIssues = (job) => (job.issues ?? []).filter((i) => i.severity === 'blocking')
 
+// ---------- what the planner may use ----------
+/** A card of this status is one the planner reads: approved, or a draft when drafts are allowed. */
+export const cardUsable = (status) => status === 'approved' || (live.config.allow_draft_cards && status === 'draft')
+/** Workflows the planner can work on (runnable, with a usable card), each with what its card says it is for. */
+export const planWorkflows = () =>
+  live.workflows.flatMap((w) => {
+    const c = live.workflowCards.find((c) => c.key === w.id)
+    return w.runnable && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
+  })
+
 // ---------- prompts that are still to be written ----------
 /** The quality tags the workflow's card starts every prompt with ('' when it has none). */
 export const qualityPrefix = (workflowId) => live.workflowCards.find((c) => c.key === workflowId)?.quality_prefix ?? ''
