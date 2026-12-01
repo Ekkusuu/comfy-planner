@@ -4,6 +4,7 @@
   import { api } from '../api.js'
   import { live, go, toast, toastError, startComfy, ui, refreshConfig, refreshHealth, dismissSetup } from '../store.svelte.js'
   import { pop } from '../motion.js'
+  import { canBrowse, browse } from '../native.js'
   import Icon from '../Icon.svelte'
   import SettingRow from '../SettingRow.svelte'
   import SetupStep from '../SetupStep.svelte'
@@ -24,6 +25,8 @@
   let modelErrors = $state({})
   let savingModel = $state(false)
   let opening = $state(false)
+  let picking = $state(false) // a native file or folder dialog is open
+  const browsable = canBrowse() // only the app's own window can open one
 
   const DOWNLOADS = ['llama_server', 'embeddings_model', 'tag_library']
   const items = $derived(Object.fromEntries((st?.items ?? []).map((i) => [i.id, i])))
@@ -33,8 +36,17 @@
   const partsOk = $derived(parts.length > 0 && parts.every((p) => p.state === 'ok'))
   const modelOk = $derived(items.llm_model?.state === 'ok')
   const failed = $derived(parts.filter((p) => p.state === 'error'))
-  const current = $derived(!comfyOk ? 1 : !partsOk ? 2 : !modelOk ? 3 : 4) // the step whose action is the mint button
   const comfyDirty = $derived(!!st && (url !== st.comfy.url || folder !== st.comfy.install_dir))
+  const comfySet = $derived(comfyOk || !!st?.comfy.install_dir_ok) // switched off is still set up: the app can start it
+  // The one mint button: save | use (a found folder) | folder (browse for it) | install | gguf (browse for a model) | model | finish
+  const next = $derived.by(() => {
+    if (comfyDirty) return 'save'
+    if (!comfySet && found.length) return 'use'
+    if (!comfySet && browsable) return 'folder'
+    if (!partsOk && !running) return 'install'
+    if (!modelOk) return browsable && !modelPath.trim() ? 'gguf' : 'model'
+    return 'finish'
+  })
   const overall = $derived.by(() => {
     let done = 0
     let total = 0
@@ -98,6 +110,22 @@
   const pickFolder = (path) => {
     folder = path
     saveComfy({ install_dir: path })
+  }
+  async function pickNative(kind, start) {
+    picking = true
+    const path = await browse(kind, start)
+    picking = false
+    return path
+  }
+  async function browseFolder() {
+    const path = await pickNative('folder', folder)
+    if (path) pickFolder(path)
+  }
+  async function browseModel() {
+    const path = await pickNative('model', modelPath)
+    if (!path) return
+    modelPath = path
+    pathInput()
   }
   async function start() {
     await startComfy()
@@ -182,9 +210,19 @@
         {#if found.length && !comfyOk}
           <div class="finds" role="group" aria-label="ComfyUI folders found on this computer">
             <span class="muted">Found on this computer</span>
-            {#each found as f}
-              <button class="pick" class:on={folder === f.path} onclick={() => pickFolder(f.path)} disabled={savingComfy}><b>{f.kind}</b><span class="mono">{f.path}</span></button>
-            {/each}
+            <ul>
+              {#each found as f, i (f.path)}
+                <li>
+                  <Icon name="folder" />
+                  <span class="tx"><b>{f.kind}</b><span class="mono">{f.path}</span></span>
+                  {#if f.path === st.comfy.install_dir}
+                    <span class="used"><Icon name="check" />In use</span>
+                  {:else}
+                    <button class="btn sm" class:primary={next === 'use' && i === 0} onclick={() => pickFolder(f.path)} disabled={savingComfy}>Use this folder</button>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
           </div>
         {/if}
         <div class="card">
@@ -193,13 +231,18 @@
           </SettingRow>
           <SettingRow label="ComfyUI folder" id="su-dir" error={comfyErrors.comfy_install_dir} hint="The folder that holds main.py, models and user."
             tip="The app reads your LoRA files and saved workflows from here, and uses it to start ComfyUI. It never changes your install.">
-            <input class="field mono" id="su-dir" bind:value={folder} spellcheck="false" placeholder="C:\Users\you\ComfyUI_windows_portable\ComfyUI" />
+            <div class="path">
+              <input class="field mono" id="su-dir" bind:value={folder} spellcheck="false" placeholder="C:\Users\you\ComfyUI_windows_portable\ComfyUI" />
+              {#if browsable}
+                <button class="btn" class:primary={next === 'folder'} onclick={browseFolder} disabled={picking || savingComfy} aria-label="Browse for the ComfyUI folder"><Icon name="folder" />Browse</button>
+              {/if}
+            </div>
           </SettingRow>
         </div>
         <div class="acts">
-          <button class="btn" onclick={() => saveComfy({ url, install_dir: folder })} disabled={savingComfy || !comfyDirty}>{#if savingComfy}<Icon name="loader" />{/if}Save</button>
+          <button class="btn" class:primary={next === 'save'} onclick={() => saveComfy({ url, install_dir: folder })} disabled={savingComfy || !comfyDirty}>{#if savingComfy}<Icon name="loader" />{/if}Save</button>
           {#if !comfyOk}
-            <button class="btn" class:primary={current === 1 && st.comfy.install_dir_ok && !comfyDirty} onclick={start} disabled={ui.starting || !st.comfy.install_dir_ok || comfyDirty}>
+            <button class="btn" onclick={start} disabled={ui.starting || !st.comfy.install_dir_ok || comfyDirty}>
               <Icon name={ui.starting ? 'loader' : 'play'} />Start ComfyUI
             </button>
           {/if}
@@ -238,13 +281,13 @@
             <div class="confirm" transition:pop={{ y: 6, scale: 0.98 }}>
               <p>This downloads <b class="mono">{size(st.total_bytes)}</b> from GitHub and Hugging Face into the app folder. You can cancel at any time and continue later.</p>
               <div class="acts">
-                <button class="btn primary" onclick={install} disabled={busy}>Download and install</button>
+                <button class="btn" class:primary={next === 'install'} onclick={install} disabled={busy}>Download and install</button>
                 <button class="btn" onclick={() => (confirming = false)}>Cancel</button>
               </div>
             </div>
           {:else}
             <div class="acts">
-              <button class="btn" class:primary={current === 2} onclick={() => (confirming = true)} disabled={busy}>
+              <button class="btn" class:primary={next === 'install'} onclick={() => (confirming = true)} disabled={busy}>
                 <Icon name={failed.length ? 'retry' : 'import'} />{failed.length ? 'Retry' : 'Install everything needed'}
               </button>
               <span class="muted mono">{size(st.total_bytes)} in total</span>
@@ -259,7 +302,12 @@
         <div class="card">
           <SettingRow label="Model file" id="su-path" error={modelErrors.path} hint="The full path of a .gguf file, or a path inside the app folder like models/your-model.gguf."
             tip="The file stays where it is: the app only remembers its path. To keep your models together, open the models folder and drop the file in.">
-            <input class="field mono" id="su-path" bind:value={modelPath} oninput={pathInput} spellcheck="false" placeholder="D:\models\your-model.gguf" />
+            <div class="path">
+              <input class="field mono" id="su-path" bind:value={modelPath} oninput={pathInput} spellcheck="false" placeholder="D:\models\your-model.gguf" />
+              {#if browsable}
+                <button class="btn" class:primary={next === 'gguf'} onclick={browseModel} disabled={picking} aria-label="Browse for a model file"><Icon name="folder" />Browse</button>
+              {/if}
+            </div>
           </SettingRow>
           <SettingRow label="Name" id="su-name" error={modelErrors.name} hint="How the model is listed in Settings. Any name is fine."
             tip="A short name for this model. You can add several models in Settings and switch between them.">
@@ -267,7 +315,7 @@
           </SettingRow>
         </div>
         <div class="acts">
-          <button class="btn" class:primary={current === 3} onclick={saveModel} disabled={savingModel || !modelPath.trim() || !modelName.trim()}>
+          <button class="btn" class:primary={next === 'model'} onclick={saveModel} disabled={savingModel || !modelPath.trim() || !modelName.trim()}>
             {#if savingModel}<Icon name="loader" />{/if}Use this model
           </button>
           <button class="btn" onclick={openModels} disabled={opening}><Icon name={opening ? 'loader' : 'folder'} />Open models folder</button>
@@ -278,7 +326,7 @@
         <div class="acts">
           <button class="btn" onclick={() => leave('library')}><Icon name="library" />Open the Library</button>
           <span class="spacer"></span>
-          <button class="btn" class:primary={current === 4} onclick={() => leave('plan')}>Finish</button>
+          <button class="btn" class:primary={next === 'finish'} onclick={() => leave('plan')}>Finish</button>
         </div>
       </SetupStep>
     </div>
@@ -292,11 +340,17 @@
   .state { display: flex; align-items: center; gap: 9px; color: var(--text-soft); font-size: 13.5px; line-height: 1.45; }
   .state .dot { flex: none; }
   .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .finds { display: grid; gap: 6px; justify-items: start; font-size: 12.5px; }
-  .pick { height: auto; min-height: 30px; padding: 6px 11px; display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; text-align: left; }
-  .pick b { font-weight: 500; color: var(--text); font-size: 13px; }
-  .pick .mono { color: var(--muted); overflow-wrap: anywhere; }
-  .pick.on { border-color: var(--mint-line); border-style: solid; }
+  .finds { display: grid; gap: 6px; font-size: 12.5px; }
+  .finds ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
+  .finds li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); }
+  .finds li:first-child { border-top: 0; }
+  .finds li > :global(svg.i) { color: var(--faint); }
+  .finds .tx { flex: 1 1 260px; }
+  .finds .tx .mono { overflow-wrap: anywhere; }
+  .used { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .used :global(svg.i) { width: 14px; height: 14px; color: var(--mint); }
+  .path { display: flex; gap: 8px; width: 100%; }
+  .path input { flex: 1; min-width: 0; }
   .parts { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
   .part { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 16px; border-top: 1px solid var(--line); }
   .part:first-child { border-top: 0; }
