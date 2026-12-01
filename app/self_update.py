@@ -10,6 +10,7 @@ Only a copy that Setup installed can do this (why_not). Just before Setup starts
 for; the next start reads it, so an update that didn't finish is said. The steps are logged to data/logs/planner.log and
 Setup writes its own log to data/logs/update-setup.log. MCP agents have no tool for any of it."""
 import asyncio
+import contextlib
 import ctypes
 import json
 import logging
@@ -231,7 +232,8 @@ class Updater:
         except (OSError, ValueError, KeyError, TypeError):
             log.warning("could not read %s", marker, exc_info=True)
             noted = None
-        marker.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):      # never keep the app from starting
+            marker.unlink(missing_ok=True)
         if noted and not is_newer(new, self.current):
             log.info("updated from %s to %s", old, self.current)
             asyncio.get_running_loop().call_later(120, self._clean_temp)      # Setup may still be closing: look again later
@@ -270,6 +272,7 @@ class Updater:
             await self._stop()
             if version != self.version:
                 self._discard()
+                self.url = ""
             self.version, self.when_idle, self.error, self.waiting_for = version, when_idle, "", ""
             found = await self.checker.check(self.config.update_repo, self.current)
             if "error" in found:
