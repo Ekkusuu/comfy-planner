@@ -22,6 +22,8 @@
 //     tries the message once more. Only a request that never reached the app is retried, so a tool call is never
 //     run twice. If it still fails, the agent gets a JSON-RPC error for that request id.
 //   * When the agent closes stdin, the session (if any) is deleted and the program exits. The app keeps running.
+//   * "Update now" in the app replaces this exe: Setup asks every bridge to exit (a named event), and a bridge started
+//     while that Setup runs exits at once (installer\comfy-planner.iss). The agent then has to start its server again.
 //
 // Not supported on purpose: the optional GET stream for messages the server starts by itself. The app runs its MCP
 // server stateless with JSON answers (app/mcp_server.py), so it never sends any.
@@ -68,6 +70,11 @@ namespace ComfyPlanner
         private const string McpUrl = AppUrl + "/mcp";
         private const string AppExeName = "Comfy Planner.exe";
 
+        // Names shared with Setup. Keep in sync with installer\comfy-planner.iss and launcher\Launcher.cs.
+        private const string RunningMutexName = "Local\\ComfyPlanner.Bridge";       // held while a bridge runs
+        private const string QuitEventName = "Local\\ComfyPlanner.BridgeQuit";      // set by Setup: exit now
+        private const string UpdateMutexName = "Local\\ComfyPlanner.Updating";      // held by Setup during "Update now"
+
         private const int FirstStartWaitSeconds = 900;      // no .venv yet: the first start installs the Python packages
         private const int StartWaitSeconds = 300;           // the same limits as the launcher's own wait for the server
         private const int RetryAfterFailureSeconds = 30;    // after a failed start, answer at once for this long instead of waiting again
@@ -95,6 +102,8 @@ namespace ComfyPlanner
         private static int _generation;                     // grows each time the app was started or the session renewed
         private static DateTime _startFailedAt;             // when the last start of the app failed (default = never)
         private static string _startError;                  // why
+        private static Mutex _running;                      // open for as long as this bridge runs
+        private static EventWaitHandle _quit;
 
         private static int Main(string[] args)
         {
@@ -103,6 +112,15 @@ namespace ComfyPlanner
 
             _root = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
             _logPath = Path.Combine(_root, "data\\logs\\mcp-bridge.log");
+
+            if (Updating())
+            {
+                Log("Comfy Planner is being updated; start this server again when the update is done");
+                return 1;
+            }
+            _running = new Mutex(false, RunningMutexName);
+            _quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEventName);
+            ThreadPool.RegisterWaitForSingleObject(_quit, OnQuitSignal, null, Timeout.Infinite, true);
 
             _http = NewClient(Timeout.InfiniteTimeSpan);
             _probe = NewClient(TimeSpan.FromSeconds(10));
@@ -152,6 +170,37 @@ namespace ComfyPlanner
             DeleteSession();
             Log("bridge exiting");
             return 0;
+        }
+
+        // ---------- "Update now" ----------
+
+        private static bool Updating()
+        {
+            try
+            {
+                using (Mutex.OpenExisting(UpdateMutexName))
+                {
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+                return false;       // there is no such mutex
+            }
+        }
+
+        // Setup is about to replace this exe: drop the calls that are running and leave, so the file is free.
+        private static void OnQuitSignal(object state, bool timedOut)
+        {
+            Log("Comfy Planner is being updated; exiting");
+            lock (StateLock)
+            {
+                foreach (CancellationTokenSource source in InFlight.Values)
+                {
+                    source.Cancel();
+                }
+            }
+            Environment.Exit(0);
         }
 
         private static HttpClient NewClient(TimeSpan timeout)
