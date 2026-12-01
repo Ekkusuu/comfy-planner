@@ -5,6 +5,7 @@
   import { wheelScroll } from './wheelScroll.js'
 
   // A radio group of cover tiles in one horizontal, snapping row (scales to many workflows without growing taller).
+  // onchange(id, browsing): browsing is true while the arrow keys move the choice, false for a click, Enter or Space.
   let { workflows, value, onchange } = $props()
 
   let scroller = $state(null)
@@ -64,7 +65,7 @@
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? workflows.length - 1 : step ? (i + step + workflows.length) % workflows.length : null
     if (to === null) return
     e.preventDefault()
-    onchange(workflows[to].id)
+    onchange(workflows[to].id, true)
     await tick()
     scroller.querySelector(`[data-id="${CSS.escape(workflows[to].id)}"]`)?.focus()
   }
