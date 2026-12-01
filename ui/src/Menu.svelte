@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="menu-wrap" use:dismissable={(e) => close(e.type === 'keydown')}>
+<div class="menu-wrap" use:dismissable={open ? (e) => close(e.type === 'keydown') : null}>
   <button type="button" class={buttonClass} bind:this={button} aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open}
     onclick={() => (open ? close() : show())}><Icon name="more" /></button>
   {#if open}
