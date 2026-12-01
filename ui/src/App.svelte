@@ -50,7 +50,7 @@
     {/each}
     <span class="grow"></span>
     <a class="nav" class:on={route.name === 'how'} href="#/how" aria-label="How it works" aria-current={route.name === 'how' ? 'page' : undefined}>
-      <Icon name="book" /><span class="lbl">How it works</span>
+      <Icon name="help" /><span class="lbl">How it works</span>
     </a>
     <a class="nav" class:on={route.name === 'settings'} href="#/settings" aria-label={editing ? 'Settings, unsaved changes' : 'Settings'} aria-current={route.name === 'settings' ? 'page' : undefined}>
       <Icon name="settings" /><span class="lbl">Settings</span>
