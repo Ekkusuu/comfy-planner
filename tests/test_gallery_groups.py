@@ -1,6 +1,7 @@
 """Gallery folders: a batch is one folder, a hand-made job with several images too, single images stay single;
 the folder's own listing, deleting a folder, and data that was made before batches existed."""
 import sqlite3
+from pathlib import Path
 
 from app.config import Config
 from app.db import Database, dumps
@@ -89,13 +90,26 @@ def test_a_folder_lists_its_images_in_plan_order(app):
         assert app.client.get(f"/api/gallery/groups/{key}").status_code == 404
 
 
-def test_deleting_a_folder_deletes_its_images_and_files_only(app):
+def test_a_folder_delete_that_stops_half_way_keeps_the_images_that_did_not_move(app, recycle_bin):
+    batch, *_ = make_world(app)
+    store = app.state.store
+    images = app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]
+    recycle_bin.fail_on = Path(images[2]["file_path"]).name
+    res = app.client.delete(f"/api/gallery/groups/b{batch['id']}")
+    assert res.status_code == 400 and "2 of the 5 images were moved to the Recycle Bin" in res.json()["detail"]
+    left = app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]
+    assert [i["id"] for i in left] == [i["id"] for i in images[2:]]
+    assert all((store.config.images_dir / i["file_path"]).is_file() for i in left)
+
+
+def test_deleting_a_folder_deletes_its_images_and_files_only(app, recycle_bin):
     batch, single, manual3, manual1 = make_world(app)
     store = app.state.store
     files = [store.config.images_dir / i["file_path"] for i in app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["images"]]
     assert all(f.is_file() for f in files)
     other = store.get_job(single["job_ids"][0])["images"][0]
     assert app.client.delete(f"/api/gallery/groups/b{batch['id']}").json() == {"deleted": 5}
+    assert recycle_bin.moved == files
     assert not any(f.exists() for f in files) and app.client.get(f"/api/gallery/groups/b{batch['id']}").json()["count"] == 0
     assert store.get_image(other["id"]) and (store.config.images_dir / store.get_image(other["id"])["file_path"]).is_file()
     assert [e["type"] for e in app.client.get("/api/gallery").json()["entries"]] == ["image", "group", "image"]

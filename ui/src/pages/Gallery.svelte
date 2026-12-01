@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import { api } from '../api.js'
-  import { live, route, go, toast, toastError, prefill, removeImages, refreshWorkflows } from '../store.svelte.js'
+  import { live, route, go, toast, toastError, prefill, removeImages, refreshImages, refreshWorkflows } from '../store.svelte.js'
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
   import { pop, fade, collapse } from '../motion.js'
 
@@ -139,6 +139,9 @@
   const pickedImages = $derived(picked.length + foldersPicked.reduce((sum, f) => sum + f.count, 0)) // what deleting them removes
   const anyPicked = $derived(picked.length + pickedFolders.length > 0)
   const countOf = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+  // said after every delete, and asked before it: the files can be got back from the Recycle Bin
+  const deletedText = (n) => (n === 1 ? 'Image deleted. The file is in the Recycle Bin.' : `${n} images deleted. The files are in the Recycle Bin.`)
+  const binNote = (n) => (n === 1 ? 'The file goes to the Recycle Bin.' : 'The files go to the Recycle Bin.')
   /** "2 folders and 3 images (27 images in all)", or just "3 images". */
   const pickedText = $derived.by(() => {
     if (!foldersPicked.length) return countOf(picked.length, 'image')
@@ -161,7 +164,7 @@
       sel = next?.id ?? null
       if (!next) opener?.focus?.()
       forget([gone])
-      toast('Image deleted')
+      toast(deletedText(1))
     } catch (e) {
       toastError(e)
     } finally {
@@ -178,10 +181,11 @@
     try {
       await api.deleteGalleryGroup(groupKey)
       removeImages(ids)
-      toast(ids.length === 1 ? 'Image deleted' : `${ids.length} images deleted`)
+      toast(deletedText(ids.length))
       go('gallery')
     } catch (e) {
       toastError(e)
+      refreshImages() // some of the folder may be gone: load what is left
     } finally {
       busy = false
       folderConfirm = false
@@ -227,8 +231,9 @@
       picked = picked.filter((id) => !gone.includes(id))
       pickedFolders = pickedFolders.filter((k) => !goneFolders.includes(k))
       bulkConfirm = false
+      refreshImages() // a folder may have been deleted in part: load what is left
     } else {
-      toast(goneIds.length === 1 ? 'Image deleted' : `${goneIds.length} images deleted`)
+      toast(deletedText(goneIds.length))
       endSelect()
     }
   }
@@ -297,7 +302,7 @@
     <span class="spacer"></span>
     {#if selecting && anyPicked}
       {#if bulkConfirm}
-        <span class="ask">Delete {pickedText}?</span>
+        <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
         <button class="btn sm" onclick={() => (bulkConfirm = false)} disabled={busy}>Cancel</button>
         <button class="btn sm danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
       {:else}
@@ -305,7 +310,7 @@
       {/if}
     {/if}
     {#if shown.length}
-      <InfoTip text="Pick images and folders, then delete them in one go. Picking a folder takes all of its images. It asks first." label="About select" />
+      <InfoTip text="Pick images and folders, then delete them in one go. Picking a folder takes all of its images. It asks first, and the files go to the Recycle Bin." label="About select" />
       <button class="btn sm" onclick={toggleSelect} aria-pressed={selecting}>{selecting ? 'Done' : 'Select'}</button>
     {/if}
   </div>
@@ -318,11 +323,11 @@
       </div>
       <div class="gfolder-acts">
         {#if folderConfirm}
-          <span class="ask">Delete {folder.count === 1 ? 'this image' : `these ${folder.count} images`}?</span>
+          <span class="ask">Delete {folder.count === 1 ? 'this image' : `these ${folder.count} images`}? <span class="muted">{binNote(folder.count)}</span></span>
           <button class="btn sm" onclick={() => (folderConfirm = false)} disabled={busy}>Cancel</button>
           <button class="btn sm danger armed" onclick={removeFolder} disabled={busy}><Icon name="trash" />Delete</button>
         {:else if folder.count}
-          <InfoTip text="Deletes every image in this folder, with its recipe. It asks first. The jobs stay in the Queue list." label="About deleting a folder" />
+          <InfoTip text="Deletes every image in this folder, with its recipe. The files go to the Recycle Bin. It asks first. The jobs stay in the Queue list." label="About deleting a folder" />
           <button class="btn sm danger" onclick={() => (folderConfirm = true)}><Icon name="trash" />Delete folder</button>
         {/if}
       </div>
@@ -410,7 +415,7 @@
           <InfoTip text="Makes a new job on the Plan page with this image's workflow and settings, so you can change something and run it again." label="About use as new job" />
           <div class="manage">
             {#if confirming}
-              <span class="ask">Delete this image?</span>
+              <span class="ask line">Delete this image? <span class="muted">{binNote(1)}</span></span>
               <span class="spacer"></span>
               <button class="btn sm" onclick={() => (confirming = false)} disabled={busy}>Cancel</button>
               <button class="btn sm danger armed" onclick={removeCurrent} disabled={busy}><Icon name="trash" />Delete</button>
@@ -422,7 +427,7 @@
               <button class="btn sm" onclick={() => (pickingLora = !pickingLora)} aria-expanded={pickingLora}><Icon name="image" />Use as LoRA cover</button>
               <InfoTip text="Shows this image as the thumbnail of a LoRA in the Library and on job cards. The LoRAs this image was made with are listed first. In the LoRA's editor you can go back to the automatic cover." label="About LoRA covers" />
               <span class="spacer"></span>
-              <InfoTip text="Deletes the image file and its recipe from this app. It asks first, and the Del key works too." label="About delete" />
+              <InfoTip text="Moves the image file to the Recycle Bin and removes it, with its recipe, from this app. It asks first, and the Del key works too." label="About delete" />
               <button class="btn sm danger" onclick={() => (confirming = true)} title="Delete (Del)"><Icon name="trash" />Delete</button>
               {#if pickingLora}<LoraCoverPicker imageId={cur.id} used={(r.loras ?? []).map((l) => l.name)} ondone={() => (pickingLora = false)} />{/if}
             {/if}
@@ -458,6 +463,8 @@
   .mark :global(svg.i) { width: 13px; height: 13px; stroke-width: 2.2; }
   .mark.on { background: var(--mint); box-shadow: none; color: var(--mint-ink); }
   .ask { color: var(--text-soft); font-size: 13px; }
+  .ask.line { flex-basis: 100%; }
+  .head { flex-wrap: wrap; row-gap: 8px; } /* the delete question takes its own line when the head runs out of room */
 
   .viewer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; }
   .scrim { position: absolute; inset: 0; background: rgba(5, 5, 6, 0.82); cursor: default; }

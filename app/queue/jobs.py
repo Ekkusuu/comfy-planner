@@ -1,8 +1,11 @@
 """Jobs and their images in SQLite: create from field values, state changes, ordering."""
+import asyncio
+
 from app.config import Config
 from app.db import Database, dumps, now
 from app.fields import (SEED_STRATEGIES, blocking, clamp_number, make_issue, normalize_fields, plain_values, prompt_locks, round_size,
                         seed_for_image, settle_prompts)
+from app.library import trash
 from app.library.card_models import LoraCard, WorkflowCard
 from app.library.cards import CardStore
 from app.library.workflows import WorkflowLibrary
@@ -220,17 +223,35 @@ class JobStore:
                                 WHERE {where} ORDER BY i.finished_at DESC, i.id DESC LIMIT ? OFFSET ?""",
                             (*params, limit, offset))
 
-    def delete_image(self, image_id: int):
-        """Remove an image's row, its file and its cached thumbnails. A pinned workflow cover falls back to the
-        newest image. The job stays, even with no images left."""
+    async def delete_image(self, image_id: int):
+        """Delete one finished image (see delete_images)."""
         image = self.get_image(image_id)
         if image["status"] in ("pending", "running"):
             raise ImageBusy("This image hasn't finished yet. Cancel its job instead.")
-        self.db.execute("UPDATE workflows SET cover_image_id = NULL WHERE cover_image_id = ?", (image_id,))
-        self.db.execute("DELETE FROM images WHERE id = ?", (image_id,))
-        if image["file_path"]:
-            (self.config.images_dir / image["file_path"]).unlink(missing_ok=True)
-        remove_thumbs(self.config, image_id)
+        await self.delete_images([image])
+
+    async def delete_images(self, images: list[dict]):
+        """Move the images' files to the Recycle Bin (never a permanent delete), then remove their rows and cached
+        thumbnails. A pinned workflow cover falls back to the newest image. The jobs stay, even with no images left.
+        When Windows refuses a file, that image and the ones after it are kept."""
+        files = {i["id"]: self.config.images_dir / i["file_path"] for i in images if i["file_path"]}
+        files = {image_id: path for image_id, path in files.items() if path.is_file()}      # one that is already gone only loses its row
+        try:
+            await asyncio.to_thread(trash.trash_files, list(files.values()))
+        except trash.TrashError as e:
+            moved = [i for i in images if files.get(i["id"]) in e.moved]
+            if not moved:
+                raise
+            self._forget_images(moved)
+            raise JobError(f"{e} {len(moved)} of the {len(images)} images were moved to the Recycle Bin before that; "
+                           "delete the rest again.") from e
+        self._forget_images(images)
+
+    def _forget_images(self, images: list[dict]):
+        for image in images:
+            self.db.execute("UPDATE workflows SET cover_image_id = NULL WHERE cover_image_id = ?", (image["id"],))
+            self.db.execute("DELETE FROM images WHERE id = ?", (image["id"],))
+            remove_thumbs(self.config, image["id"])
 
     # ---------- state changes ----------
 

@@ -22,8 +22,8 @@ def register_batch_routes(app):
 
     @app.delete("/api/gallery/groups/{key}")
     async def delete_gallery_group(request: Request, key: str):
-        """Delete every finished image of a folder. The Gallery asks first; the jobs stay."""
-        return {"deleted": S(request).groups.delete(key)}
+        """Delete every finished image of a folder (files go to the Recycle Bin). The Gallery asks first; the jobs stay."""
+        return {"deleted": await S(request).groups.delete(key)}
 
     # ---------- a batch as a whole ----------
 

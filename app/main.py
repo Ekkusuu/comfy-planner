@@ -514,7 +514,8 @@ def register_routes(app: FastAPI):
 
     @app.delete("/api/images/{image_id}")
     async def delete_image(request: Request, image_id: int):
-        S(request).store.delete_image(image_id)
+        """The image's file goes to the Recycle Bin; its row and thumbnails are removed."""
+        await S(request).store.delete_image(image_id)
         return {"deleted": image_id}
 
     # ---------- progress stream ----------
