@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import FieldChip from './FieldChip.svelte'
   import DropZone from './DropZone.svelte'
@@ -34,7 +35,30 @@
     seed: 'Seed', seed_strategy: 'Seed', hires: 'Hires', hires_steps: 'Hires', hires_denoise: 'Hires', negative: 'Negative', input_images: 'Input image', count: 'Images' }
 
   let detailsOpen = $state(false)
+
+  // ----- the actions menu: opens on its first item; arrows, Home and End move; Esc goes back to the button; Tab leaves -----
   let menuOpen = $state(false)
+  let menuBtn = $state()
+  let menuList = $state()
+  async function openMenu() {
+    menuOpen = true
+    await tick()
+    menuList?.querySelector('button')?.focus()
+  }
+  function closeMenu(refocus = false) {
+    if (!menuOpen) return
+    menuOpen = false
+    if (refocus) menuBtn?.focus()
+  }
+  function menuKey(e) {
+    if (e.key === 'Tab') return closeMenu(true) // the browser then moves on from the button
+    const items = [...menuList.querySelectorAll('button')]
+    const at = items.indexOf(document.activeElement)
+    const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    items[to].focus()
+  }
 
   // ----- saving: one request at a time per card; the backend keeps the fields a request doesn't mention -----
   let chain = Promise.resolve()
@@ -189,12 +213,12 @@
         <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
       {/if}
       <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
-      <div class="menu-wrap" use:dismissable={() => (menuOpen = false)}>
-        <button class="icon-btn" aria-label="Job actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+      <div class="menu-wrap" use:dismissable={(e) => closeMenu(e.type === 'keydown')}>
+        <button class="icon-btn" bind:this={menuBtn} aria-label="Job actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen ? closeMenu() : openMenu())}><Icon name="more" /></button>
         {#if menuOpen}
-          <div class="menu" role="menu" transition:pop>
-            <button role="menuitem" onclick={() => { menuOpen = false; onduplicate(job) }}><Icon name="copy" />Duplicate</button>
-            <button role="menuitem" class="danger" onclick={(e) => { menuOpen = false; onremove(job, e.detail === 0) }}><Icon name="trash" />Delete</button>
+          <div class="menu" role="menu" aria-label="Job actions" tabindex="-1" bind:this={menuList} onkeydown={menuKey} transition:pop>
+            <button role="menuitem" tabindex="-1" onclick={() => { closeMenu(true); onduplicate(job) }}><Icon name="copy" />Duplicate</button>
+            <button role="menuitem" tabindex="-1" class="danger" onclick={(e) => { closeMenu(); onremove(job, e.detail === 0) }}><Icon name="trash" />Delete</button>
           </div>
         {/if}
       </div>
