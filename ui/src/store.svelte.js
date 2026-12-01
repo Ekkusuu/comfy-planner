@@ -110,6 +110,8 @@ export const live = $state({
   workflowCards: [], // /api/cards/workflows (status per workflow)
   loras: [], // /api/cards/loras (every LoRA file / card)
   wildcardsStamp: 0, // goes up when a wildcard list is deleted, so the Wildcards section loads its lists again
+  update: null, // /api/update: whether this copy can update itself and where an update stands (null while unknown)
+  offer: null, // {latest, url, notes}: the newer version the check at start found, until its notice is dismissed
   ready: false,
 })
 
@@ -215,6 +217,14 @@ export async function refreshOptions() {
     live.options = await api.options()
   } catch {}
 }
+let updateEvents = 0
+/** Take the update state a request answers with, unless an event brought a newer one while it was on its way. */
+export async function changeUpdate(request) {
+  const before = updateEvents
+  const status = await request
+  if (before === updateEvents) live.update = status
+}
+export const refreshUpdate = () => changeUpdate(api.update()).catch(() => {})
 
 const debounce = (fn, ms) => {
   let t
@@ -259,6 +269,10 @@ function onEvent(ev) {
       break
     case 'library':
       afterDelete(ev.kind) // something was deleted, perhaps from another window
+      break
+    case 'update':
+      updateEvents++
+      live.update = ev.update
       break
     case 'card': {
       live.cardBuilds[`${ev.kind}:${ev.key}`] = ev
@@ -312,6 +326,7 @@ function resync() {
   refreshHealth()
   refreshCardBuilds()
   refreshPlans()
+  refreshUpdate()
 }
 
 onReach((answered) => {

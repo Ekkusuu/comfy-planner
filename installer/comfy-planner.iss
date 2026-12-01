@@ -13,6 +13,11 @@
 ; comfy-planner-mcp.exe (the stdio bridge that AI agents start, see launcher\McpBridge.cs) is staged next to Comfy Planner.exe
 ; and installed with everything else. An agent that is running it holds it open: close the agent before an upgrade.
 ;
+; "Update now" in the app (app\self_update.py) runs this setup silently with /UPDATE=1, /DIR= (the copy to update) and
+; /SERVERPID= (the server that started it). Only then does the code below also: hold a mutex that keeps the app and the
+; bridge from starting while files are replaced, wait for that server to end, ask running bridges to quit, and start the
+; app again at the end, whether the update was installed or not. A setup you run yourself does none of this.
+;
 ; Uninstall: removes the program and .venv, then asks whether to delete data\, models\, tools\ and config\app.toml
 ; as well. The default, and the answer in a silent uninstall, is to keep them.
 ;
@@ -56,7 +61,8 @@ OutputBaseFilename=ComfyPlanner-Setup-{#AppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-; A running copy is asked to quit in the code below; this is the fallback for anything else that holds a file.
+; A running copy is asked to quit in the code below; this is the fallback for anything else that holds a file
+; ("Update now" adds /FORCECLOSEAPPLICATIONS, because nobody is there to close it by hand).
 CloseApplications=yes
 RestartApplications=no
 
@@ -92,6 +98,14 @@ Type: filesandordirs; Name: "{app}\config\schemas"
 const
   // The launcher holds this mutex while it runs ("Comfy Planner.exe --quit" asks it to stop).
   AppMutex = 'Local\ComfyPlanner.Mutex';
+  // Setup holds this one during "Update now": the launcher and the bridge don't start while it exists.
+  UpdateMutex = 'Local\ComfyPlanner.Updating';
+  // Every running comfy-planner-mcp.exe holds this mutex, and quits when the event is set.
+  BridgeMutex = 'Local\ComfyPlanner.Bridge';
+  BridgeQuitEvent = 'Local\ComfyPlanner.BridgeQuit';
+  // Windows access rights: to wait for a process, and to set an event.
+  SYNCHRONIZE = $00100000;
+  EVENT_MODIFY_STATE = $0002;
   UninstallKey = '{#UninstallKeyPath}';
   // Client ID of the Evergreen WebView2 Runtime under ...\EdgeUpdate\Clients (Microsoft documents these keys).
   WebView2Clients = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
@@ -99,6 +113,32 @@ const
 var
   // The version found in the install folder before this setup ran ('' for a new install).
   OldVersion: String;
+  // True once the new files are in place.
+  Installed: Boolean;
+
+function OpenEvent(Access: DWORD; Inherit: BOOL; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Handle: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function OpenProcess(Access: DWORD; Inherit: BOOL; ProcessId: DWORD): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// True for a setup the app itself started ("Update now").
+function IsAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  if IsAppUpdate then
+    CreateMutex(UpdateMutex);
+  Result := True;
+end;
 
 // Asks a running Comfy Planner to quit and waits until it has (the server is stopped with it).
 function CloseRunningApp(AppDir: String): Boolean;
@@ -117,6 +157,45 @@ begin
     Waited := Waited + 500;
   end;
   Result := not CheckForMutexes(AppMutex);
+end;
+
+// Waits for the process to end. True when it has (or there is no such process).
+function ProcessEnded(ProcessId, Milliseconds: Integer): Boolean;
+var
+  Handle: THandle;
+begin
+  Result := True;
+  if ProcessId <= 0 then
+    Exit;
+  Handle := OpenProcess(SYNCHRONIZE, False, ProcessId);
+  if Handle = 0 then
+    Exit;
+  Result := WaitForSingleObject(Handle, Milliseconds) = 0;
+  CloseHandle(Handle);
+end;
+
+// Asks every running comfy-planner-mcp.exe to quit and waits for them. One that stays is left to Restart Manager.
+procedure CloseBridges;
+var
+  Handle: THandle;
+  Waited: Integer;
+begin
+  if not CheckForMutexes(BridgeMutex) then
+    Exit;
+  Handle := OpenEvent(EVENT_MODIFY_STATE, False, BridgeQuitEvent);
+  if Handle = 0 then
+    Exit;
+  Log('Asking the MCP bridge to quit.');
+  SetEvent(Handle);
+  Waited := 0;
+  while CheckForMutexes(BridgeMutex) and (Waited < 10000) do
+  begin
+    Sleep(250);
+    Waited := Waited + 250;
+  end;
+  CloseHandle(Handle);
+  if CheckForMutexes(BridgeMutex) then
+    Log('The MCP bridge is still running.');
 end;
 
 // The version that is installed in AppDir ('' if none): the VERSION file, else the uninstall entry.
@@ -210,6 +289,17 @@ begin
   begin
     Result := '{#AppName} is still running. Quit it from its tray icon, then run Setup again.';
     Exit;
+  end;
+
+  if IsAppUpdate then
+  begin
+    // Quitting the app ends its server. A server the app did not start would stay: never replace files under it.
+    if not ProcessEnded(StrToIntDef(ExpandConstant('{param:SERVERPID|0}'), 0), 30000) then
+    begin
+      Result := 'The {#AppName} server is still running. Nothing was changed.';
+      Exit;
+    end;
+    CloseBridges;
   end;
 
   Result := BackupPrompts(AppDir, Old);
@@ -328,7 +418,31 @@ begin
     RemoveOldProgramFiles(ExpandConstant('{app}'));
   // ssPostInstall: the program is installed; the optional "Start Comfy Planner" run entry comes after this.
   if CurStep = ssPostInstall then
+  begin
+    Installed := True;
     InstallWebView2IfMissing;
+  end;
+end;
+
+// The last thing Setup does. "Update now" ends with the app running again: the new version, or the old one when nothing
+// was changed (if it still runs, this only shows its window). --updated lets it start although Setup has not left yet.
+procedure DeinitializeSetup;
+var
+  AppDir: String;
+  ResultCode: Integer;
+begin
+  if not IsAppUpdate then
+    Exit;
+  AppDir := ExpandConstant('{param:DIR|}');     // {app} is not set when Setup stops early
+  if FileExists(AppDir + '\{#AppExe}') then
+  begin
+    if not Exec(AppDir + '\{#AppExe}', '--updated', AppDir, SW_SHOWNORMAL, ewNoWait, ResultCode) then
+      Log('Could not start {#AppName} again: ' + SysErrorMessage(ResultCode));
+  end
+  else if not Installed then
+    // It failed after the old files were removed: nothing is left to start, so this is said although Setup is silent.
+    MsgBox('The update of {#AppName} did not finish. Download the setup from the release page and run it. '
+      + 'Your settings and data are kept.', mbError, MB_OK);
 end;
 
 function InitializeUninstall(): Boolean;

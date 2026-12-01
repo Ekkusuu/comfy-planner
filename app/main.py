@@ -52,7 +52,9 @@ from app.planning.semantic import warm_texts
 from app.queue.groups import Groups
 from app.queue.jobs import ImageBusy, JobError, JobStore
 from app.queue.worker import QueueWorker
+from app.self_update import Updater, busy_reason
 from app.thumbs import DEFAULT_SIZE, clamp_size, ensure_thumb
+from app.update_routes import register_update_routes
 from app.updates import UpdateChecker, project_url
 from app.version import __version__
 from app.wildcards.store import WildcardStore
@@ -146,6 +148,9 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
         app.state.planner = PlanRunner(PlanContext(config, app.state.llm, app.state.library, app.state.cards, app.state.db, wildcards=app.state.wildcards,
                                                    embedder=app.state.embedder, reranker=app.state.reranker),
                                        app.state.store, app.state.lease, app.state.comfy, app.state.events, config, app.state.db)
+        app.state.updater = Updater(app.state.updates, config, app.state.events, busy=lambda: busy_reason(app.state),
+                                    hold=lambda on: setattr(app.state.worker, "closing", on), transport=update_transport)
+        app.state.updater.start()      # says how the last update went
         tag_data_task = None
         if start_worker:
             app.state.worker.start()
@@ -156,6 +161,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
         if tag_data_task is not None:
             tag_data_task.cancel()
         try:
+            await app.state.updater.close()
             await app.state.setup.close()
             await app.state.embedder.close()
             await app.state.reranker.close()
@@ -180,6 +186,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
     register_delete_routes(app)       # before the wildcard routes: their {name:path} would swallow .../delete-plan
     register_wildcard_routes(app)
     register_setup_routes(app)
+    register_update_routes(app)
     mount_mcp(app)                   # before the UI, which is mounted at /
     dist = ROOT / "ui" / "dist"
     if dist.is_dir():
