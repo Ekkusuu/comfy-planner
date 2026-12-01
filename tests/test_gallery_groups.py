@@ -52,6 +52,43 @@ def test_a_batch_is_one_folder_and_single_images_stay_single(app):
     assert image["recipe"]["prompt"] == "solo" and image["workflow_id"] == app.ids["tagwf"] and image["status"] == "done"
 
 
+def test_the_gallery_counts_single_images_and_images_per_workflow(app):
+    make_world(app)
+    res = app.client.get("/api/gallery").json()
+    assert res["singles"] == 2 and res["workflows"] == {app.ids["tagwf"]: 10}
+    assert app.client.get("/api/gallery?limit=1").json()["singles"] == 2                # not only the ones on this page
+
+
+def test_a_filtered_gallery_lists_the_matching_images_without_folders(app):
+    batch, single, manual3, manual1 = make_world(app)
+    find = lambda **params: app.client.get("/api/gallery", params=params).json()
+    knights = find(q="KNIGHTS dragons")                                                 # both words, in the request of the batch
+    assert knights["total"] == knights["singles"] == 5 and knights["images"] == 10
+    assert {e["type"] for e in knights["entries"]} == {"image"} and {e["job_id"] for e in knights["entries"]} == set(batch["job_ids"])
+    assert [e["job_id"] for e in find(q="solo")["entries"]] == [manual1["id"]]          # a prompt
+    assert find(q="by hand")["total"] == 3 and find(q="cat knights")["total"] == 0      # a description; every word has to be there
+    page = find(q="knights", limit=2, offset=4)
+    assert page["total"] == 5 and len(page["entries"]) == 1
+    assert find(workflow=[app.ids["tagwf"]])["total"] == 10 and find(workflow=["nothing"])["total"] == 0
+    assert find(q="   ")["total"] == 4                                                  # no word: the folders are back
+
+
+def test_favourites_are_marked_filtered_and_lead_the_folder_cover(app):
+    batch, *_ = make_world(app)
+    second = app.job(batch["job_ids"][1])["images"][1]["id"]
+    res = app.client.put(f"/api/images/{second}/favourite", json={"favourite": True})
+    assert res.status_code == 200 and res.json()["rating"] == 1 and res.json()["workflow_id"] == app.ids["tagwf"]
+    only = app.client.get("/api/gallery", params={"favourites": True}).json()
+    assert [e["id"] for e in only["entries"]] == [second] and only["total"] == 1
+    folder = next(e for e in app.client.get("/api/gallery").json()["entries"] if e.get("key") == f"b{batch['id']}")
+    assert folder["cover_image_id"] == second
+    assert app.client.put(f"/api/images/{second}/favourite", json={"favourite": False}).json()["rating"] is None
+    assert app.client.get("/api/gallery", params={"favourites": True}).json()["total"] == 0
+    assert app.client.put("/api/images/9999/favourite", json={"favourite": True}).status_code == 404
+    app.state.store.db.execute("UPDATE images SET status = 'failed' WHERE id = ?", (second,))
+    assert app.client.put(f"/api/images/{second}/favourite", json={"favourite": True}).status_code == 400
+
+
 def test_the_cover_is_the_first_image_or_the_first_favourite(app):
     batch, *_ = make_world(app)
     jobs = [app.job(i) for i in batch["job_ids"]]
