@@ -53,13 +53,14 @@ export function collapse(node, { duration = 380, gap = 8 } = {}) {
   }
 }
 
-/** Run `fn` when a pointer goes down or Escape is pressed outside `node`. */
+/** Run `fn` when a pointer goes down outside `node`, or Escape is pressed inside it. With `fn` null nothing is dismissed
+ *  and Escape goes on to whoever else wants it (a closed menu inside an overlay). */
 export function dismissable(node, fn) {
   const down = (e) => {
-    if (!node.contains(e.target)) fn(e)
+    if (!node.contains(e.target)) fn?.(e)
   }
   const key = (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && fn) {
       e.stopPropagation()
       fn(e)
     }
