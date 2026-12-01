@@ -7,11 +7,11 @@
   import CardDiff from './CardDiff.svelte'
   import ListField from './ListField.svelte'
   import RangeField from './RangeField.svelte'
+  import SaveBar from './SaveBar.svelte'
   import { api } from './api.js'
   import { wheelScroll } from './wheelScroll.js'
   import { live, toast, toastError, refreshWorkflowCards, cardDrafts } from './store.svelte.js'
   import { isBuilding, buildText, clone, same, slotRows } from './cards.js'
-  import { takeFocus } from './motion.js'
 
   let { wf, onclose } = $props() // wf: list entry { id, title, ... }; onclose: close the sheet (after "Discard")
 
@@ -303,19 +303,7 @@
     </div>
 
     {#if dirty}
-      <div class="savebar">
-        {#if asking}
-          <span role="alert">Discard your changes?</span>
-          <span class="spacer"></span>
-          <button class="btn" use:takeFocus onclick={keepEditing}>Keep editing</button>
-          <button class="btn danger armed" onclick={discardAndClose}>Discard</button>
-        {:else}
-          <span class="muted">You have unsaved changes</span>
-          <span class="spacer"></span>
-          <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save changes</button>
-        {/if}
-      </div>
+      <SaveBar {asking} {busy} bind:save={saveBtn} onsave={save} ondiscard={discard} onkeep={keepEditing} onleave={discardAndClose} />
     {/if}
   {/if}
 {/if}

@@ -1,6 +1,8 @@
 <script>
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
+  import CoverBadge from './CoverBadge.svelte'
+  import SelectMark from './SelectMark.svelte'
   import { api } from './api.js'
   import { wheelScroll } from './wheelScroll.js'
   import { displayName } from './names.js'
@@ -84,8 +86,8 @@
               <span class="ph"><Icon name={w.kind === 'edit' ? 'wand' : 'image'} /></span>
             {/if}
             {#if w.purpose}<span class="about" aria-hidden="true"><span class="about-text">{w.purpose}</span></span>{/if}
-            {#if w.kind === 'edit'}<span class="kind">Image edit</span>{/if}
-            <span class="tick"><Icon name="check" /></span>
+            {#if w.kind === 'edit'}<CoverBadge at="bl">Image edit</CoverBadge>{/if}
+            <SelectMark {on} only />
           </span>
           <span class="meta">
             <span class="name">{nm.name}</span>
@@ -124,17 +126,12 @@
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fadein 0.45s var(--ease) backwards; }
   .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%), var(--raised); }
   .ph :global(svg.i) { width: 24px; height: 24px; }
-  .kind { position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 7px; border-radius: var(--r-sm); background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--text-soft); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; }
   /* hovering (or keyboard focus) fades the workflow's description in over its cover */
   .about { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 11px; background: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
   .about-text { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.92); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; text-wrap: pretty; transform: translateY(4px); transition: transform 0.3s var(--ease); }
   .tile:hover .about, .tile:focus-visible .about { opacity: 1; }
   .tile:hover .about-text, .tile:focus-visible .about-text { transform: none; }
-  .tile:hover .kind, .tile:focus-visible .kind { opacity: 0; }
-  .kind { transition: opacity 0.2s var(--ease); }
-  .tick { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--mint); color: var(--mint-ink); display: grid; place-items: center; opacity: 0; transform: scale(0.6); transition: opacity 0.2s var(--ease), transform 0.3s var(--ease); }
-  .tick :global(svg.i) { width: 12px; height: 12px; stroke-width: 2.6; }
-  .tile.on .tick { opacity: 1; transform: none; }
+  .tile:hover :global(.cover-badge), .tile:focus-visible :global(.cover-badge) { opacity: 0; }
 
   .meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
   .name { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }

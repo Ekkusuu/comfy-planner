@@ -6,10 +6,13 @@
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import FilterMenu from './FilterMenu.svelte'
+  import SearchBox from './SearchBox.svelte'
   import LoraCover from './LoraCover.svelte'
+  import CoverBadge from './CoverBadge.svelte'
+  import SelectMark from './SelectMark.svelte'
   import LoraEditor from './LoraEditor.svelte'
   import DeleteDialog from './DeleteDialog.svelte'
-  import TagEditor from './TagEditor.svelte'
+  import TagInput from './TagInput.svelte'
   import { api } from './api.js'
   import { isBuilding } from './cards.js'
   import { live, toast, toastError, refreshLoras, changeLoraTags } from './store.svelte.js'
@@ -86,7 +89,7 @@
   function chipOf(l) {
     if (isBuilding(live.cardBuilds[`lora:${l.key}`])) return { text: 'Writing', busy: true }
     const s = statusOf(l)
-    return { text: STATUS_TEXT[s], cls: s === 'approved' ? 'ok' : s === 'draft' ? 'draft' : '' }
+    return { text: STATUS_TEXT[s], tone: s === 'approved' ? 'ok' : s === 'draft' ? 'draft' : '' }
   }
   function lineOf(l) {
     if (l.state === 'removed' || l.state === 'missing' || l.state === 'changed') return { text: STATE_TEXT[l.state], warn: true }
@@ -219,10 +222,7 @@
   {:else}
     <div class="lc-tools">
       <div class="toolbar">
-        <div class="search-box lc-search">
-          <Icon name="search" />
-          <input class="field" type="search" aria-label="Search LoRAs" placeholder="Search name, words, tags" bind:value={q} autocomplete="off" spellcheck="false" />
-        </div>
+        <SearchBox label="Search LoRAs" placeholder="Search name, words, tags" bind:value={q} />
         {#if segments.length}
           <div class="seg" role="group" aria-label="Filter by status">
             {#each segments as seg (seg.value)}
@@ -244,7 +244,7 @@
             {#each line.chips as c (c.group + '/' + c.value)}
               <button type="button" class="lc-chip" aria-label="Remove filter {c.text}" onclick={() => toggleFilter(c.group, c.value)}><span>{c.text}</span><Icon name="x" /></button>
             {/each}
-            <button type="button" class="clear-filters" onclick={clearFilters}>Clear filters</button>
+            <button type="button" class="text-btn" onclick={clearFilters}>Clear filters</button>
           </div>
         </div>
       </div>
@@ -258,7 +258,7 @@
           <button class="btn sm" onclick={() => (picked = [])} disabled={!picked.length}>Clear selection</button>
           {#if !picked.length}<span class="muted">Click LoRAs to choose them, then add a tag.</span>{/if}
         </div>
-        <TagEditor tags={pickedTags} all={allTags} busy={tagBusy} off={!picked.length} label="Tags on the selected LoRAs" id="lc-bulk-tag"
+        <TagInput mine tags={pickedTags} all={allTags} busy={tagBusy} off={!picked.length} label="Tags on the selected LoRAs" id="lc-bulk-tag"
           onadd={(list) => changeTags(picked, list, [])} onremove={(t) => changeTags(picked, [], [t])} />
       </div>
     {/if}
@@ -291,7 +291,7 @@
             >
               <span class="lc-cover">
                 <LoraCover entry={l} />
-                <span class="lc-status {chip.cls ?? ''}">{#if chip.busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}{chip.text}</span>
+                <CoverBadge tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
                 {#if l.card?.what_it_does || tags.length}
                   <span class="lc-about" aria-hidden="true">
                     <span class="lc-about-text" id="lc-d-{i}">{l.card?.what_it_does || ''}</span>
@@ -306,7 +306,7 @@
             </button>
 
             {#if selecting}
-              <span class="lc-mark" class:on aria-hidden="true"><Icon name="check" /></span>
+              <SelectMark {on} />
             {:else}
               <button class="lc-delbtn" data-delbtn={l.key} aria-label="Delete {nameOf(l.key)}" title="Delete this LoRA and its files" onclick={() => (deleting = l.key)}><Icon name="trash" /></button>
               <div class="lc-tagwrap" use:dismissable={(e) => tagFor === l.key && closeTags(e)}>
@@ -316,7 +316,7 @@
                 </button>
                 {#if tagFor === l.key}
                   <div class="lc-pop" class:right={popRight} role="dialog" aria-label="Tags for {nameOf(l.key)}">
-                    <TagEditor id="lc-tags-{l.key}" {tags} all={allTags} busy={tagBusy} label="Your tags on {nameOf(l.key)}"
+                    <TagInput mine id="lc-tags-{l.key}" {tags} all={allTags} busy={tagBusy} label="Your tags on {nameOf(l.key)}"
                       onadd={(list) => changeTags([l.key], list, [])} onremove={(t) => changeTags([l.key], [], [t])} />
                   </div>
                 {/if}
@@ -360,7 +360,7 @@
   .lc-pickers { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .lc-sort { margin-left: auto; display: inline-flex; }
   @container (min-width: 1120px) {
-    .lc-search { max-width: 420px; }
+    .lc-tools :global(.search-box) { max-width: 420px; }
     .lc-pickers { flex: 0 0 auto; margin-left: auto; }
   }
   .lc-active { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
@@ -382,24 +382,18 @@
   .lc-tile:hover .lc-cover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24); }
   .lc-tile.open .lc-cover, .lc-tile.picked .lc-cover { box-shadow: 0 0 0 2px var(--mint); }
   .lc-tile:focus-visible .lc-cover { box-shadow: 0 0 0 2px var(--mint), 0 0 0 5px var(--mint-dim); }
-  .lc-status { position: absolute; top: 8px; left: 8px; z-index: 1; height: 20px; padding: 0 7px; border-radius: var(--r-sm); background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--muted); font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.2s var(--ease); }
-  .lc-status.ok { color: var(--mint); }
-  .lc-status.draft { color: var(--amber); }
   /* hovering (or keyboard focus) fades the description in over the cover, as the workflow picker does */
   .lc-about { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 11px; background: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
   .lc-about-text { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.92); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; text-wrap: pretty; overflow-wrap: anywhere; }
   .lc-about-tags { font-size: 11.5px; color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-tile:hover .lc-about, .lc-tile:focus-visible .lc-about { opacity: 1; }
-  .lc-tile:hover .lc-status, .lc-tile:focus-visible .lc-status { opacity: 0; }
+  .lc-tile:hover :global(.cover-badge), .lc-tile:focus-visible :global(.cover-badge) { opacity: 0; }
   .lc-meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
   .lc-name { font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
   .lc-tile:hover .lc-name, .lc-tile.open .lc-name, .lc-tile.picked .lc-name { color: var(--text); }
   .lc-line { font-size: 12px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-line.warn { color: var(--amber); }
 
-  .lc-mark { position: absolute; top: 8px; right: 8px; z-index: 3; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: transparent; pointer-events: none; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
-  .lc-mark.on { background: var(--mint); border-color: var(--mint); color: var(--mint-ink); }
-  .lc-mark :global(svg.i) { width: 13px; height: 13px; stroke-width: 2.6; }
   .lc-tagbtn { position: absolute; top: 6px; right: 6px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--text-soft); font-size: 11.5px; opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
   .lc-delbtn { position: absolute; top: 38px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; background: rgba(10, 10, 11, 0.78); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
   .lc-delbtn :global(svg.i) { width: 13px; height: 13px; }

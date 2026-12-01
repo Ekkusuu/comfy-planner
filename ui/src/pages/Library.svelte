@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
+  import CoverBadge from '../CoverBadge.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
   import CardEditor from '../CardEditor.svelte'
   import LoraCatalogue from '../LoraCatalogue.svelte'
@@ -48,7 +49,7 @@
   const cardChip = (id) => {
     if (isBuilding(live.cardBuilds[`workflow:${id}`])) return { text: 'Writing', busy: true }
     const status = cardOf(id)?.status
-    return status === 'approved' ? { text: 'Approved', cls: 'ok' } : status === 'draft' ? { text: 'Draft', cls: 'draft' } : { text: 'No card' }
+    return status === 'approved' ? { text: 'Approved', tone: 'ok' } : status === 'draft' ? { text: 'Draft', tone: 'draft' } : { text: 'No card' }
   }
   const wfMissing = $derived(live.workflows.filter((w) => w.runnable && !cardOf(w.id)?.status))
 
@@ -227,7 +228,7 @@
           <div class="wf-cell">
             <button class="wf" class:open={open === w.id} data-wf={w.id} onclick={() => openSheet(w.id)} aria-haspopup="dialog">
               <span class="cover">
-                <span class="chip-card {chip.cls ?? ''}">{#if chip.busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}{chip.text}</span>
+                <CoverBadge tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
                 {#if w.cover_image_id !== null && !broken[w.cover_image_id]}
                   <img src={api.thumbUrl(w.cover_image_id)} alt="" loading="lazy" decoding="async" onerror={() => (broken[w.cover_image_id] = true)} />
                 {:else}
@@ -331,7 +332,4 @@
 
   .miss p { color: var(--amber); font-size: 13.5px; margin-bottom: 6px; }
   .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: 13px; }
-  .chip-card { position: absolute; top: 10px; left: 10px; z-index: 1; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: rgba(10, 10, 11, 0.78); backdrop-filter: blur(6px); border: 1px solid var(--line2); color: var(--muted); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
-  .chip-card.draft { color: var(--amber); }
-  .chip-card.ok { color: var(--mint); }
 </style>

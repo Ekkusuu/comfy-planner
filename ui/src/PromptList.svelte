@@ -91,7 +91,7 @@
           <button class="t" class:blank={isUnwritten(text, prefix)} class:all={whole[i]} data-prompt={i} use:clamped={{ text, report: (v) => (cut[i] = v) }}
             aria-expanded={hidden(i) ? false : undefined} title={hidden(i) ? 'Show the whole prompt' : 'Edit this prompt'}
             onclick={() => (hidden(i) ? (whole[i] = true) : startEdit(i))}>{#if isUnwritten(text, prefix)}{#if text.trim()}<span class="pre">{text.trim()}</span>{' '}{/if}<span class="ph">Write a prompt</span>{:else}{text}{/if}</button>
-          {#if whole[i]}<button class="less" onclick={() => { whole[i] = false; back(i) }}>Show less</button>{/if}
+          {#if whole[i]}<button class="text-btn" onclick={() => { whole[i] = false; back(i) }}>Show less</button>{/if}
         {/if}
         {#if why}
           {#if items[i]?.reason}<span class="r">{items[i].reason}</span>{/if}
