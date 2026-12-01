@@ -356,19 +356,18 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .stage-pic { position: relative; width: min(calc(var(--stage-h) * var(--ar)), var(--stage-room), 512px); aspect-ratio: var(--ar); border-radius: 9px; overflow: hidden; background: var(--raised); transition: width 0.45s var(--ease); }
 .stage-pic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s var(--ease); }
 .stage-pic.between img { opacity: 0.5; }
-.stage-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); }
-.stage-ph svg { width: 32px; height: 32px; }
-.stage-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--mint); transform-origin: left; transition: transform 0.4s var(--ease); }
+.stage-pic.waiting { width: min(220px, var(--stage-room)); aspect-ratio: auto; min-height: 200px; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.stage-pic.waiting svg.i { width: 24px; height: 24px; color: var(--faint); }
 .q.stage .t { white-space: normal; font-size: 15px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
 .q.stage .bx-title { align-items: flex-start; white-space: normal; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .q.stage .bx-chev { margin-top: 3px; }
 .q.stage .s, .q.stage .bx-line { margin-top: 4px; }
-.q.stage .prog { margin-top: 12px; }
 .q.stage .q-ask { grid-column: 2 / -1; grid-row: 2; margin-top: 14px; }
-.q.stage .bx-jobs { grid-column: 2 / -1; grid-row: 3; margin-top: 14px; max-height: calc(var(--stage-h) - 150px); }
+.q.stage .bx-jobs { grid-column: 2 / -1; grid-row: 3; margin-top: 14px; max-height: 180px; }
 @container (max-width: 620px) {
   .q-full .q.stage { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; row-gap: 12px; }
-  .q.stage .stage-pic { grid-column: 1 / -1; grid-row: auto; justify-self: center; --stage-room: calc(100cqw - 26px); }
+  /* stacked: a lower picture, so the bars under it are on the first screen */
+  .q.stage .stage-pic { grid-column: 1 / -1; grid-row: auto; justify-self: center; --stage-room: calc(100cqw - 26px); --stage-h: clamp(220px, 40vh, 360px); }
   .q.stage .q-ask, .q.stage .bx-jobs { grid-column: 1 / -1; grid-row: auto; margin-top: 0; }
 }
 

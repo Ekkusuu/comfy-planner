@@ -174,13 +174,13 @@
   {:else}
     {#if running.length}
       <section class="q-full">
-        <div class="section-head"><h2>Running</h2><InfoTip text="ComfyUI makes one job at a time. The bar shows progress through the current image. A batch is one row: open it to see its jobs, cancel stops the rest of it." label="About running jobs" /></div>
+        <div class="section-head"><h2>Running</h2><InfoTip text="ComfyUI makes one job at a time. A batch is one row: it lists its jobs, and cancel stops the rest of it." label="About running jobs" /></div>
         {#each running as entry (entry.key)}
           <div class="q-stage">
             {#if entry.batch}
               <BatchRow batch={entry} full stage oncancel={cancel} onopen={openInGallery} />
             {:else}
-              <QueueRow job={entry.job} full stage oncancel={() => cancel(entry)} />
+              <QueueRow job={entry.job} full stage oncancel={() => cancel(entry)} onopen={openInGallery} />
             {/if}
           </div>
         {/each}
