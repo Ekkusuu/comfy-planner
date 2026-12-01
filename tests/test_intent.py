@@ -40,6 +40,17 @@ def resolve(ctx, reply, mentions=(), family="Anima", **kw):
     return I.resolve(ctx, reply, list(mentions), family, **kw)
 
 
+def test_a_subfolder_lora_is_offered_while_comfyui_lists_it_with_a_backslash(db, config):
+    key = "style/JADE.safetensors"                      # the app's name for it
+    cards = CardStore(db, config)
+    cards.save_built("lora", key, card(key))
+    cards.approve("lora", key)
+    on_windows = {"LoraLoaderModelOnly": {"input": {"required": {"lora_name": [["style\\JADE.safetensors"]]}}}}
+    ctx = PlanContext(config, None, None, cards, db, oi=on_windows)
+    assert [name for name, _ in ctx.lora_choices()] == [key]
+    assert ctx.lora_keys() == [key]                     # one file, not one per spelling
+
+
 # ---------- exclusion ----------
 
 def test_excluded_lora_is_left_out_of_the_group_with_a_reason(ctx):
