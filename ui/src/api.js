@@ -77,7 +77,12 @@ export const api = {
   cancelBatch: (id) => req('POST', `/api/batches/${id}/cancel`),
   clearBatch: (id) => req('POST', `/api/batches/${id}/clear`),
   deleteBatch: (id) => req('DELETE', `/api/batches/${id}`),
-  gallery: (limit = 200, offset = 0) => req('GET', `/api/gallery?limit=${limit}&offset=${offset}`),
+  // filters: { q, workflows, favourites }; with any of them the answer lists matching images, without folders
+  gallery: (limit = 200, offset = 0, { q = '', workflows = [], favourites = false } = {}) => {
+    const query = new URLSearchParams({ limit, offset, ...(q && { q }), ...(favourites && { favourites }) })
+    for (const id of workflows) query.append('workflow', id)
+    return req('GET', `/api/gallery?${query}`)
+  },
   galleryGroup: (key) => req('GET', `/api/gallery/groups/${key}`),
   deleteGalleryGroup: (key) => req('DELETE', `/api/gallery/groups/${key}`),
   setOrder: (ids) => req('PUT', '/api/queue/order', { job_ids: ids }),
@@ -89,6 +94,8 @@ export const api = {
   thumbUrl: (id, size = 512) => `/api/images/${id}/thumb?size=${size}`,
   previewUrl: (jobId, number) => `/api/jobs/${jobId}/preview?n=${number}`, // newest step preview of a running job; n only keeps the browser from reusing an older frame
   deleteImage: (id) => req('DELETE', `/api/images/${id}`),
+  setFavourite: (id, favourite) => req('PUT', `/api/images/${id}/favourite`, { favourite }),
+  openImageFolder: (id) => req('POST', `/api/images/${id}/open-folder`),
   // cards: kind is 'workflows' or 'loras'; key is the workflow id or the LoRA file name
   cards: (kind) => req('GET', `/api/cards/${kind}`),
   card: (kind, key) => req('GET', `/api/cards/${kind}/${encodeURI(key)}`),

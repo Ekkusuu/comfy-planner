@@ -5,7 +5,8 @@
   import Icon from './Icon.svelte'
   import { pop, dismissable } from './motion.js'
 
-  // items: [{ label, icon, run(byKeyboard), danger, disabled, moves }]; `moves`: the action puts the focus somewhere itself.
+  // items: [{ label, icon, run(byKeyboard), danger, disabled, moves, hint }]; `moves`: the action puts the focus somewhere
+  // itself; `hint`: the key that does the same.
   // up: the list opens above the button. buttonClass: how the button looks.
   let { label, items, up = false, buttonClass = 'icon-btn' } = $props()
 
@@ -47,7 +48,7 @@
     <div class="menu" class:up role="menu" aria-label={label} tabindex="-1" bind:this={list} onkeydown={key} transition:pop={{ y: up ? 4 : -4 }}>
       {#each items as item (item.label)}
         <button type="button" role="menuitem" tabindex="-1" class:danger={item.danger} disabled={item.disabled} onclick={(e) => choose(item, e)}>
-          <Icon name={item.icon} />{item.label}
+          <Icon name={item.icon} />{item.label}{#if item.hint}<kbd aria-hidden="true">{item.hint}</kbd>{/if}
         </button>
       {/each}
     </div>
