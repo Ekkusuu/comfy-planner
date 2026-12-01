@@ -53,11 +53,13 @@
   const plural = (n) => `${n} ${n === 1 ? 'image' : 'images'}`
 
   const failed = $derived(job.status === 'failed')
+  // a finished job made all of its images: any it doesn't have any more were deleted
+  const kept = $derived(!done ? 'Images deleted' : done < job.count ? `${done} of ${job.count} images kept` : plural(job.count))
   const line = $derived.by(() => {
     switch (job.status) {
       case 'running': return p ? `Image ${Math.min(p.idx, job.count)} of ${job.count}` : 'Starting'
       case 'queued': return `Waiting · ${plural(job.count)}`
-      case 'done': return `${plural(job.count)}${secs ? ` · ${dur(secs)}` : ''}`
+      case 'done': return `${kept}${secs ? ` · ${dur(secs)}` : ''}`
       case 'failed': return done ? `Failed · ${done} of ${job.count} done` : 'Failed'
       case 'cancelled': return done ? `Cancelled · ${done} of ${job.count} done` : 'Cancelled'
       default: return job.status

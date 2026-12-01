@@ -64,7 +64,8 @@
     const parts = [`${totals.done} of ${totals.total} images`]
     if (failed) parts.push(`${failed} failed`)
     if (stopped) parts.push(`${stopped} cancelled`)
-    if (!active && !failed && !stopped) parts[0] = `${totals.total} images`
+    // a finished batch made all of its images: any it doesn't have any more were deleted
+    if (!active && !failed && !stopped) parts[0] = !totals.done ? 'Images deleted' : totals.done < totals.total ? `${totals.done} of ${totals.total} images kept` : `${totals.total} images`
     if (full && jobs[0]?.workflow_id) parts.push(workflowTitle(jobs[0].workflow_id))
     return parts.join(' · ')
   })
@@ -86,7 +87,8 @@
       <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span>{clip(title, stage ? 280 : 90)}
     </button>
     <div class="bx-line" class:bx-err={failed > 0 && !active} title={line}>{line}</div>
-    {#if active || (pct > 0 && pct < 100)}
+    <!-- a track only once work has started: nothing to show for a batch that is waiting, or for a finished one -->
+    {#if running || ((active || failed || stopped) && pct > 0 && pct < 100)}
       <div class="prog" class:indet={running && totals.done === 0 && !partial} role="progressbar" aria-label="Batch progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
     {/if}
   </div>
@@ -120,7 +122,7 @@
           {:else}
             <span class="bx-jtext" title={jobTitle(job)}>{jobTitle(job)}</span>
           {/if}
-          <span class="bx-jstate">{job.count > 1 ? `${job.count} images · ` : ''}{STATE[job.status] ?? job.status}</span>
+          <span class="bx-jstate">{job.count > 1 ? `${job.count} images · ` : ''}{job.status === 'done' && !job.image_counts?.done ? 'Images deleted' : (STATE[job.status] ?? job.status)}</span>
           {#if job.status === 'failed' && job.error}<div class="bx-why"><ErrorDetails error={job.error} /></div>{/if}
         </li>
       {/each}
