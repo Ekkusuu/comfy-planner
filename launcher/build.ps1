@@ -1,4 +1,4 @@
-# Builds Comfy Planner.exe and the "Comfy Planner" Desktop shortcut.
+# Builds Comfy Planner.exe, comfy-planner-mcp.exe (the stdio bridge for AI agents) and the "Comfy Planner" Desktop shortcut.
 #
 # Uses the .NET Framework C# compiler that ships with Windows (C# 5) and one pinned NuGet package,
 # Microsoft.Web.WebView2 (the SDK for the app window). The package is downloaded from api.nuget.org on
@@ -11,7 +11,12 @@
 # launcher\make_icons.py) and launcher\app.manifest (per-monitor DPI awareness), copies the WebView2 DLLs
 # next to the exe, and creates the Desktop shortcut that points at the exe.
 #
+# launcher\McpBridge.cs becomes comfy-planner-mcp.exe, a console program (same icon and version) that an AI agent
+# starts as a local MCP server; it starts the app when needed (see the header of McpBridge.cs). It uses only
+# assemblies that ship with .NET Framework.
+#
 # Stop Comfy Planner first (tray menu > Quit, or:  "Comfy Planner.exe" --quit): a running exe cannot be replaced.
+# The same goes for comfy-planner-mcp.exe: an agent that is using it holds it open, so close the agent first.
 #
 # -NoShortcut skips the Desktop shortcut (scripts\build_release.ps1 uses it: the installer makes its own shortcuts).
 # -Version 1.2.3 is the number stamped into the exe's file properties and shown in the tray menu. Without it the version in
@@ -29,6 +34,8 @@ $root = Split-Path -Parent $launcherDir
 $iconPath = Join-Path $launcherDir 'icon.ico'
 $manifestPath = Join-Path $launcherDir 'app.manifest'
 $exePath = Join-Path $root 'Comfy Planner.exe'
+$bridgeExePath = Join-Path $root 'comfy-planner-mcp.exe'
+$bridgeSourcePath = Join-Path $launcherDir 'McpBridge.cs'
 $sourcePaths = @((Join-Path $launcherDir 'Launcher.cs'), (Join-Path $launcherDir 'AppWindow.cs'))
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
@@ -65,6 +72,9 @@ if (-not (Test-Path $csc)) {
 # launcher\icon.ico (16 to 256 px) is generated with the brand mark by launcher\make_icons.py, which also writes the
 # web icons in ui\public. Run it first when the mark changes:
 #   uv run --with pillow python launcher\make_icons.py
+if (-not (Test-Path $bridgeSourcePath)) {
+    throw "bridge source not found: $bridgeSourcePath"
+}
 if (-not (Test-Path $iconPath)) {
     throw "icon not found: $iconPath (run launcher\make_icons.py)"
 }
@@ -130,28 +140,44 @@ $coreDll = Join-Path $sdkDir 'lib\Microsoft.Web.WebView2.Core.dll'
 
 # The version goes into the exe as assembly attributes (file properties: File version, Product version). They live in a
 # generated file in the temp folder, so no version number is kept in the C# sources.
-$versionFile = Join-Path ([IO.Path]::GetTempPath()) "comfy-planner-version-$PID.cs"
-$versionSource = @"
+function New-VersionFile {
+    param([string]$Title)
+    $file = Join-Path ([IO.Path]::GetTempPath()) "comfy-planner-version-$PID-$([guid]::NewGuid().ToString('N')).cs"
+    $source = @"
 using System.Reflection;
-[assembly: AssemblyTitle("Comfy Planner")]
+[assembly: AssemblyTitle("$Title")]
 [assembly: AssemblyProduct("Comfy Planner")]
 [assembly: AssemblyVersion("$Version.0")]
 [assembly: AssemblyFileVersion("$Version.0")]
 [assembly: AssemblyInformationalVersion("$Version")]
 "@
-[IO.File]::WriteAllText($versionFile, $versionSource, (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($file, $source, (New-Object Text.UTF8Encoding($false)))
+    return $file
+}
+
+$versionFile = New-VersionFile 'Comfy Planner'
+$bridgeVersionFile = New-VersionFile 'Comfy Planner MCP bridge'
 try {
     & $csc /nologo /target:winexe /platform:x64 "/win32icon:$iconPath" "/win32manifest:$manifestPath" `
         /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$coreDll" "/out:$exePath" $sourcePaths $versionFile
     if ($LASTEXITCODE -ne 0) {
         throw "csc failed with exit code $LASTEXITCODE"
     }
+
+    # The bridge: a console program, no manifest, no WebView2.
+    & $csc /nologo /target:exe /platform:x64 "/win32icon:$iconPath" `
+        /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/out:$bridgeExePath" $bridgeSourcePath $bridgeVersionFile
+    if ($LASTEXITCODE -ne 0) {
+        throw "csc failed for the bridge with exit code $LASTEXITCODE"
+    }
 }
 finally {
-    Remove-Item -LiteralPath $versionFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $versionFile, $bridgeVersionFile -Force -ErrorAction SilentlyContinue
 }
-if (-not (Test-Path $exePath)) {
-    throw "the compiler did not produce $exePath"
+foreach ($built in @($exePath, $bridgeExePath)) {
+    if (-not (Test-Path $built)) {
+        throw "the compiler did not produce $built"
+    }
 }
 
 # The exe finds the WebView2 DLLs in its own folder.
@@ -184,4 +210,5 @@ Write-Host "Version:  $Version"
 Write-Host "Icon:     $iconPath"
 Write-Host "WebView2: $webView2Version"
 Write-Host "Exe:      $exePath"
+Write-Host "Bridge:   $bridgeExePath"
 if ($lnkPath) { Write-Host "Shortcut: $lnkPath" }

@@ -10,6 +10,9 @@
 ;   data\    models\    tools\    and .venv (uv refreshes it on the next start)
 ; config\prompts is replaced too, but a copy of the old folder is made first in data\backups\prompts-<old version>\.
 ;
+; comfy-planner-mcp.exe (the stdio bridge that AI agents start, see launcher\McpBridge.cs) is staged next to Comfy Planner.exe
+; and installed with everything else. An agent that is running it holds it open: close the agent before an upgrade.
+;
 ; Uninstall: removes the program and .venv, then asks whether to delete data\, models\, tools\ and config\app.toml
 ; as well. The default, and the answer in a silent uninstall, is to keep them.
 ;
