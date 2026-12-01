@@ -97,7 +97,7 @@
     } finally {
       switching = false
       await tick()
-      ;(on ? resumeBtn : pauseBtn)?.focus() // the button just pressed is gone: its opposite takes the focus
+      ;(paused ? resumeBtn : pauseBtn)?.focus() // the button just pressed is gone: its opposite takes the focus
     }
   }
 </script>
