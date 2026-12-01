@@ -1,7 +1,7 @@
 // Svelte action: turn the vertical mouse wheel into smooth horizontal scrolling on a row.
-// While the pointer is over a row that can scroll, the wheel only ever moves the row, also at its ends:
-// the page never jumps under the pointer. A row with nothing to scroll leaves the wheel to the page.
-// and leaves trackpad sideways gestures, shift+wheel and pinch-zoom to the browser.
+// The wheel moves the row while it can move that way; once it has come to rest at that end, the wheel scrolls the page
+// again. A row with nothing to scroll leaves the wheel to the page, and trackpad sideways gestures, shift+wheel and
+// pinch-zoom are left to the browser.
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function wheelScroll(node) {
@@ -39,9 +39,12 @@ export function wheelScroll(node) {
     const gliding = raf !== 0
     if (!gliding) target = pos = node.scrollLeft
     const dir = Math.sign(e.deltaY)
-    const atEdge = dir > 0 ? target >= room - 1 : target <= 1
+    // at the end that way: the page takes the wheel, except while the row is still gliding there
+    if (dir > 0 ? target >= room - 1 : target <= 1) {
+      if (gliding) e.preventDefault()
+      return
+    }
     e.preventDefault()
-    if (atEdge) return // already at the end that way: nothing to do, and the page stays put
     const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * node.clientWidth : e.deltaY
     target = Math.min(Math.max(target + px, 0), room)
     if (reduced()) {
