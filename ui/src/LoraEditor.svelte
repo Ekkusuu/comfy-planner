@@ -217,7 +217,7 @@
       <span class="badge">No card</span>
     {/if}
     <InfoTip text="A draft is a card the planner ignores until you approve it (unless Settings allows drafts). Re-generate writes a fresh card next to the current one so you can compare." label="Draft or approved?" />
-    {#if entry.state === 'changed'}<span class="badge draft" title="The file is different from the one this card was built from">File changed</span><InfoTip text="The LoRA file was replaced or edited since this card was built. Re-generate the card, or check it still describes the file." label="About a changed file" />{/if}
+    {#if entry.state === 'changed'}<span class="badge draft">File changed</span><InfoTip text="The LoRA file was replaced or edited since this card was built. Re-generate the card, or check it still describes the file." label="About a changed file" />{/if}
     {#if entry.state === 'removed' || entry.state === 'missing'}<span class="badge err">{entry.state === 'removed' ? 'File removed' : 'File not found'}</span>{/if}
     {#if building}
       <span class="status"><span class="spin" style="display:grid"><Icon name="loader" /></span>{buildText(build)}</span>
@@ -260,11 +260,12 @@
     {/if}
 
     <div class="cf">
+      <p class="cf-note">The planner reads this card to decide when to use the LoRA, and adds its trigger words to the prompt.</p>
       <section class="cf-sec">
         <div class="cf-grid">
-          <span class="lb"><label for="l-what">What it does</label><InfoTip text="What this LoRA changes in an image, in plain words. The planner reads it to decide when to use it." /></span>
+          <span class="lb"><label for="l-what">What it does</label></span>
           <textarea id="l-what" class="textarea" rows="2" bind:value={draft.what_it_does} use:grow></textarea>
-          <span class="lb"><label for="l-kind">Kind</label><InfoTip text="What it is for: a character, a style, a concept, clothing or a pose." /></span>
+          <span class="lb"><label for="l-kind">Kind</label></span>
           <select id="l-kind" class="select" style="max-width:220px" bind:value={draft.kind}>
             {#each live.config.lora_kinds as k}<option value={k}>{k}</option>{/each}
           </select>
@@ -278,16 +279,16 @@
           <button class="switch" role="switch" aria-checked={draft.sets_look} aria-label="The LoRA sets the look" onclick={() => (draft.sets_look = !draft.sets_look)}></button>
           <span class="lb"><label for="l-noneg">Remove from negative</label><InfoTip text="Negative tags this LoRA works better without. On a job that uses this LoRA they are taken out of the negative prompt, and the job card says so. Whole tags only; weights are ignored. Words you typed in your request, or a locked negative, stay." /></span>
           <ListField id="l-noneg" mode="commas" bind:value={draft.remove_from_negative} mono placeholder="For example: painting, cartoon" />
-          <span class="lb">Weight<InfoTip text="How strongly the LoRA is applied. Recommended is the default; going outside min and max usually looks wrong." /></span><RangeField bind:value={draft.weight} />
-          <span class="lb"><label for="l-notes">Usage notes</label><InfoTip text="Tips for using it well, one per line. The prompt writer reads them." /></span>
+          <span class="lb">Weight</span><RangeField bind:value={draft.weight} />
+          <span class="lb"><label for="l-notes">Usage notes</label></span>
           <ListField id="l-notes" bind:value={draft.usage_notes} rows={3} placeholder="One note per line" />
-          <span class="lb"><label for="l-tags">Top training tags</label><InfoTip text="The tags that appeared most in its training images. A hint of what it was taught." /></span>
+          <span class="lb"><label for="l-tags">Top training tags</label></span>
           <ListField id="l-tags" mode="commas" bind:value={draft.tags} mono />
         </div>
       </section>
 
       <section class="cf-sec">
-        <h4 class="hx">Read from the file<InfoTip text="Facts taken from the LoRA file itself. The hash identifies the exact file, so the card is flagged if the file changes." /></h4>
+        <h4 class="hx">Read from the file</h4>
         <dl class="dl facts">
           <dt>File</dt><dd class="mono">{draft.file}</dd>
           <dt>SHA256</dt><dd class="mono">{draft.sha256 ? draft.sha256.slice(0, 16) + '…' : 'unknown'}</dd>

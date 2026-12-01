@@ -68,7 +68,8 @@
 
 <style>
   .wrap { display: inline-flex; vertical-align: middle; flex: none; }
-  .info { width: 20px; height: 20px; margin: -3px 0; border-radius: 50%; display: inline-grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease); }
+  .info { position: relative; width: 20px; height: 20px; margin: -3px 0; border-radius: 50%; display: inline-grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease); }
+  .info::after { content: ''; position: absolute; inset: -2px; } /* a 24px target */
   .info:hover, .info.on { color: var(--text-soft); }
   .info :global(svg.i) { width: 13px; height: 13px; }
   .bubble {

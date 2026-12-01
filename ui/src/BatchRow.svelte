@@ -141,7 +141,7 @@
 
 <style>
   .bx-main { min-width: 0; }
-  .bx-title { display: flex; align-items: center; gap: 4px; max-width: 100%; font-weight: 500; font-size: var(--fs-md); text-align: left; white-space: nowrap; }
+  .bx-title { display: flex; align-items: center; gap: 4px; max-width: 100%; padding-block: 2px; margin-block: -2px; font-weight: 500; font-size: var(--fs-md); text-align: left; white-space: nowrap; }
   .bx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .bx-chev { display: inline-grid; flex: none; color: var(--faint); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
   .bx-chev.bx-open { transform: none; }

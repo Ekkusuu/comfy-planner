@@ -1,7 +1,6 @@
 <script>
   import { tick, untrack } from 'svelte'
   import Icon from '../Icon.svelte'
-  import InfoTip from '../InfoTip.svelte'
   import FilterMenu from '../FilterMenu.svelte'
   import SearchBox from '../SearchBox.svelte'
   import ImageViewer from '../ImageViewer.svelte'
@@ -346,7 +345,7 @@
       {/if}
     {/if}
     {#if shown.length}
-      <InfoTip text="Pick images and folders, then delete them in one go. Picking a folder takes all of its images. It asks first, and the files go to the Recycle Bin." label="About select" />
+      
       <button class="btn sm" onclick={toggleSelect} aria-pressed={selecting}>{selecting ? 'Done' : 'Select'}</button>
     {/if}
   </div>
@@ -384,7 +383,7 @@
           <button class="btn sm" use:takeFocus onclick={cancelFolder} disabled={busy}>Cancel</button>
           <button class="btn sm danger armed" onclick={removeFolder} disabled={busy}><Icon name="trash" />Delete</button>
         {:else if folder.count}
-          <InfoTip text="Deletes every image in this folder, with its recipe. The files go to the Recycle Bin. It asks first. The jobs stay in the Queue list." label="About deleting a folder" />
+          
           <button class="btn sm danger" bind:this={folderBtn} onclick={() => (folderConfirm = true)}><Icon name="trash" />Delete folder</button>
         {/if}
       </div>

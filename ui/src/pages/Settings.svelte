@@ -4,7 +4,6 @@
   import { copyText } from '../clipboard.js'
   import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
   import Icon from '../Icon.svelte'
-  import InfoTip from '../InfoTip.svelte'
   import SettingRow from '../SettingRow.svelte'
   import SaveBar from '../SaveBar.svelte'
   import TagInput from '../TagInput.svelte'
@@ -194,15 +193,15 @@
       <div class="gh"><h2 tabindex="-1">ComfyUI</h2><p>The image engine this app drives.</p></div>
       <div class="card">
         <SettingRow label="Address" id="s-url" changed={isNew('comfy_url')} error={err('comfy_url')}
-          tip="Where ComfyUI is listening. The default is right unless you changed ComfyUI's port.">
+          hint="Where ComfyUI is listening. Change it only if you changed ComfyUI’s port.">
           <input class="field mono" id="s-url" bind:value={d.comfy_url} spellcheck="false" />
         </SettingRow>
         <SettingRow label="Install folder" id="s-dir" changed={isNew('comfy_install_dir')} error={err('comfy_install_dir')}
-          tip="The ComfyUI folder that holds models, custom_nodes and user. The app reads LoRA files and your saved workflows from here and never changes your install.">
+          hint="The folder with models, custom_nodes and user. The app reads LoRAs and saved workflows from it and never changes your install.">
           <input class="field mono" id="s-dir" bind:value={d.comfy_install_dir} placeholder="Not set" spellcheck="false" />
         </SettingRow>
         <SettingRow label="Start command" id="s-cli" changed={isNew('comfy_cli')} error={err('comfy_cli')}
-          tip="What the Start ComfyUI button runs when ComfyUI is off. “comfy” is the comfy-cli tool.">
+          hint="What Start ComfyUI runs when it is off. “comfy” is the comfy-cli tool.">
           <input class="field mono" id="s-cli" bind:value={d.comfy_cli} spellcheck="false" style="max-width:240px" />
         </SettingRow>
       </div>
@@ -212,24 +211,23 @@
       <div class="gh"><h2 tabindex="-1">Jobs</h2><p>Limits and defaults for new jobs.</p></div>
       <div class="card">
         <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}
-          tip="The most images one job can ask for. It stops a typo from queueing hundreds.">
+          hint="The most one job can ask for, so a typo can’t queue hundreds.">
           <input class="field num" id="s-max" type="number" min="1" max="100" step="1" bind:value={d.max_images_per_job} style="width:110px" />
         </SettingRow>
         <SettingRow label="Images per request, at most" id="s-req" changed={isNew('max_images_per_request')} error={err('max_images_per_request')}
-          tip="The most images one request on the Plan page may add up to, however it is split. A request for 100 images becomes 100 images, each planned on its own, and this caps a typo like 10000.">
+          hint="The most images one request on Plan may add up to, however it is split.">
           <input class="field num" id="s-req" type="number" min="1" max="2000" step="1" bind:value={d.max_images_per_request} style="width:110px" />
         </SettingRow>
         <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}
-          tip="A LoRA is a small add-on model that changes style or adds a character. This is how many one job may combine; more tends to muddy the result.">
+          hint="LoRAs are small add-on models. More than a few on one job tend to muddy the picture.">
           <input class="field num" id="s-loras" type="number" min="0" max="10" step="1" bind:value={d.max_loras} style="width:110px" />
         </SettingRow>
         <SettingRow label="Hires pass on by default" id="s-hires" changed={isNew('hires_default')} error={err('hires_default')}
-          tip="Hires redraws each image larger for more detail and takes longer. This is what new jobs start with; you can change it per job.">
+          hint="Redraws each image larger for more detail; takes longer. New jobs start with this.">
           <button class="switch" id="s-hires" role="switch" aria-checked={d.hires_default} aria-label="Hires pass on by default" onclick={() => (d.hires_default = !d.hires_default)}></button>
         </SettingRow>
         <SettingRow label="Standing negative tags" id="s-neg" changed={isNew('safety_negative')} error={err('safety_negative')}
-          hint={d.safety_negative.length ? '' : 'None. The app adds nothing to your negative prompts.'}
-          tip="Tags added to every negative prompt (what you don't want in the image), after the planner and your own edits.">
+          hint={d.safety_negative.length ? 'Added to every negative prompt: what you don’t want in the picture.' : 'None. The app adds nothing to your negative prompts.'}>
           <TagInput {...listOf('safety_negative')} label="Standing negative tags" invalid={!!err('safety_negative')} />
         </SettingRow>
         <SettingRow label="Removed from workflow negatives" id="s-strip" changed={isNew('strip_from_default_negative')} error={err('strip_from_default_negative')}
@@ -253,8 +251,7 @@
       {/if}
       <div class="card">
         <SettingRow label="Model" id="s-model" changed={isNew('llm_model')} error={err('llm_model')}
-          hint={chosen ? (chosen.found ? chosen.path : `File not found: ${chosen.path}`) : ''}
-          tip="Which of your local models does the planning. Add or change model files under Advanced.">
+          hint={chosen ? (chosen.found ? chosen.path : `File not found: ${chosen.path}`) : ''}>
           <select class="select" id="s-model" bind:value={d.llm_model} style="min-width:200px">
             {#each modelNames as name}<option value={name}>{name}</option>{/each}
           </select>
@@ -285,7 +282,7 @@
         <div>
           <div class="card inset">
             <SettingRow label="Model files" id="s-files" changed={isNew('llm_models')} error={err('llm_models')}
-              tip="The .gguf file for each model name. A relative path starts in the project folder.">
+              hint="The .gguf file for each model name. A relative path starts in the project folder.">
               <div class="files">
                 {#each modelNames as name}
                   <span class="fname mono">{name}</span>
@@ -294,44 +291,39 @@
               </div>
             </SettingRow>
             <SettingRow label="llama-server" id="s-bin" changed={isNew('llm_binary')} error={err('llm_binary')}
-              hint={server.llm_binary_found || isNew('llm_binary') ? '' : 'File not found.'}
-              tip="The llama.cpp program that loads and runs the model.">
+              hint={server.llm_binary_found || isNew('llm_binary') ? 'The llama.cpp program that runs the model.' : 'File not found.'}>
               <input class="field mono" id="s-bin" bind:value={d.llm_binary} spellcheck="false" />
             </SettingRow>
             <SettingRow label="Layers on the GPU" id="s-gpu" changed={isNew('llm_gpu_layers')} error={err('llm_gpu_layers')}
-              tip="How many of the model's layers run on the graphics card. 99 means all of them, which is fastest.">
+              hint="Model layers on the graphics card. 99 means all of them, which is fastest.">
               <input class="field num" id="s-gpu" type="number" min="0" max="999" step="1" bind:value={d.llm_gpu_layers} style="width:110px" />
             </SettingRow>
             <SettingRow label="Let the model think first" id="s-think" changed={isNew('llm_enable_thinking')} error={err('llm_enable_thinking')}
-              tip="Lets the model reason before it answers. Slower, and planning is faster and more reliable with it off.">
+              hint="Slower. Planning is faster and more reliable with it off.">
               <button class="switch" id="s-think" role="switch" aria-checked={d.llm_enable_thinking} aria-label="Let the model think first" onclick={() => (d.llm_enable_thinking = !d.llm_enable_thinking)}></button>
             </SettingRow>
             <SettingRow label="Temperature" id="s-temp" changed={isNew('llm_temperature')} error={err('llm_temperature')}
-              tip="How adventurous the model is, from 0 to 2. Low values are steady and repeatable; higher ones are more varied.">
+              hint="From 0 to 2. Low is steady and repeatable, high is more varied.">
               <input class="field num" id="s-temp" type="number" min="0" max="2" step="0.05" bind:value={d.llm_temperature} style="width:110px" />
             </SettingRow>
             <SettingRow label="Longest reply" id="s-tokens" changed={isNew('llm_max_tokens')} error={err('llm_max_tokens')}
-              hint="Tokens"
-              tip="The most the model may write in one answer. Raise it if plans come back cut off.">
+              hint="Tokens. Raise it if plans come back cut off.">
               <input class="field num" id="s-tokens" type="number" min="64" step="100" bind:value={d.llm_max_tokens} style="width:130px" />
             </SettingRow>
             <SettingRow label="Wait for it to start" id="s-start" changed={isNew('llm_start_timeout')} error={err('llm_start_timeout')}
-              hint="Seconds"
-              tip="How long to wait for the model to finish loading before giving up. Big models on a slow disk need longer.">
+              hint="Seconds. Big models on a slow disk need longer.">
               <input class="field num" id="s-start" type="number" min="10" step="10" bind:value={d.llm_start_timeout} style="width:110px" />
             </SettingRow>
             <SettingRow label="Wait for it to stop" id="s-stop" changed={isNew('llm_stop_timeout')} error={err('llm_stop_timeout')}
-              hint="Seconds"
-              tip="How long to wait for the model to quit by itself before it is closed by force.">
+              hint="Seconds before it is closed by force.">
               <input class="field num" id="s-stop" type="number" min="1" step="1" bind:value={d.llm_stop_timeout} style="width:110px" />
             </SettingRow>
             <SettingRow label="Keep it loaded" id="s-keep" changed={isNew('llm_keep_loaded_seconds')} error={err('llm_keep_loaded_seconds')}
-              hint="Seconds"
-              tip="How long the model stays loaded after planning, so the next plan starts at once. It is always closed first when an image is waiting to be generated. 0 closes it right away.">
+              hint="Seconds it stays loaded after planning. 0 closes it at once; a waiting image always closes it first.">
               <input class="field num" id="s-keep" type="number" min="0" step="30" bind:value={d.llm_keep_loaded_seconds} style="width:110px" />
             </SettingRow>
             <SettingRow label="Extra options" id="s-extra" changed={isNew('llm_extra_args')} error={err('llm_extra_args')}
-              tip="Anything else to pass to llama-server, one item per entry, like --flash-attn. For advanced tuning only.">
+              hint="Passed to llama-server, one item per tag, like --flash-attn.">
               <TagInput {...listOf('llm_extra_args')} label="Extra llama-server options" placeholder="Add an option, press Enter" invalid={!!err('llm_extra_args')} />
             </SettingRow>
           </div>
@@ -343,8 +335,7 @@
       <div class="gh"><h2 tabindex="-1">Cards</h2><p>Short notes about each workflow and LoRA that the planner reads.</p></div>
       <div class="card">
         <SettingRow label="Planner may use draft cards" id="s-draft" changed={isNew('allow_draft_cards')} error={err('allow_draft_cards')}
-          hint={d.allow_draft_cards ? 'Drafts are used too.' : 'Approved cards only.'}
-          tip="A draft is a card the LLM wrote that you haven't checked. Off keeps the planner to cards you approved in the Library, so it only acts on notes you trust.">
+          hint={d.allow_draft_cards ? 'Drafts are used too: cards the LLM wrote that you haven’t checked.' : 'Approved cards only.'}>
           <button class="switch" id="s-draft" role="switch" aria-checked={d.allow_draft_cards} aria-label="Planner may use draft cards" onclick={() => (d.allow_draft_cards = !d.allow_draft_cards)}></button>
         </SettingRow>
         <SettingRow label="Civitai token" id="s-civ"
@@ -380,12 +371,11 @@
           <span class="found" id="s-rr"><span class="dot" class:wait={!server.reranker_enabled} class:off={server.reranker_enabled && !server.reranker_model_found}></span>{!server.reranker_enabled ? 'Off' : server.reranker_model_found ? 'Found' : 'Not found'}</span>
         </SettingRow>
         <SettingRow label="Lists per prompt" id="s-wcl" changed={isNew('wildcards_ideas_per_prompt')} error={err('wildcards_ideas_per_prompt')}
-          tip="How many different lists the ideas for one prompt come from: the lists that match your request best, then open slots like the setting, camera, outfit or pose. 0 offers none.">
+          hint="How many lists the ideas for one prompt come from. 0 offers none.">
           <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} style="width:110px" />
         </SettingRow>
         <SettingRow label="Ideas per list" id="s-wce" changed={isNew('wildcards_entries_per_list')} error={err('wildcards_entries_per_list')}
-          hint="Large jobs get fewer so the planner’s prompt stays short."
-          tip="How many random lines are drawn from each chosen list, for each prompt. Every prompt gets its own draw, which is what makes the images different.">
+          hint="Random lines drawn from each list, anew for every prompt. Large jobs get fewer.">
           <input class="field num" id="s-wce" type="number" min="1" max="30" step="1" bind:value={d.wildcards_entries_per_list} style="width:110px" />
         </SettingRow>
       </div>
@@ -396,12 +386,11 @@
         <p>MCP is a standard way for AI agents to use other programs. Connect an agent and it can plan and generate images, edit pictures, manage the queue, and change settings and cards.</p></div>
       <div class="card">
         <SettingRow label="Address" id="s-mcp-url"
-          tip="Where agents connect. It is the app address plus /mcp, so it follows the port set in config/app.toml.">
+          hint="Where agents connect: the app’s address plus /mcp.">
           {@render snip('url', mcpUrl, 'agent address')}
         </SettingRow>
         <SettingRow label="JSON config" id="s-mcp-json"
-          hint="For agents that read their MCP servers from a settings file."
-          tip="Add this to the agent's MCP configuration. The server name can be anything; comfy-planner is a suggestion.">
+          hint="For agents that read their MCP servers from a settings file. The server name can be anything.">
           <button class="more flat" id="s-mcp-json" aria-expanded={showJson} onclick={() => (showJson = !showJson)}>{showJson ? 'Hide' : 'Show'} the JSON config<Icon name="chevron" /></button>
           <div class="details" class:open={showJson}>
             <div>{@render snip('json', mcpJson, 'JSON config')}</div>
@@ -413,7 +402,7 @@
 
     <section class="stack" id="set-startup">
       <div class="gh"><h2 tabindex="-1">Set when the app starts</h2>
-        <p>These are tied to how the app is launched, so they can't be edited here. Change them in config/app.toml and restart. <InfoTip text="The launcher opens the app on this address and keeps your data in this folder. Changing them live would leave windows and files pointing at the old place." label="Why can't I edit these?" /></p></div>
+        <p>These are tied to how the app is launched, so they can't be edited here. Change them in config/app.toml and restart.</p></div>
       <dl class="dl cfg">
         {#each launch as [k, v]}<dt>{k}</dt><dd class="mono">{v}</dd>{/each}
       </dl>
@@ -430,7 +419,7 @@
       </dl>
       <div class="card">
         <SettingRow label="Updates" id="s-upd"
-          tip="Asks GitHub for the latest release of the project and compares it with this version. It sends one anonymous request and nothing else, and only when you press the button.">
+          hint="Asks GitHub for the latest release: one anonymous request, only when you press the button.">
           <button class="btn" id="s-upd" onclick={checkUpdates} disabled={checking || !server.update_repo}><Icon name={checking ? 'loader' : 'retry'} />Check for updates</button>
           {#if !server.update_repo}
             <p class="upd">Update checking is turned off (update_repo is empty in config/app.toml).</p>
@@ -444,8 +433,7 @@
           {/if}
         </SettingRow>
         <SettingRow label="Check when the app opens" id="s-updstart" changed={isNew('check_updates_at_start')} error={err('check_updates_at_start')}
-          hint={d.check_updates_at_start ? 'On. The app asks GitHub once each time it opens.' : 'Off. Nothing is sent unless you press the button.'}
-          tip="When on, the app checks for a newer version once after it opens and shows a small notice if there is one. Off by default, so the app contacts nothing unless you ask.">
+          hint={d.check_updates_at_start ? 'On. The app asks GitHub once each time it opens.' : 'Off. Nothing is sent unless you press the button.'}>
           <button class="switch" id="s-updstart" role="switch" aria-checked={d.check_updates_at_start} aria-label="Check for updates when the app opens" onclick={() => (d.check_updates_at_start = !d.check_updates_at_start)}></button>
         </SettingRow>
       </div>
