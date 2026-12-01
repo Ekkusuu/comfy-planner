@@ -166,10 +166,12 @@
       {#if wfMissing.length}
         <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
       {/if}
-      {#if down}<span class="waits" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
-      <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title="Check the model files again, after adding some or restarting ComfyUI">
-        <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
-      </button>
+      {#if live.workflows.length}
+        {#if down}<span class="waits" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
+        <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title="Check the model files again, after adding some or restarting ComfyUI">
+          <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
+        </button>
+      {/if}
       <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
     </div>
 
