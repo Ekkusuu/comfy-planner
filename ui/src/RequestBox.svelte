@@ -123,6 +123,14 @@
     }
   }
 
+  /** The request was sent again from its failed status: take it out of the box, if it still sits there as it was. */
+  export function clear(request) {
+    if (text.trim() !== request) return
+    text = ''
+    images = []
+    requestAnimationFrame(regrow)
+  }
+
   // ----- @: pick a LoRA by name -----
   const family = $derived(live.workflowCards.find((c) => c.key === chosen)?.family ?? null)
   const loraKeys = $derived(live.loras.filter((l) => l.card).map((l) => l.key))

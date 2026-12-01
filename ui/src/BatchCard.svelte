@@ -32,7 +32,7 @@
   const loraText = (j) => (j.fields?.loras?.value ?? []).map((l) => l.name.replace(/\.(safetensors|ckpt|pt)$/i, '')).join(', ')
 </script>
 
-<section class="job arrive bx-card" class:busy={working}>
+<section class="job arrive bx-card" class:busy={working} data-batch={batch.id}>
   <div class="jh">
     <button class="bx-toggle" aria-expanded={open} onclick={() => (open = !open)} title={batch.request}>
       <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span>

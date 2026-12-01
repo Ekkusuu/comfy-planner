@@ -87,6 +87,20 @@ export function clamped(node, param) {
   }
 }
 
+/** Scroll an element that is not wholly in the window so that it starts at the top of it. */
+export function intoView(node) {
+  const { top, bottom } = node.getBoundingClientRect()
+  if (top < 0 || bottom > innerHeight) node.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' })
+}
+
+/** Play the .arrive entrance of an element again. */
+export function arriveAgain(node) {
+  node.classList.remove('arrive')
+  node.style.animationDelay = '120ms'
+  void node.offsetWidth // the browser has to see it without the class before the animation restarts
+  node.classList.add('arrive')
+}
+
 /** Call `load` when the element comes within a screen of the bottom of the window (also if it is there already). */
 export function nearEnd(node, load) {
   const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && load(), { rootMargin: '0px 0px 800px' })

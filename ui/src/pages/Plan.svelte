@@ -14,7 +14,7 @@
   import QueuedPlan from '../QueuedPlan.svelte'
   import { api } from '../api.js'
   import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, groupJobs, queueEntries, entryState } from '../store.svelte.js'
-  import { leave } from '../motion.js'
+  import { leave, intoView, arriveAgain } from '../motion.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
   const runnable = $derived(live.workflows.filter((w) => w.runnable))
@@ -89,11 +89,11 @@
     if (!canCreate) return
     busy = true
     try {
-      const wf = await getWorkflow(pick)
+      const wf = (wfs[pick] = await getWorkflow(pick))
       const job = await api.createJob({ workflow_id: pick, count, fields: defaultFields(wf, count, wf.kind === 'edit' ? images.slice(0, neededImages.length) : null) })
-      upsertJob(job)
       adding = false
       images = []
+      welcome(job, 470) // the panel folds first: the card moves up while it does
     } catch (e) {
       toastError(e)
     } finally {
@@ -103,11 +103,31 @@
 
   async function duplicate(job) {
     try {
-      const copy = await api.createJob({ workflow_id: job.workflow_id, count: job.count, fields: job.fields, description: job.description })
-      upsertJob(copy)
+      welcome(await api.createJob({ workflow_id: job.workflow_id, count: job.count, fields: job.fields, description: job.description }))
     } catch (e) {
       toastError(e)
     }
+  }
+
+  // ----- bringing a card into view: new cards go to the end of the list, often below the window -----
+  let fresh = $state(null) // { id, delay }: the card just made, whose entrance waits until the page has moved to it
+  const delayOf = (id, i) => (fresh?.id === id ? fresh.delay : 80 + i * 110)
+  /** Show a job that was just made. `wait`: time for what is above it to settle. */
+  async function welcome(job, wait = 0) {
+    fresh = { id: job.id, delay: wait + 120 }
+    upsertJob(job)
+    if (wait) await new Promise((r) => setTimeout(r, wait))
+    reveal(job.id)
+  }
+  /** Scroll to a job's card (or the batch card it is in) and put the focus on its first prompt. `again`: replay its entrance. */
+  async function reveal(id, again = false) {
+    await tick()
+    const batch = live.jobs.find((j) => j.id === id)?.batch_id
+    const card = document.querySelector(`[data-job="${id}"]`) ?? document.querySelector(`[data-batch="${batch}"]`)
+    if (!card) return
+    intoView(card)
+    if (again) arriveAgain(card)
+    ;(card.querySelector('.p .t') ?? card.querySelector('.bx-toggle, button:not(:disabled)'))?.focus({ preventScroll: true })
   }
   /** Delete a card, with a few seconds to take it back. From the keyboard, the focus goes to Undo (the card is gone). */
   async function remove(job, byKeyboard) {
@@ -128,8 +148,8 @@
       if (wf.slots.hires && r.hires != null) f.hires = auto(!!r.hires, 'from the image’s recipe')
       f.loras = auto(r.loras ?? [], 'from the image’s recipe')
       f.prompts = auto([r.prompt ?? ''], 'from the image’s recipe')
-      const job = await api.createJob({ workflow_id: r.workflow_id, count: 1, fields: f })
-      upsertJob(job)
+      wfs[r.workflow_id] = wf
+      welcome(await api.createJob({ workflow_id: r.workflow_id, count: 1, fields: f }))
       toast('Added to Plan')
     } catch (e) {
       toastError(e)
@@ -216,7 +236,8 @@
   const waiting = $derived(shown.filter(inLine).sort((a, b) => a.queue_position - b.queue_position))
   const planning = $derived(activePlans().length > 0)
   let box
-  const lastRequests = {} // plan id -> { request, images } of a request that goes back into the box if the plan fails
+  const sent = {} // plan id -> { request, workflowId, images } of the requests made here, in case one fails
+  const restored = new Set() // plans whose request went back into the box
 
   function track(id) {
     if (!tracked.includes(id)) tracked.push(id)
@@ -229,15 +250,40 @@
     if (!live.plans[p.id] || isActivePlan(live.plans[p.id])) live.plans[p.id] = p
     track(p.id)
   }
-  async function startPlan(request, workflowId, images) {
+  /** Send a request to be planned. Returns the plan, or null when the app refused it (the reason is said). */
+  async function send(was) {
     try {
-      const p = await api.plan(request, workflowId, images)
-      lastRequests[p.id] = { request, images }
+      const p = await api.plan(was.request, was.workflowId, was.images)
+      sent[p.id] = was
       show(p)
-      return live.plans[p.id].status !== 'failed' // failed already: the text stays in the box
+      return live.plans[p.id]
     } catch (e) {
       toastError(e)
-      return false
+      return null
+    }
+  }
+  async function startPlan(request, workflowId, images) {
+    const p = await send({ request, workflowId, images })
+    return !!p && p.status !== 'failed' // failed already: the text stays in the box
+  }
+  /** The jobs a plan made or planned that are cards here. */
+  const cardsOf = (p) => drafts.filter((j) => p.job_ids?.includes(j.id))
+  /** What "Try again" does after a failed plan, or null when it can't be repeated from here. Cards the plan left unplanned are
+   *  planned again; a request that made no cards is sent again. */
+  function retryOf(p) {
+    const unplanned = cardsOf(p).filter((j) => j.status === 'draft')
+    if (unplanned.length && p.kind !== 'tweak') {
+      return () => {
+        dismiss(p.id)
+        replan(unplanned)
+      }
+    }
+    const was = sent[p.id]
+    if (p.kind !== 'plan' || !was) return null
+    return async () => {
+      box?.clear(was.request) // it goes back there if the plan fails again
+      if (await send(was)) dismiss(p.id)
+      else box?.restore(was.request, was.images)
     }
   }
   /** Re-plan one job, or every job that can be (locked fields stay either way). */
@@ -258,10 +304,10 @@
   // a request that failed goes back into the box, so fixing the cause and pressing Plan again is one step
   $effect(() => {
     for (const p of shown) {
-      const sent = lastRequests[p.id]
-      if (p.status === 'failed' && p.kind === 'plan' && sent) {
-        delete lastRequests[p.id]
-        box?.restore(sent.request, sent.images)
+      const was = sent[p.id]
+      if (p.status === 'failed' && p.kind === 'plan' && was && !restored.has(p.id)) {
+        restored.add(p.id)
+        box?.restore(was.request, was.images)
       }
     }
   })
@@ -271,11 +317,19 @@
     const t = setInterval(refreshPlans, 2000)
     return () => clearInterval(t)
   })
-  // a finished plan's summary fades after a while; a failed or stopped one stays until dismissed
+  // a finished plan's summary fades after a while, but not while the pointer or the focus is on it; a failed or stopped one
+  // stays until dismissed
   const fades = new Map() // plan id -> timer
+  const fadeSoon = (id) => fades.set(id, setTimeout(() => { fades.delete(id); dismiss(id) }, 15000))
+  const hold = (id) => clearTimeout(fades.get(id))
+  function release(p, node) {
+    if (p.status !== 'done' || node.matches(':hover') || node.contains(document.activeElement)) return
+    hold(p.id)
+    fadeSoon(p.id)
+  }
   $effect(() => {
     for (const p of shown) {
-      if (p.status === 'done' && !fades.has(p.id)) fades.set(p.id, setTimeout(() => { fades.delete(p.id); dismiss(p.id) }, 15000))
+      if (p.status === 'done' && !fades.has(p.id)) fadeSoon(p.id)
     }
   })
   onMount(() => () => fades.forEach(clearTimeout))
@@ -311,7 +365,12 @@
     <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
     <div class="plans">
       {#each working as p (p.id)}
-        <div out:leave><PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} /></div>
+        {@const cards = cardsOf(p)}
+        <div out:leave role="presentation" onpointerenter={() => hold(p.id)} onfocusin={() => hold(p.id)}
+          onpointerleave={(e) => release(p, e.currentTarget)} onfocusout={(e) => { const node = e.currentTarget; setTimeout(() => node.isConnected && release(p, node)) }}>
+          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} jobs={cards.length}
+            onshow={() => reveal(cards[0].id, true)} onretry={p.status === 'failed' ? retryOf(p) : null} />
+        </div>
       {/each}
       {#each waiting as p (p.id)}
         <div out:leave><QueuedPlan plan={p} oncancel={() => stopPlan(p)} /></div>
@@ -383,9 +442,9 @@
             {@const job = card.job}
             <div class="card-slot" out:leave>
               {#if wfs[job.workflow_id]}
-                <JobCard {job} wf={wfs[job.workflow_id]} delay={80 + i * 110} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={wfs[job.workflow_id]} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else if !job.workflow_id}
-                <JobCard {job} wf={null} delay={80 + i * 110} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={null} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else}
                 <div class="skeleton"></div>
               {/if}
