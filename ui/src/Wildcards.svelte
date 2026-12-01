@@ -43,6 +43,9 @@
   const folderState = (fl) => (fl.every((l) => l.enabled) ? 'true' : fl.some((l) => l.enabled) ? 'mixed' : 'false')
   const sameRole = (fl) => (fl.every((l) => l.role === fl[0].role) ? fl[0].role : '')
   const names = (o) => new Intl.ListFormat('en').format(Object.keys(o))
+  // A role reads as the part of a picture it feeds, where the app's own words differ (app/config.py, WILDCARD_ROLE_SLOTS)
+  const ROLE_NAMES = { shot: 'camera', palette: 'lighting', state: 'mood' }
+  const roleName = (r) => ROLE_NAMES[r] ?? r
   // What a list feeds, as a short plain line (the counts are in the tooltip).
   const feeds = (l) => (Object.keys(l.serves.slots).length ? `Feeds ${names(l.serves.slots)}` : 'Fits no part of a picture: offered only when a request is about it')
   const how = (l) => (l.serves.by === 'you' ? 'set by you' : l.serves.by === 'meaning' ? 'read by meaning' : 'guessed from the name and words')
@@ -134,7 +137,7 @@
     }
   }
   const intro = 'Lists of ideas, one per line, copied from your Forge wildcard folder. When the planner writes prompts, the app draws a few random lines from lists that suit your request and offers them to the LLM, which picks the ones that fit. Every image gets different ingredients. You can also type __list-name__ or {a|b|c} into a request or a prompt: the app picks a random line for each image.'
-  const roleHelp = 'Setting a role tells the app what the whole list is for. Roles for a setting, camera shot, palette, outfit, pose or gaze are offered whenever your request leaves that open. Other roles (style, artist, material…) are only offered when your request mentions the list’s topic. Automatic lets the app read the entries: one list can then feed several parts of a picture.'
+  const roleHelp = 'Setting a role tells the app what the whole list is for. Roles for a setting, camera, lighting, outfit, pose or gaze are offered whenever your request leaves that open. Other roles (style, artist, material…) are only offered when your request mentions the list’s topic. Automatic lets the app read the entries: one list can then feed several parts of a picture.'
 </script>
 
 <section class="stack lg">
@@ -187,7 +190,7 @@
               {#if f.folder}
                 <select class="select wc-role" aria-label="Role of every list in {f.key}" value={role} onchange={(e) => e.currentTarget.value && patchFolder(f, { role: e.currentTarget.value })}>
                   {#if !role}<option value="">mixed roles</option>{/if}
-                  {#each data.roles as r}<option value={r}>{r}</option>{/each}
+                  {#each data.roles as r}<option value={r}>{roleName(r)}</option>{/each}
                 </select>
               {:else}<span></span>{/if}
               <button class="switch" role="switch" aria-checked={st} aria-label="Use every list in {f.key}" title={st === 'true' ? 'Switch the whole folder off' : 'Switch the whole folder on'}
@@ -212,7 +215,7 @@
                     <select class="select wc-role" aria-label="Role of {l.name}: set it to correct what the app read" value={l.role_set ? l.role : ''}
                       onchange={(e) => patchList(l, { role: e.currentTarget.value })}>
                       <option value="">Automatic</option>
-                      {#each data.roles as r}<option value={r}>{r}</option>{/each}
+                      {#each data.roles as r}<option value={r}>{roleName(r)}</option>{/each}
                     </select>
                     <button class="switch" role="switch" aria-checked={l.enabled} aria-label="Use {l.name}" onclick={() => patchList(l, { enabled: !l.enabled })}></button>
                     <button class="icon-btn sm danger" aria-label="Delete {l.name}" title="Delete this list and its file" onclick={() => (deleting = l.name)}><Icon name="trash" /></button>
@@ -256,7 +259,7 @@
   .wc-main { display: grid; min-width: 0; }
   .wc-serves { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: -4px 0 4px 24px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
   .wc-how { color: var(--faint); }
-  .wc-low { color: var(--amber); }
+  .wc-low { color: var(--faint); }
   .wc-long { color: var(--faint); cursor: help; }
   .wc-name { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; height: 32px; border-radius: var(--r-md); }
   .wc-name:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
