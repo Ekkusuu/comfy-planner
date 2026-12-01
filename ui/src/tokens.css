@@ -33,6 +33,7 @@
   /* over pictures: what sits on them, the ring of an empty check mark, the shading under words on a cover, and the soft light
      of a cover that is missing */
   --overlay: rgba(10, 10, 11, 0.78);
+  --overlay-control: rgba(26, 26, 29, 0.85); /* a control over the viewer's stage: it must show on the dark too */
   --ring: rgba(255, 255, 255, 0.55);
   --veil: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%);
   --veil-foot: linear-gradient(to top, rgba(10, 10, 11, 0.86) 0%, rgba(10, 10, 11, 0.3) 42%, rgba(10, 10, 11, 0) 68%);

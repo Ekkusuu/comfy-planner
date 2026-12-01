@@ -75,7 +75,7 @@ h1, h2, h3, p { margin: 0; }
 /* a page or section head that stays at the top while the page scrolls (under the "can't reach" banner, when that is there) */
 .sticks { position: sticky; top: var(--stick-top, 0px); z-index: 28; flex-wrap: wrap; row-gap: 8px; margin: -14px -4px; padding: 14px 4px; background: var(--bg); }
 /* what the focus scrolls to stops below a sticky head, not behind it */
-:focus-visible, .job { scroll-margin-top: calc(var(--stick-top, 0px) + 72px); }
+.sticks ~ * :focus-visible, .job { scroll-margin-top: calc(var(--stick-top, 0px) + 72px); }
 .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); flex: none; }
 .dot.off { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
@@ -147,7 +147,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .jm { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
 .jm .jwf { overflow-wrap: anywhere; margin-right: 4px; }
 .jm .chip { height: 24px; padding: 0 6px; font-size: var(--fs-sm); }
-.jm > :first-child:is(.chip-wrap, .chip) { margin-left: -6px; }
+.jm > :first-child:is(.chip-wrap, .chip) { margin-left: -8px; }
 .ja { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; min-height: 32px; }
 .count { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -167,7 +167,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .chip-wrap > .lk-btn:hover { background: var(--mint-wash); }
 .chip-wrap > .lk-btn svg.i { width: 12px; height: 12px; }
 .chip-wrap.locked .chip { padding-right: 32px; }
-.tip { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: max-content; max-width: 240px; padding: 7px 10px; border-radius: var(--r-md); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-sm); line-height: 1.4; font-weight: 400; text-align: left; opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 0.18s var(--ease), transform 0.25s var(--ease); }
+.tip { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 29; width: max-content; max-width: 240px; padding: 7px 10px; border-radius: var(--r-md); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-sm); line-height: 1.4; font-weight: 400; text-align: left; opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 0.18s var(--ease), transform 0.25s var(--ease); }
 .tip b { display: block; color: var(--muted); font-weight: 500; font-size: var(--fs-xs); margin-bottom: 1px; }
 .chip-wrap:hover .tip, .chip-wrap:focus-within .tip { opacity: 1; transform: none; transition-delay: 0.25s; }
 .chip-wrap.open .tip { opacity: 0; }

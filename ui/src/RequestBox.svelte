@@ -34,7 +34,7 @@
   let images = $state(draft.images) // names on ComfyUI, from POST /api/comfy/upload
   let uploading = $state(0)
   let area
-  let picker
+  let picker = $state()
   let chosen = $state(localStorage.getItem(KEY))
   let open = $state(!localStorage.getItem(KEY)) // the tiles stay open until a workflow is chosen
   let needed = $state(0) // input images the chosen workflow needs (0 unless it edits pictures)
