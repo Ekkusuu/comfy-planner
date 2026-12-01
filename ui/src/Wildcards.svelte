@@ -57,12 +57,13 @@
       data = await api.wildcards()
       if (data.sources.length === 1 && path === DEFAULT_PATH) path = data.sources[0]
     } catch (e) {
+      if (e.offline) return // loaded again when the app answers (the store moves wildcardsStamp on)
       data = { lists: [], roles: [], sources: [] }
       failed = e.message
     }
   }
   onMount(load)
-  // a list was deleted (here, or in another window): read the lists again
+  // a list was deleted (here, or in another window), or the app is back: read the lists again
   let seen = untrack(() => live.wildcardsStamp)
   $effect(() => {
     if (live.wildcardsStamp !== seen) {
@@ -148,7 +149,7 @@
   </div>
 
   {#if data === null}
-    <div class="skeleton" aria-hidden="true"></div>
+    {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
   {:else}
     <div class="reveal" class:open={importing && lists.length}>
       <div>

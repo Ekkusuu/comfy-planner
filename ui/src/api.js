@@ -1,4 +1,8 @@
 // Thin fetch wrapper. Errors carry the backend's `detail` message so they can be shown as is.
+// onReach(fn): fn(false) after a request the app never answered, fn(true) after any answer (the store keeps live.offline).
+let reached = () => {}
+export const onReach = (fn) => (reached = fn)
+
 async function req(method, path, body, raw) {
   const opt = { method, headers: {} }
   if (raw !== undefined) opt.body = raw
@@ -10,8 +14,10 @@ async function req(method, path, body, raw) {
   try {
     res = await fetch(path, opt)
   } catch {
-    throw new Error("Can't reach the Comfy Planner app. Is it running?")
+    reached(false)
+    throw Object.assign(new Error("Can't reach the Comfy Planner app. Is it running?"), { offline: true })
   }
+  reached(true)
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     let fields

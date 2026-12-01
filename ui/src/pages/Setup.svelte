@@ -2,7 +2,7 @@
   // First-run setup: find ComfyUI, install what the app needs (one confirm), choose a language model, then import a workflow.
   import { onMount } from 'svelte'
   import { api } from '../api.js'
-  import { go, toast, toastError, startComfy, ui, refreshConfig, refreshHealth, dismissSetup } from '../store.svelte.js'
+  import { live, go, toast, toastError, startComfy, ui, refreshConfig, refreshHealth, dismissSetup } from '../store.svelte.js'
   import { pop } from '../motion.js'
   import Icon from '../Icon.svelte'
   import SettingRow from '../SettingRow.svelte'
@@ -168,7 +168,9 @@
   <p class="note">A few things are needed before the app can plan images. Everything stays on this computer, and you can come back to this page from Settings.</p>
 
   {#if !st}
-    {#if loadError}
+    {#if live.offline}
+      <!-- the banner above says why there is nothing here yet -->
+    {:else if loadError}
       <div class="banner err" role="alert"><Icon name="alert" /><div class="tx"><b>Can't read the setup status</b><span>{loadError}</span></div></div>
     {:else}
       <div class="skeleton" aria-hidden="true"></div>

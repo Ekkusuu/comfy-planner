@@ -10,7 +10,7 @@
   import Settings from './pages/Settings.svelte'
   import Guide from './pages/Guide.svelte'
   import Setup from './pages/Setup.svelte'
-  import { route, boot, activeCount, toasts, dismiss, holdToast, releaseToast, unsaved } from './store.svelte.js'
+  import { live, route, boot, refreshHealth, activeCount, toasts, dismiss, holdToast, releaseToast, unsaved } from './store.svelte.js'
   import { pop } from './motion.js'
 
   const nav = [
@@ -28,6 +28,13 @@
   const editing = $derived(Object.keys(unsaved.settings).length > 0) // settings changed and not saved
   const pages = { plan: Plan, queue: Queue, gallery: Gallery, library: Library, how: Guide, settings: Settings, setup: Setup }
   const Page = $derived(pages[route.name])
+
+  let retrying = $state(false)
+  async function retry() {
+    retrying = true
+    await refreshHealth() // any answer clears live.offline, and everything loads again
+    retrying = false
+  }
 </script>
 
 <svelte:window onwheel={wheel} />
@@ -51,7 +58,20 @@
     </a>
   </nav>
 
-  <Page />
+  <div class="content">
+    {#if live.offline}
+      <div class="offline">
+        <div class="banner err" role="alert">
+          <Icon name="alert" />
+          <div class="tx"><b>Can’t reach Comfy Planner.</b><span>Check that the app is still running. This page reconnects by itself.</span></div>
+          <button class="btn" onclick={retry} aria-disabled={retrying}>
+            {#if retrying}<span class="spin" style="display:grid"><Icon name="loader" /></span>Retrying{:else}<Icon name="retry" />Retry{/if}
+          </button>
+        </div>
+      </div>
+    {/if}
+    <Page />
+  </div>
 </div>
 
 <UpdateNotice />

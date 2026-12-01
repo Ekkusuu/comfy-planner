@@ -137,12 +137,14 @@
   {#if !live.ready}
     <div class="skeleton" aria-hidden="true"></div>
   {:else if empty}
+    {#if !live.offline}
     <div class="empty fade-in">
       <div class="glyph"><Icon name="queue" /></div>
       <h3>Nothing in the queue</h3>
       <p>Jobs you run from Plan wait here, and finished ones stay for reference.</p>
       <a class="btn" class:primary={!paused} href="#/plan"><Icon name="plan" />Go to Plan</a>
     </div>
+    {/if}
   {:else}
     {#if running.length}
       <section class="q-full">

@@ -43,6 +43,9 @@ h1, h2, h3, p { margin: 0; }
 .qcount .num { display: none; }
 .unsaved { position: absolute; top: 7px; right: 7px; display: flex; } /* the same dot, on Settings while changes wait */
 .rail .grow { flex: 1; }
+.content { min-width: 0; }
+/* the app is out of reach: said once, at the top of whatever page is open, and kept there while it scrolls */
+.offline { position: sticky; top: 0; z-index: 40; max-width: 1280px; padding: 16px 24px 0; background: var(--bg); }
 @media (min-width: 1000px) {
   .nav { justify-content: flex-start; padding: 0 10px; }
   .nav .lbl { display: inline; }
@@ -58,6 +61,7 @@ h1, h2, h3, p { margin: 0; }
 .page { min-width: 0; padding: 28px 24px 64px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); align-content: start; max-width: 1280px; width: 100%; }
 @media (min-width: 1000px) {
   .page { padding: 32px 32px 72px; column-gap: 32px; }
+  .offline { padding-inline: 32px; }
   .page.with-side { grid-template-columns: minmax(0, 1fr) 280px; }
   .page.with-side > .head { grid-column: 1 / -1; }
   .page.with-side > .col { grid-column: 1; grid-row: 2; }

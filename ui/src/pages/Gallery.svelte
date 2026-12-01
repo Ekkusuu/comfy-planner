@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
   import { api } from '../api.js'
-  import { live, route, go, toast, toastError, prefill, imagesDeleted, refreshWorkflows } from '../store.svelte.js'
+  import { live, route, go, toast, toastError, toastLoadError, prefill, imagesDeleted, refreshWorkflows } from '../store.svelte.js'
   import LoraCoverPicker from '../LoraCoverPicker.svelte'
   import { pop, fade, collapse, takeFocus, nearEnd } from '../motion.js'
   import { modal } from '../modal.js'
@@ -43,6 +43,7 @@
         moreFailed = false
       }
     } catch (e) {
+      if (e.offline) return // keep what is on screen: it all loads again when the app answers
       if (groupKey) folder = null // gone (deleted, or a stale link)
       else toastError(e)
     }
@@ -76,7 +77,7 @@
       moreFailed = false
     } catch (e) {
       moreFailed = true
-      toastError(e)
+      toastLoadError(e)
     } finally {
       loadingMore = false
     }
@@ -405,8 +406,9 @@
   {/if}
 
   {#if !live.ready || !loaded}
-    <div class="skeleton" aria-hidden="true"></div>
+    {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
   {:else if !shown.length}
+    {#if !live.offline}
     <div class="empty fade-in">
       <div class="glyph"><Icon name="gallery" /></div>
       <h3>{groupKey ? 'No images in this folder' : jobFilter ? 'No finished images for this job' : 'No images yet'}</h3>
@@ -417,6 +419,7 @@
         <a class="btn primary" href="#/plan"><Icon name="plan" />Go to Plan</a>
       {/if}
     </div>
+    {/if}
   {:else}
     <div class="grid" bind:this={grid}>
       {#each shown as im (im.type === 'group' ? im.key : im.id)}

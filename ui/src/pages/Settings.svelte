@@ -1,7 +1,7 @@
 <script>
-  import { onMount } from 'svelte'
+  import { untrack } from 'svelte'
   import { api } from '../api.js'
-  import { live, toast, toastError, unsaved } from '../store.svelte.js'
+  import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
   import { pop } from '../motion.js'
   import Icon from '../Icon.svelte'
   import InfoTip from '../InfoTip.svelte'
@@ -38,8 +38,12 @@
     d = { ...$state.snapshot(base), ...edits }
     errors = {}
   }
-  onMount(async () => {
-    try { load(await api.config(), $state.snapshot(unsaved.settings)) } catch (e) { toastError(e) }
+  async function fetchConfig() {
+    try { load(await api.config(), $state.snapshot(unsaved.settings)) } catch (e) { toastLoadError(e) }
+  }
+  // on arrival, and again once an app that was out of reach answers
+  $effect(() => {
+    if (!live.offline) untrack(() => d || fetchConfig())
   })
   // The changes outlive the page: leaving Settings and coming back shows them still waiting (the rail marks them).
   $effect(() => {
@@ -169,7 +173,7 @@
   <p class="note">Changes apply as soon as you save, no restart needed. They are written to <span class="mono">{server?.config_file ?? 'config/app.toml'}</span> with its comments kept.</p>
 
   {#if !d}
-    <div class="skeleton" aria-hidden="true"></div>
+    {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
   {:else}
     <section class="stack">
       <div class="gh"><h2>ComfyUI</h2><p>The image engine this app drives.</p></div>

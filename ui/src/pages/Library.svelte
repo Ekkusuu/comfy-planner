@@ -159,6 +159,8 @@
 
     {#if !live.ready}
       <div class="skeleton" aria-hidden="true"></div>
+    {:else if !live.workflows.length && live.offline}
+      <!-- not known, so nothing is claimed: the banner says why -->
     {:else if !live.workflows.length}
       <div class="empty fade-in">
         <div class="glyph"><Icon name="box" /></div>
