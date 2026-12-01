@@ -75,6 +75,9 @@ export function dismissable(node, fn) {
   }
 }
 
+/** Give an element the focus when it appears: the safe answer of a question that just opened. */
+export const takeFocus = (node) => node.focus({ preventScroll: true })
+
 /** Textarea that grows with its content. */
 export function autogrow(node) {
   const fit = () => {
