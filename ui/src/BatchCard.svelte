@@ -9,7 +9,7 @@
   import { live, workflowTitle, workflowLabel, blockingIssues, unwrittenAt, clip } from './store.svelte.js'
   import { displayName } from './names.js'
 
-  let { batch, wfs, oncancelplan, onrunall, onreplanmany, onremoveall, ...cardHandlers } = $props()
+  let { batch, wfs, oncancelplan, onrunall, onreplanmany, ondeleteall, ...cardHandlers } = $props()
 
   const jobs = $derived(batch.jobs)
   const total = $derived(jobs.length)
@@ -61,13 +61,13 @@
     {#if !working && failed.length}
       <button class="btn sm" onclick={() => onreplanmany(failed)} title="Plan the jobs that failed or were not reached again. Everything you locked stays as it is."><Icon name="retry" />Re-plan failed ({failed.length})</button>
     {/if}
-    <button class="btn sm" onclick={() => onrunall(batch, ready)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages})` : ''}</button>
+    <button class="btn sm" onclick={() => onrunall(batch, ready)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages} ${readyImages === 1 ? 'image' : 'images'})` : ''}</button>
     {#if confirming}
-      <span class="bx-ask">Remove {total === 1 ? 'this card' : `these ${total} cards`}?</span>
+      <span class="bx-ask">Delete {total === 1 ? 'this job' : `these ${total} jobs`}?</span>
       <button class="btn sm" onclick={() => (confirming = false)}>Cancel</button>
-      <button class="btn sm danger armed" onclick={() => { confirming = false; onremoveall(batch) }}><Icon name="trash" />Remove</button>
+      <button class="btn sm danger armed" onclick={() => { confirming = false; ondeleteall(batch) }}><Icon name="trash" />Delete</button>
     {:else}
-      <button class="btn sm danger" onclick={() => (confirming = true)} disabled={working} title="Remove these cards. Nothing has been queued yet."><Icon name="trash" />Remove</button>
+      <button class="btn sm danger" onclick={() => (confirming = true)} disabled={working} title="Delete these jobs. Nothing has been queued yet."><Icon name="trash" />Delete</button>
     {/if}
     </div>
   </div>

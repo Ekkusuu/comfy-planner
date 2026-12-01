@@ -67,7 +67,7 @@
         {#if reason.length > 1}<span class="path mono">{reason.slice(1).join('\n')}</span>{/if}
         {#if onretry || needsCards || plan.error_kind === 'server'}
           <span class="acts">
-            {#if onretry}<button class="btn sm" onclick={onretry}><Icon name="retry" />Try again</button>{/if}
+            {#if onretry}<button class="btn sm" onclick={onretry}><Icon name="retry" />Retry</button>{/if}
             {#if needsCards}<a class="btn sm" href="#/library">Open Library</a>{/if}
             {#if needsCards || plan.error_kind === 'server'}<a class="btn sm" href="#/settings">Open Settings</a>{/if}
           </span>

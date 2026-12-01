@@ -94,11 +94,17 @@
       toastError(e)
     }
   }
-  const save = () => run(() => api.saveCard('loras', entry.key, draft), 'Saved')
-  const approve = () => run(async () => {
-    if (dirty) await api.saveCard('loras', entry.key, draft)
-    return api.approveCard('loras', entry.key)
-  }, 'Approved')
+  const save = () => run(() => api.saveCard('loras', entry.key, draft), 'Changes saved')
+  let buildBtn = $state()
+  async function approve(e) {
+    const pressed = e.currentTarget
+    await run(async () => {
+      if (dirty) await api.saveCard('loras', entry.key, draft)
+      return api.approveCard('loras', entry.key)
+    }, 'Approved')
+    await tick()
+    if (!pressed.isConnected) buildBtn?.focus() // the button went with the draft status: the focus stays beside where it was
+  }
   const accept = () => run(() => api.acceptCard('loras', entry.key), 'Using the re-generated card')
   const reject = () => run(() => api.rejectCard('loras', entry.key), undefined, true) // keeping the current card keeps your edits to it
   const discard = () => (draft = clone(data.card))
@@ -219,12 +225,12 @@
       <span class="status err"><Icon name="alert" />{build.message}</span>
     {/if}
     <span class="spacer"></span>
-    <button class="btn" class:primary={!hasCard} onclick={startBuild} disabled={building || busy || !canBuild}>
+    <button class="btn" class:primary={!hasCard} bind:this={buildBtn} onclick={startBuild} disabled={building || busy || !canBuild}>
       {#if hasCard}<Icon name="retry" />Re-generate{:else}<Icon name="spark" />Build card{/if}
     </button>
-    {#if hasCard}
-      <button class="btn" class:primary={data.status === 'draft' && !data.pending} onclick={approve} disabled={busy || data.status === 'approved'}>
-        <Icon name="check" />{data.status === 'approved' ? 'Approved' : 'Approve'}
+    {#if hasCard && data.status !== 'approved'}
+      <button class="btn" class:primary={data.status === 'draft' && !data.pending && !dirty} onclick={approve} disabled={busy}>
+        <Icon name="check" />Approve
       </button>
     {/if}
   </div>
@@ -241,7 +247,7 @@
           <h4>A re-generated card is ready</h4>
           <span class="spacer"></span>
           <button class="btn" onclick={reject} disabled={busy}>Keep current</button>
-          <button class="btn primary" onclick={accept} disabled={busy}>Use re-generated</button>
+          <button class="btn" class:primary={!dirty} onclick={accept} disabled={busy}>Use re-generated</button>
         </div>
         <CardDiff before={data.card} after={data.pending} />
       </section>
@@ -311,15 +317,15 @@
     {#if dirty}
       <div class="savebar">
         {#if asking}
-          <span role="alert">Discard your edits?</span>
+          <span role="alert">Discard your changes?</span>
           <span class="spacer"></span>
           <button class="btn" use:takeFocus onclick={keepEditing}>Keep editing</button>
           <button class="btn danger armed" onclick={discardAndClose}>Discard</button>
         {:else}
-          <span class="muted">You have unsaved edits</span>
+          <span class="muted">You have unsaved changes</span>
           <span class="spacer"></span>
           <button class="btn" onclick={discard} disabled={busy}>Discard</button>
-          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save edits</button>
+          <button class="btn primary" bind:this={saveBtn} onclick={save} disabled={busy}>Save changes</button>
         {/if}
       </div>
     {/if}

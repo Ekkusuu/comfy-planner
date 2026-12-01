@@ -240,7 +240,7 @@
           </SettingRow>
         </div>
         <div class="acts">
-          <button class="btn" class:primary={next === 'save'} onclick={() => saveComfy({ url, install_dir: folder })} disabled={savingComfy || !comfyDirty}>{#if savingComfy}<Icon name="loader" />{/if}Save</button>
+          <button class="btn" class:primary={next === 'save'} onclick={() => saveComfy({ url, install_dir: folder })} disabled={savingComfy || !comfyDirty}>{#if savingComfy}<Icon name="loader" />{/if}Save changes</button>
           {#if !comfyOk}
             <button class="btn" onclick={start} disabled={ui.starting || !st.comfy.install_dir_ok || comfyDirty}>
               <Icon name={ui.starting ? 'loader' : 'play'} />Start ComfyUI

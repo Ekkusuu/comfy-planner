@@ -69,7 +69,7 @@
   function onkey(e) {
     if (e.key === 'Escape' && !e.defaultPrevented && !typing(e)) importing = false
   }
-  // Models may have been added since the last visit: check again on arrival (quietly) and on the button.
+  // Models may have been added since the last visit: scan again on arrival (quietly) and on the button.
   onMount(() => {
     recheckWorkflows()
     refreshWorkflowCards()
@@ -87,12 +87,12 @@
       queuing = false
     }
   }
-  async function recheck() {
+  async function rescan() {
     checking = true
     const err = await recheckWorkflows()
     checking = false
     if (err) toastError(err)
-    else toast('Checked against ComfyUI')
+    else toast('Workflows rescanned')
   }
   let importPanel = $state()
   async function showImport() {
@@ -161,13 +161,13 @@
     <div class="section-head">
       <h2 class="sr">Workflows</h2>
       {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span>{/if}
-      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Re-check." />
+      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Rescan." />
       <span class="spacer"></span>
       {#if wfMissing.length}
         <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
       {/if}
-      <button class="btn" onclick={recheck} disabled={checking || down} title="Check the models again, after adding files or restarting ComfyUI">
-        <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Re-check
+      <button class="btn" onclick={rescan} disabled={checking || down} title="Check the model files again, after adding some or restarting ComfyUI">
+        <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
       </button>
       <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
     </div>
@@ -196,7 +196,7 @@
                   <span class="nm">{item.name}</span>
                   {#if have}<span class="muted" style="font-size:12.5px">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
                   <button class="btn sm" disabled={busyPath !== null || down} onclick={() => doImport(item)}>
-                    {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Update' : 'Import'}{/if}
+                    {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Re-import' : 'Import'}{/if}
                   </button>
                 </li>
               {/each}
