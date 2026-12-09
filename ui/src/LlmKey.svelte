@@ -1,65 +1,91 @@
 <script>
-  // The API key of a profile. A saved key is never shown back: the app says "Saved" and offers Remove. Until one is saved
-  // there is a field; once it is sent the field is emptied, so the key is not kept in the page, in storage or in an address.
-  // For a profile that does not exist yet (`profile` null) the parent sends the key after the profile is made.
+  // Connecting with an API key: paste it (it is saved encrypted on this PC and never shown again), or name the Windows user environment
+  // variable that holds it. The app checks it by asking the provider for its models; a refusal is said here and nothing is saved.
+  // The field is emptied once the key is sent, so the key is not kept in the page, in storage or in an address.
+  // A custom server also has an address and its key is optional.
   import Icon from './Icon.svelte'
   import { api } from './api.js'
-  import { refreshLlm } from './llm.svelte.js'
-  import { toast, toastError } from './store.svelte.js'
 
-  let { profile = null, value = $bindable(''), id = 'key' } = $props()
-  const stored = $derived(!!profile?.key?.stored)
-  let busy = $state(false)
-  let error = $state('')
+  let { provider, method, onconnected } = $props() // provider: an entry of llm.providers; method: its "key" way
+  const custom = $derived(method.needs_base_url)
+  let key = $state('')
+  let env = $state('')
+  let address = $state('')
+  let busy = $state('') // '' | 'key' | 'env': which Connect is checking
+  let error = $state({}) // field -> what is wrong: key, env, address, or '' for the provider's own words
 
-  async function save() {
-    if (!value.trim() || busy) return
-    busy = true
-    error = ''
+  const ready = $derived(!busy && (!custom || address.trim()) && (custom || key.trim()))
+  const readyEnv = $derived(!busy && (!custom || address.trim()) && env.trim())
+
+  async function connect(how) {
+    busy = how
+    error = {}
+    const body = how === 'env' ? { vendor: provider.id, method: 'env', env: env.trim() } : { vendor: provider.id, method: 'key', api_key: key.trim() }
+    if (custom) body.base_url = address.trim()
     try {
-      await api.setKey(profile.id, value)
-      value = ''
-      await refreshLlm()
-      toast('Key saved')
+      const done = await api.connect(body)
+      key = '' // the key was sent: nothing of it stays here
+      onconnected(done)
     } catch (e) {
-      if (e.fields?.api_key) error = e.fields.api_key
-      else toastError(e)
+      const f = e.fields ?? {}
+      error = { key: f.api_key, env: f.env, address: f.base_url, other: Object.keys(f).length ? '' : e.message }
+      if (!e.fields && e.offline) error = { other: e.message }
     } finally {
-      busy = false
-    }
-  }
-  async function remove() {
-    busy = true
-    try {
-      await api.deleteKey(profile.id)
-      await refreshLlm()
-      toast('Key removed')
-    } catch (e) {
-      toastError(e)
-    } finally {
-      busy = false
+      busy = ''
     }
   }
 </script>
 
-{#if stored}
-  <div class="line">
-    <span class="state" id={id}><span class="dot"></span>Saved</span>
-    <button type="button" class="btn sm" onclick={remove} disabled={busy}>Remove</button>
+<div class="key">
+  {#if custom}
+    <div class="fld">
+      <label for="ck-addr">Address</label>
+      <input class="field mono" id="ck-addr" data-focus placeholder="https://example.com/v1" spellcheck="false" autocomplete="off" aria-invalid={error.address ? 'true' : undefined}
+        bind:value={address} oninput={() => (error.address = '')} />
+      {#if error.address}<p class="err" role="alert">{error.address}</p>{:else}<p class="note">Any server that speaks the OpenAI chat format. https, or http for a server on this PC.</p>{/if}
+    </div>
+  {/if}
+  <div class="fld">
+    <label for="ck-key">API key{custom ? ' (optional)' : ''}</label>
+    <input class="field mono" id="ck-key" data-focus={custom ? undefined : ''} type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste the key" aria-invalid={error.key ? 'true' : undefined}
+      bind:value={key} oninput={() => (error.key = '')} onkeydown={(e) => e.key === 'Enter' && ready && connect('key')} />
+    {#if error.key}<p class="err" role="alert">{error.key}</p>{:else}<p class="note">Saved encrypted on this PC. It is never shown again.</p>{/if}
   </div>
-{:else}
+  {#if error.other && busy === '' && !error.env}<p class="err" role="alert"><Icon name="alert" />{error.other}</p>{/if}
   <div class="line">
-    <input class="field mono" {id} type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste the key" aria-label="API key" aria-invalid={error ? 'true' : undefined}
-      bind:value oninput={() => (error = '')} onkeydown={(e) => profile && e.key === 'Enter' && save()} />
-    {#if profile}
-      <button type="button" class="btn sm" onclick={save} disabled={busy || !value.trim()}>{#if busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}Save key</button>
-    {/if}
+    <button type="button" class="btn primary" onclick={() => connect('key')} disabled={!ready}>
+      {#if busy === 'key'}<span class="spin" style="display:grid"><Icon name="loader" /></span>Checking{:else}Connect{/if}
+    </button>
   </div>
-  {#if error}<p class="err" role="alert">{error}</p>{/if}
-{/if}
+
+  <details class="fold">
+    <summary class="disclose">Use an environment variable instead</summary>
+    <div class="env">
+      <p class="note">Name the Windows user environment variable that holds the key. The app reads it when it needs it and saves nothing.</p>
+      <div class="fld">
+        <label for="ck-env">Variable name</label>
+        <div class="line">
+          <input class="field mono" id="ck-env" placeholder={method.env_hint || 'MY_API_KEY'} spellcheck="false" autocomplete="off" aria-invalid={error.env ? 'true' : undefined}
+            bind:value={env} oninput={() => (error.env = '')} onkeydown={(e) => e.key === 'Enter' && readyEnv && connect('env')} />
+          <button type="button" class="btn" onclick={() => connect('env')} disabled={!readyEnv}>
+            {#if busy === 'env'}<span class="spin" style="display:grid"><Icon name="loader" /></span>Checking{:else}Connect{/if}
+          </button>
+        </div>
+        {#if error.env}<p class="err" role="alert">{error.env}</p>{/if}
+      </div>
+    </div>
+  </details>
+</div>
 
 <style>
-  .line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; }
-  .line .field { flex: 1; max-width: 360px; }
-  .err { color: var(--red); font-size: var(--fs-sm); line-height: 1.45; }
+  .key { display: grid; gap: 14px; width: 100%; }
+  .fld { display: grid; gap: 6px; }
+  .fld label { color: var(--text-soft); font-size: var(--fs-md); }
+  .fld .field { width: 100%; }
+  .line { display: flex; align-items: center; gap: 8px; }
+  .line .field { flex: 1; }
+  .env { display: grid; gap: 10px; padding: 4px 0 6px; }
+  .note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; }
+  .err { display: flex; gap: 8px; align-items: flex-start; color: var(--red); font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; }
+  .err :global(svg.i) { flex: none; margin-top: 2px; }
 </style>

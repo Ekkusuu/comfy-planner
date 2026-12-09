@@ -124,21 +124,15 @@ export const api = {
   // deleting (files go to the Recycle Bin): kind is 'lora' | 'workflow' | 'wildcard'. The plan only describes; deleteItem does it.
   deletePlan: (kind, key) => req('GET', `${deletePath(kind, key)}/delete-plan`),
   deleteItem: (kind, key, choices = {}) => req('DELETE', kind === 'lora' ? `${deletePath(kind, key)}/file` : deletePath(kind, key), choices),
-  // language model profiles (docs: private/docs/llm-providers-api.md). No answer holds a key or a token.
-  llmProviders: () => req('GET', '/api/llm/providers'),
-  llmProfiles: () => req('GET', '/api/llm/profiles'), // {active, sends_off_pc, profiles}
-  createProfile: (body) => req('POST', '/api/llm/profiles', body),
-  updateProfile: (id, body) => req('PUT', `/api/llm/profiles/${id}`, body),
-  deleteProfile: (id) => req('DELETE', `/api/llm/profiles/${id}`),
-  setKey: (id, key) => req('PUT', `/api/llm/profiles/${id}/key`, { api_key: key }),
-  deleteKey: (id) => req('DELETE', `/api/llm/profiles/${id}/key`),
-  setActive: (id) => req('PUT', '/api/llm/active', { profile: id }), // 409 while planning or a card build runs
-  profileModels: (id, refresh = false) => req('GET', `/api/llm/profiles/${id}/models${refresh ? '?refresh=true' : ''}`),
-  testProfile: (id) => req('POST', `/api/llm/profiles/${id}/test`), // always answers: {ok, kind, seconds, message}
+  // language model providers (docs: private/docs/llm-providers-api.md). No answer holds a key or a token.
+  llm: () => req('GET', '/api/llm'), // {active, providers: [{id, label, connected, connection, methods ...}]}
+  llmModels: (refresh = false) => req('GET', `/api/llm/models${refresh ? '?refresh=true' : ''}`), // {active, groups: [{id, label, models, error}]}
+  connect: (body) => req('POST', '/api/llm/connections', body), // {vendor, method: key | env | login, api_key?, env?, base_url?}; checks the model list first
+  disconnect: (vendor) => req('DELETE', `/api/llm/connections/${vendor}`), // a stored key is deleted, a sign-in is signed out
+  setActive: (provider, model, thinking = '') => req('PUT', '/api/llm/active', { provider, model, thinking }), // 409 while planning or a card build runs
   loginStatus: (provider) => req('GET', `/api/llm/login/${provider}`),
   loginStart: (provider) => req('POST', `/api/llm/login/${provider}`),
   loginCancel: (provider) => req('POST', `/api/llm/login/${provider}/cancel`),
   loginPaste: (provider, text) => req('POST', `/api/llm/login/${provider}/paste`, { text }),
-  logout: (provider) => req('POST', `/api/llm/logout/${provider}`),
   patchWildcardFolder: (folder, change) => req('PATCH', `/api/wildcard-folders/${encodeURIComponent(folder)}`, change),
 }

@@ -1,70 +1,65 @@
-// Language model profiles: the list, the active one, and switching. Shared by Settings and the switcher on the Plan page.
-// The profiles come from /api/llm/profiles. They hold no secrets: a key is only ever sent to the app, never read back.
+// Language models: the providers and how each is connected, the model in use, and the models of the connected providers.
+// Shared by Settings and the model picker on the Plan page. Nothing here holds a key: a key is only ever sent to the app, never read back.
 import { api } from './api.js'
-import { live, toast, toastError } from './store.svelte.js'
+import { toast, toastError } from './store.svelte.js'
 
 export const llm = $state({
-  profiles: [], // each: id, name, provider, provider_label, kind (local | api_key | login), model, thinking, thinking_levels, key / login, ready ...
-  active: 'local',
-  sendsOff: false, // the active profile sends requests off this PC
-  providers: [], // what a profile can be (for the add form)
+  providers: [], // each: id, label, blurb, built_in, connected, connection {method, detail, problem, ready ...}, methods [{kind, label, provider ...}]
+  active: { provider: 'local', provider_label: 'Local', model: '', thinking: '', label: '', sends_off_pc: false, destination: 'this PC' },
+  groups: [], // the models of every connected provider: each {id, label, models: [{id, name, thinking}], message, error}
   loaded: false,
   failed: false, // the list could not be loaded
+  modelsLoaded: false,
 })
+
+function take(r) {
+  llm.providers = r.providers
+  llm.active = r.active
+  llm.loaded = true
+  llm.failed = false
+}
 
 export async function refreshLlm() {
   try {
-    const r = await api.llmProfiles()
-    llm.profiles = r.profiles
-    llm.active = r.active
-    llm.sendsOff = r.sends_off_pc
-    llm.loaded = true
-    llm.failed = false
+    take(await api.llm())
   } catch {
     llm.failed = !llm.loaded
   }
 }
-export async function loadProviders() {
-  if (llm.providers.length) return
+
+/** The models of every connected provider (kept five minutes by the app; `refresh` asks the providers again). */
+export async function loadModels(refresh = false) {
   try {
-    llm.providers = await api.llmProviders()
+    const r = await api.llmModels(refresh)
+    llm.groups = r.groups
+    llm.active = r.active
+    llm.modelsLoaded = true
   } catch {}
 }
-export const activeProfile = () => llm.profiles.find((p) => p.id === llm.active)
 
-/** The provider's name without its fine print: "ChatGPT subscription", "Custom". */
-export const providerName = (p) => p.provider_label.replace(/\s*\(.*\)$/, '')
+/** A change in the providers (connected, disconnected, signed in again): the list and the models are read again. */
+export const refreshAll = () => Promise.all([refreshLlm(), loadModels(true)])
 
-/** Where requests go, as one short name: the provider without its fine print, or the host of a custom address. */
-export function destination(p) {
-  if (p.provider === 'custom') {
-    try {
-      return new URL(p.base_url).host
-    } catch {
-      return p.name
-    }
-  }
-  return providerName(p)
-}
+export const connectedProviders = () => llm.providers.filter((p) => p.connected)
 
-/** What the profile's row says about it: a word, and whether it needs the user to act (amber). */
-export function stateOf(p) {
-  if (p.kind === 'local') return p.ready ? { word: 'Ready' } : { word: 'Model missing', warn: true }
-  if (p.kind === 'login' && !p.login?.signed_in) return { word: p.login?.needs_login ? 'Login expired' : 'Sign in needed', warn: true }
-  if (p.kind === 'api_key' && p.provider !== 'custom' && p.key?.source === 'none') return { word: 'Needs key', warn: true }
-  if (!p.model) return { word: 'Choose a model', warn: true }
-  return p.ready ? { word: 'Ready' } : { word: 'Needs setup', warn: true }
-}
+/** The thinking control of a model: {levels, default} in the provider's own words, or null when it has none. */
+export const thinkingOf = (provider, model) => llm.groups.find((g) => g.id === provider)?.models.find((m) => m.id === model)?.thinking ?? null
 
-/** Make this profile the active one. Applies at once. Returns true when it worked; a refusal (planning is running) is said. */
-export async function switchProfile(id) {
+/** The model in use, as one short name for a button: "Local · qwen3", "OpenAI · gpt-5.2". */
+export const activeName = () => (llm.active.model ? `${llm.active.provider_label} · ${llm.active.model}` : llm.active.provider_label)
+
+/** The level in effect: the one chosen, else the provider's own default (which may be unknown: ''). */
+export const levelInUse = (control, chosen) => (chosen && control?.levels.includes(chosen) ? chosen : control?.default || '')
+
+export const levelLabel = (level) => (level === 'xhigh' ? 'XHigh' : level.charAt(0).toUpperCase() + level.slice(1))
+
+/** Use this model of this provider, with this thinking level ('' = the provider's default). Applies at once. Returns true when it worked;
+ * a refusal (planning is running, the provider's list changed) is said in a toast. */
+export async function chooseModel(provider, model, level = '') {
   try {
-    const r = await api.setActive(id)
+    const r = await api.setActive(provider, model, level)
     llm.active = r.active
-    llm.sendsOff = r.sends_off_pc
-    live.config = { ...live.config, llm_active: r.active, llm_sends_data_off_pc: r.sends_off_pc }
-    refreshLlm()
-    toast(`Using ${r.profile.name}`)
+    toast(`Using ${r.active.label}`)
     return true
   } catch (e) {
     toastError(e) // a 409 is planning or a card build running: the message says when to switch
@@ -72,12 +67,5 @@ export async function switchProfile(id) {
   }
 }
 
-// ----- thinking levels -----
-export const LEVELS = ['off', 'low', 'medium', 'high']
-export const levelLabel = (level) => level.charAt(0).toUpperCase() + level.slice(1)
-/** The level a model can do that is nearest to the one asked for (the same rule the app applies when it calls). */
-export function nearest(levels, level) {
-  if (levels.includes(level)) return level
-  const i = LEVELS.indexOf(level)
-  return [...levels].sort((a, b) => Math.abs(LEVELS.indexOf(a) - i) - Math.abs(LEVELS.indexOf(b) - i) || LEVELS.indexOf(a) - LEVELS.indexOf(b))[0] ?? level
-}
+/** Choose another thinking level for the model in use. */
+export const chooseLevel = (level) => chooseModel(llm.active.provider, llm.active.model, level)

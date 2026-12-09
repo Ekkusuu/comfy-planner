@@ -1,21 +1,15 @@
 <script>
-  // The language model switcher in the Plan head: which profile plans and writes cards, one click to change it. Applies at once.
-  // A profile that can't be used yet says why in the list; fixing it is under Settings. While planning or a card build runs the
-  // app refuses a switch, and says so in a toast.
+  // The language model in the Plan head: the model in use, one click to choose another, and its thinking level when it has one.
+  // Applies at once. Providers are connected under Settings. While planning or a card build runs the app refuses a switch, and says so in a toast.
   import { onMount } from 'svelte'
-  import FilterMenu from './FilterMenu.svelte'
-  import { llm, refreshLlm, stateOf, switchProfile } from './llm.svelte.js'
+  import LlmModelPicker from './LlmModelPicker.svelte'
+  import LlmThinking from './LlmThinking.svelte'
+  import { llm, refreshLlm } from './llm.svelte.js'
 
-  onMount(refreshLlm) // an agent may have switched it meanwhile
-  const options = $derived(
-    llm.profiles.map((p) => {
-      const look = stateOf(p)
-      return { value: p.id, label: p.name, note: look.warn ? look.word : '', warn: look.warn, disabled: !p.ready && !p.active }
-    }),
-  )
+  onMount(refreshLlm) // an agent may have switched the model since the page was last open
 </script>
 
-{#if llm.loaded && llm.profiles.length > 1}
-  <FilterMenu label="LLM" name="Language model" {options} selected={[llm.active]} single wide onpick={(id) => id !== llm.active && switchProfile(id)}
-    foot={{ label: 'Language model settings', href: '#/settings?part=llm' }} />
+{#if llm.loaded}
+  <LlmModelPicker foot={{ label: 'Connect a provider', href: '#/settings?part=llm' }} />
+  <LlmThinking menu />
 {/if}

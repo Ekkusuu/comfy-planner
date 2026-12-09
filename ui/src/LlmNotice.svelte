@@ -1,14 +1,13 @@
 <script>
-  // The one calm line that says where requests go while the active profile is not the local model. Nothing is shown for Local.
+  // The one calm line that says where requests go while the model in use is not the local one. Nothing is shown for Local.
   import Icon from './Icon.svelte'
-  import { llm, activeProfile, destination } from './llm.svelte.js'
+  import { llm } from './llm.svelte.js'
 
   let { more = false } = $props() // more: add how to keep it on this PC (Settings)
-  const profile = $derived(activeProfile())
 </script>
 
-{#if llm.sendsOff && profile}
-  <p class="notice"><Icon name="cloud" /><span>Requests, workflow notes and card text are sent to {destination(profile)}.{more ? ' Switch to Local to keep them on this PC.' : ''}</span></p>
+{#if llm.active.sends_off_pc}
+  <p class="notice"><Icon name="cloud" /><span>Requests, workflow notes and card text are sent to {llm.active.destination}.{more ? ' Choose a Local model to keep them on this PC.' : ''}</span></p>
 {/if}
 
 <style>

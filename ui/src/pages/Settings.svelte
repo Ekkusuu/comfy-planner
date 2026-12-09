@@ -8,15 +8,15 @@
   import ComfyStatus from '../ComfyStatus.svelte'
   import SettingRow from '../SettingRow.svelte'
   import SaveBar from '../SaveBar.svelte'
-  import LlmProfiles from '../LlmProfiles.svelte'
+  import LlmProviders from '../LlmProviders.svelte'
   import TagInput from '../TagInput.svelte'
   import UpdateState from '../UpdateState.svelte'
 
   const KEYS = [
     'comfy_url', 'comfy_install_dir', 'comfy_cli',
     'max_images_per_job', 'max_images_per_request', 'max_loras', 'hires_default', 'safety_negative', 'strip_from_default_negative',
-    'llm_model', 'llm_models', 'llm_ctx_size', 'llm_binary', 'llm_gpu_layers', 'llm_enable_thinking', 'llm_temperature',
-    'llm_max_tokens', 'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args',
+    'llm_model', 'llm_models', 'llm_ctx_size', 'llm_binary', 'llm_gpu_layers', 'llm_enable_thinking',
+    'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args',
     'allow_draft_cards', 'check_updates_at_start',
     'wildcards_enabled', 'wildcards_llm_picks_lists', 'wildcards_ideas_per_prompt', 'wildcards_entries_per_list', 'embeddings_enabled',
   ]
@@ -96,7 +96,7 @@
     } catch (e) {
       if (e.fields) {
         errors = Object.fromEntries(Object.entries(e.fields).map(([k, msg]) => [k, { msg, at: JSON.stringify(d[k]) }]))
-        if (Object.keys(e.fields).some((k) => ['llm_binary', 'llm_models', 'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_gpu_layers', 'llm_temperature', 'llm_max_tokens', 'llm_extra_args'].includes(k))) advanced = true
+        if (Object.keys(e.fields).some((k) => ['llm_binary', 'llm_models', 'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_gpu_layers', 'llm_extra_args'].includes(k))) advanced = true
       } else toastError(e)
     } finally {
       saving = false
@@ -151,7 +151,7 @@
   const modelNames = $derived(d ? Object.keys(d.llm_models) : [])
   const chosen = $derived(server?.llm_models.find((m) => m.name === d?.llm_model))
   const noModel = $derived(!!server && !chosen?.found) // the planner has no model file to start
-  const needModel = $derived(noModel && llm.active === 'local') // and it is the local model that plans: a hosted profile needs none
+  const needModel = $derived(noModel && llm.active.provider === 'local') // and it is the local model that plans: a hosted model needs none
   let addModel = $state(false)
   let opening = $state(false)
   async function openModels() {
@@ -250,10 +250,10 @@
     </section>
 
     <section class="stack" id="set-llm">
-      <div class="gh"><h2 tabindex="-1">Language model</h2><p>The model that plans your jobs and writes cards. Run it on this PC, or use a hosted provider or a subscription. The one marked In use answers; switching applies at once.</p></div>
-      <LlmProfiles />
+      <div class="gh"><h2 tabindex="-1">Language model</h2><p>The model that plans your jobs and writes cards. Run it on this PC, or connect a hosted provider with an API key or a subscription sign-in, then choose its model. Choosing applies at once.</p></div>
+      <LlmProviders />
 
-      <div class="gh sub"><h3>Local model</h3><p>The built-in profile. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
+      <div class="gh sub"><h3>Local model</h3><p>Built in. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
       {#if needModel}
         <div class="banner setup" role="status">
           <Icon name="alert" />
@@ -316,14 +316,6 @@
             <SettingRow label="Let the model think first" id="s-think" changed={isNew('llm_enable_thinking')} error={err('llm_enable_thinking')}
               hint="Slower. Planning is faster and more reliable with it off.">
               <button class="switch" id="s-think" role="switch" aria-checked={d.llm_enable_thinking} aria-label="Let the model think first" onclick={() => (d.llm_enable_thinking = !d.llm_enable_thinking)}></button>
-            </SettingRow>
-            <SettingRow label="Temperature" id="s-temp" changed={isNew('llm_temperature')} error={err('llm_temperature')}
-              hint="From 0 to 2. Low is steady and repeatable, high is more varied.">
-              <input class="field num" id="s-temp" type="number" min="0" max="2" step="0.05" bind:value={d.llm_temperature} />
-            </SettingRow>
-            <SettingRow label="Longest reply" id="s-tokens" changed={isNew('llm_max_tokens')} error={err('llm_max_tokens')}
-              hint="Tokens. Raise it if plans come back cut off.">
-              <input class="field num" id="s-tokens" type="number" min="64" step="100" bind:value={d.llm_max_tokens} />
             </SettingRow>
             <SettingRow label="Wait for it to start" id="s-start" changed={isNew('llm_start_timeout')} error={err('llm_start_timeout')}
               hint="Seconds. Big models on a slow disk need longer.">
