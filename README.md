@@ -18,7 +18,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 
 **[Download the latest version](https://github.com/Ekkusuu/comfy-planner/releases/latest)** · **[Report a problem](https://github.com/Ekkusuu/comfy-planner/issues)**
 
-> **ComfyUI and a language model are not included.** You need a working ComfyUI with the models your workflows use, and a language model: one in GGUF format sized for your graphics card, or a hosted provider or subscription (see below). Everything else is set up by the app.
+> **ComfyUI and a language model are not included.** You need a working ComfyUI with the models your workflows use, and a language model: a GGUF file sized for your graphics card to run on your PC, or an API key or subscription with a hosted provider such as OpenAI, Google Gemini, OpenCode, DeepSeek or OpenRouter, connected under **Settings**. Everything else is set up by the app.
 
 ## Features
 
