@@ -16,13 +16,12 @@
   import { api } from './api.js'
   import { isBuilding } from './cards.js'
   import { live, toast, toastError, refreshLoras, changeLoraTags } from './store.svelte.js'
-  import { fade, dismissable } from './motion.js'
+  import { fade, dismissable, takeFocus } from './motion.js'
   import { modal } from './modal.js'
   import { facet, matchesQuery, passes, searchText, sorted, statusOf, STATUS_TEXT, SORTS, tagsInUse } from './loraCatalogue.js'
-  import { displayName } from './names.js'
+  import { displayName, kindLabel } from './names.js'
 
   const STATE_TEXT = { new: 'New file', changed: 'File changed', removed: 'File removed', missing: 'File not found' }
-  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
   const nameOf = (key) => displayName(key).name
 
   let q = $state('')
@@ -57,7 +56,8 @@
       { id: 'families', label: 'Family', chip: 'Family', values: facet(entries, (e) => (e.card ? [e.card.family] : [])) },
       { id: 'tags', label: 'Tags', chip: 'Tag', values: facet(entries, (e) => e.user_tags ?? []) },
     ]
-    return list.filter((g) => g.values.length >= 2 || filters[g.id].length).map((g) => ({ ...g, options: withChosen(g.values, filters[g.id]) }))
+    const shownAs = (g, value) => (g.id === 'kinds' ? kindLabel(value) : value)
+    return list.filter((g) => g.values.length >= 2 || filters[g.id].length).map((g) => ({ ...g, shownAs: (value) => shownAs(g, value), options: withChosen(g.values, filters[g.id]).map((o) => ({ ...o, label: shownAs(g, o.value) })) }))
   })
   // Status is one choice: All, or one of Approved, Draft, No card (only those that exist).
   const chosenStatus = $derived(filters.statuses[0] ?? '')
@@ -74,7 +74,7 @@
   }
   const setStatus = (value) => (filters.statuses = value ? [value] : [])
   // The line under the toolbar while something is filtered. It keeps its last words while it folds away.
-  const chips = $derived(menus.flatMap((g) => filters[g.id].map((value) => ({ group: g.id, value, text: `${g.chip}: ${value}` }))))
+  const chips = $derived(menus.flatMap((g) => filters[g.id].map((value) => ({ group: g.id, value, text: `${g.chip}: ${g.shownAs(value)}` }))))
   let last = $state({ shown: 0, total: 0, chips: [] })
   $effect(() => {
     if (filtering) last = { shown: shown.length, total: entries.length, chips }
@@ -94,7 +94,7 @@
   function lineOf(l) {
     if (l.state === 'removed' || l.state === 'missing' || l.state === 'changed') return { text: STATE_TEXT[l.state], warn: true }
     if (!l.card) return { text: STATE_TEXT.new, warn: false }
-    return { text: `${cap(l.card.kind)} · ${l.card.family}`, warn: false }
+    return { text: `${kindLabel(l.card.kind)} · ${l.card.family}`, warn: false }
   }
 
   // ----- opening the editor, Select mode -----
@@ -123,11 +123,14 @@
     if (!selecting) return openEditor(l.key)
     picked = picked.includes(l.key) ? picked.filter((k) => k !== l.key) : [...picked, l.key]
   }
-  function toggleSelecting() {
+  let selectBtn = $state()
+  async function toggleSelecting() {
     selecting = !selecting
     picked = []
     tagFor = null
-    if (selecting) openKey = null
+    if (selecting) return (openKey = null)
+    await tick()
+    selectBtn?.focus() // Done is gone: its opposite takes the focus
   }
   // what is not on screen can't stay selected
   $effect(() => {
@@ -192,32 +195,36 @@
 <svelte:window onkeydown={onkey} />
 
 <section class="stack lg">
+  <h2 class="sr">LoRAs</h2>
+  <!-- with no LoRA yet the empty state below is the page's next step: no head over it -->
+  {#if entries.length}
   <div class="section-head lc-head">
-    <h2 class="sr">LoRAs</h2>
-    {#if entries.length}<span class="n">{approved} of {entries.length} approved</span>{/if}
+    <span class="n">{approved} of {entries.length} approved</span>
     <InfoTip title="LoRAs" text="Small add-on models that give a workflow a style, character or pose. The app finds them in ComfyUI's loras folders and builds a card for each, with trigger words and a suggested weight, so the planner can pick them. Only approved cards are used when planning: open a LoRA to check its card and approve it. Give LoRAs tags of your own to find them again." />
     <div class="lc-acts">
     {#if loraMissing.length}
       <button class="btn" onclick={buildMissing} disabled={queuing} title="Write draft cards for the LoRAs that have none"><Icon name="spark" />Build {loraMissing.length} missing {loraMissing.length === 1 ? 'card' : 'cards'}</button>
     {/if}
-    {#if entries.length}
-      <button class="btn" onclick={toggleSelecting} aria-pressed={selecting} title="Choose several LoRAs to tag them together">{selecting ? 'Done' : 'Select'}</button>
+    {#if !selecting}
+      <button class="btn" bind:this={selectBtn} onclick={toggleSelecting} title="Choose several LoRAs to tag them together"><Icon name="select" />Select</button>
     {/if}
     <button class="btn" onclick={rescan} disabled={scanning} title="Look at the LoRA folders again for new, changed and removed files">
       <span class:spin={scanning} style="display:grid"><Icon name="retry" /></span>Rescan
     </button>
     </div>
   </div>
+  {/if}
 
   {#if !live.ready}
     <div class="skeleton" aria-hidden="true"></div>
   {:else if !entries.length && live.offline}
     <!-- not known, so nothing is claimed: the banner says why -->
   {:else if !entries.length}
-    <div class="empty compact fade-in">
+    <div class="empty fade-in">
       <div class="glyph"><Icon name="box" /></div>
-      <h3>No LoRAs found</h3>
-      <p>Put .safetensors LoRA files in a ComfyUI loras folder and press Rescan.</p>
+      <h3>No LoRAs yet</h3>
+      <p>Put .safetensors LoRA files in a ComfyUI loras folder, then look for them.</p>
+      <button class="btn primary" onclick={rescan} disabled={scanning}><span class:spin={scanning} style="display:grid"><Icon name="retry" /></span>Rescan</button>
     </div>
   {:else}
     <div class="lc-tools">
@@ -237,9 +244,9 @@
           <span class="lc-sort"><FilterMenu label="Sort" options={sortOptions} selected={[sortBy]} single onpick={(v) => (sortBy = v)} /></span>
         </div>
       </div>
-      <div class="reveal" class:open={filtering}>
+      <div class="reveal" class:open={filtering && shown.length > 0}>
         <div>
-          <div class="lc-active" inert={!filtering}>
+          <div class="lc-active" inert={!filtering || !shown.length}>
             <span class="lc-showing" aria-live="polite">Showing {line.shown} of {line.total}</span>
             {#each line.chips as c (c.group + '/' + c.value)}
               <button type="button" class="lc-chip" aria-label="Remove filter {c.text}" onclick={() => toggleFilter(c.group, c.value)}><span>{c.text}</span><Icon name="x" /></button>
@@ -257,6 +264,8 @@
           <button class="btn sm" onclick={() => (picked = shown.map((e) => e.key))} disabled={!shown.length || picked.length === shown.length}>Select all {shown.length} shown</button>
           <button class="btn sm" onclick={() => (picked = [])} disabled={!picked.length}>Clear selection</button>
           {#if !picked.length}<span class="muted">Click LoRAs to choose them, then add a tag.</span>{/if}
+          <span class="spacer"></span>
+          <button class="btn sm" use:takeFocus onclick={toggleSelecting}><Icon name="check" />Done</button>
         </div>
         <TagInput mine tags={pickedTags} all={allTags} busy={tagBusy} off={!picked.length} label="Tags on the selected LoRAs" id="lc-bulk-tag"
           onadd={(list) => changeTags(picked, list, [])} onremove={(t) => changeTags(picked, [], [t])} />
@@ -264,9 +273,9 @@
     {/if}
 
     {#if !shown.length}
-      <div class="empty compact fade-in">
+      <div class="empty fade-in">
         <div class="glyph"><Icon name="search" /></div>
-        <h3>No LoRA matches</h3>
+        <h3>No LoRAs match</h3>
         <p>Nothing fits the search and filters together.</p>
         <button class="btn" onclick={clearFilters}>Clear filters</button>
       </div>
@@ -291,7 +300,7 @@
             >
               <span class="lc-cover">
                 <LoraCover entry={l} />
-                <CoverBadge tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
+                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
                 {#if l.card?.what_it_does || tags.length}
                   <span class="lc-about" aria-hidden="true">
                     <span class="lc-about-text" id="lc-d-{i}">{l.card?.what_it_does || ''}</span>
@@ -387,7 +396,7 @@
   .lc-about-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; text-wrap: pretty; overflow-wrap: anywhere; }
   .lc-about-tags { font-size: var(--fs-xs); color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-tile:hover .lc-about, .lc-tile:focus-visible .lc-about { opacity: 1; }
-  .lc-tile:hover :global(.cover-badge), .lc-tile:focus-visible :global(.cover-badge) { opacity: 0; }
+  .lc-tile:hover :global(.cover-badge), .lc-tile:focus-visible :global(.cover-badge), .lc-cell:has(.lc-tagbtn:focus-visible, .lc-delbtn:focus-visible) :global(.cover-badge) { opacity: 0; } /* the badge and the tile's buttons share the corner */
   .lc-meta { display: grid; gap: 3px; min-width: 0; padding: 0 2px; }
   .lc-name { font-size: var(--fs-md); font-weight: 500; line-height: 1.35; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s var(--ease); }
   .lc-tile:hover .lc-name, .lc-tile.open .lc-name, .lc-tile.picked .lc-name { color: var(--text); }

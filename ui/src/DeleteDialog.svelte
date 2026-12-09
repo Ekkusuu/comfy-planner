@@ -131,7 +131,7 @@
         {#if jobs.queued.length}
           <section class="dd-warn" aria-label="Queued jobs">
             <p><Icon name="alert" />{count(jobs.queued.length, 'queued job uses', 'queued jobs use')} it ({jobs.queued.map((j) => j.label).join(', ')}). {kind === 'lora' ? 'They will fail when they run.' : 'They can’t run without it.'}</p>
-            <label class="dd-tick"><input type="checkbox" bind:checked={cancelJobs} disabled={busy} />Cancel {count(jobs.queued.length, 'this job', 'these jobs')} as well</label>
+            <label class="dd-tick"><input type="checkbox" bind:checked={cancelJobs} disabled={busy} />Remove {count(jobs.queued.length, 'this job', 'these jobs')} from the queue as well</label>
           </section>
         {/if}
         {#if jobs.open.length}

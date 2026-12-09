@@ -3,6 +3,7 @@
   import { onDestroy, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
+  import { kindLabel } from './names.js'
   import CardLoadFailed from './CardLoadFailed.svelte'
   import CardDiff from './CardDiff.svelte'
   import ListField from './ListField.svelte'
@@ -253,7 +254,7 @@
       </section>
     {/if}
     {#if draft.metadata_only}
-      <p class="notice"><Icon name="alert" />{draft.notice || 'Built from the file’s own metadata only.'}</p>
+      <p class="notice quiet"><Icon name="info" />{draft.notice || 'Built from the file’s own metadata only.'}</p>
     {/if}
     {#if draft.needs_attention.length}
       <p class="notice"><Icon name="alert" />The LLM couldn’t write: {draft.needs_attention.join(', ')}. Fill them in, or re-generate.</p>
@@ -267,23 +268,23 @@
           <textarea id="l-what" class="textarea" rows="2" bind:value={draft.what_it_does} use:grow></textarea>
           <span class="lb"><label for="l-kind">Kind</label></span>
           <select id="l-kind" class="select" style="max-width:220px" bind:value={draft.kind}>
-            {#each live.config.lora_kinds as k}<option value={k}>{k}</option>{/each}
+            {#each live.config.lora_kinds as k}<option value={k}>{kindLabel(k)}</option>{/each}
           </select>
           <span class="lb"><label for="l-family">Family</label><InfoTip text="The base model it was trained for. It only works with workflows of the same family." /></span>
           <select id="l-family" class="select" style="max-width:220px" bind:value={draft.family}>
             {#each live.config.card_families as f}<option value={f}>{f}</option>{/each}
           </select>
           <span class="lb"><label for="l-trig">Trigger words</label><InfoTip text="Words that must be in the prompt for the LoRA to take effect. The planner adds them automatically." /></span>
-          <ListField id="l-trig" mode="commas" bind:value={draft.trigger_words} mono placeholder="Words that must be in the prompt" />
+          <ListField id="l-trig" mode="commas" bind:value={draft.trigger_words} placeholder="Words that must be in the prompt" />
           <span class="lb">The LoRA sets the look<InfoTip text="On: this LoRA paints its own colours, light and rendering, so on a job that uses it the planner offers no lighting or colour idea and leaves out generic look tags (cinematic lighting, depth of field, bokeh). Light and colours you write in your request stay. On for style LoRAs by default; turn it off for a LoRA that works well with lighting." /></span>
           <button class="switch" role="switch" aria-checked={draft.sets_look} aria-label="The LoRA sets the look" onclick={() => (draft.sets_look = !draft.sets_look)}></button>
           <span class="lb"><label for="l-noneg">Remove from negative</label><InfoTip text="Negative tags this LoRA works better without. On a job that uses this LoRA they are taken out of the negative prompt, and the job card says so. Whole tags only; weights are ignored. Words you typed in your request, or a locked negative, stay." /></span>
-          <ListField id="l-noneg" mode="commas" bind:value={draft.remove_from_negative} mono placeholder="For example: painting, cartoon" />
+          <ListField id="l-noneg" mode="commas" bind:value={draft.remove_from_negative} placeholder="For example: painting, cartoon" />
           <span class="lb">Weight</span><RangeField bind:value={draft.weight} />
           <span class="lb"><label for="l-notes">Usage notes</label></span>
           <ListField id="l-notes" bind:value={draft.usage_notes} rows={3} placeholder="One note per line" />
           <span class="lb"><label for="l-tags">Top training tags</label></span>
-          <ListField id="l-tags" mode="commas" bind:value={draft.tags} mono />
+          <ListField id="l-tags" mode="commas" bind:value={draft.tags} />
         </div>
       </section>
 
@@ -302,13 +303,13 @@
         </dl>
         {#if draft.style_tags.length}
           <details class="fold">
-            <summary>Style tags<span class="muted"> · {draft.style_tags.length} found in the training data</span></summary>
+            <summary class="disclose">Style tags<span class="muted"> · {draft.style_tags.length} found in the training data</span></summary>
             <p class="tagcloud mono">{draft.style_tags.join('  ')}</p>
           </details>
         {/if}
         {#if draft.civitai?.example_prompts?.length}
           <details class="fold">
-            <summary>Example prompts from Civitai<span class="muted"> · {draft.civitai.example_prompts.length}</span></summary>
+            <summary class="disclose">Example prompts from Civitai<span class="muted"> · {draft.civitai.example_prompts.length}</span></summary>
             {#each draft.civitai.example_prompts as p}<pre class="notes">{p}</pre>{/each}
           </details>
         {/if}
@@ -338,6 +339,7 @@
   .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); }
   .status.err { color: var(--red); }
   .notice { display: flex; gap: 8px; align-items: center; color: var(--amber); font-size: var(--fs-md); }
+  .notice.quiet { color: var(--muted); } /* information, not something to act on: not amber */
   .pending { padding: 14px; border: 1px solid var(--mint-line); border-radius: var(--r-xl); background: var(--mint-dim); }
   .facts { padding: 0; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; }
   .facts dd { overflow-wrap: anywhere; color: var(--text-soft); }

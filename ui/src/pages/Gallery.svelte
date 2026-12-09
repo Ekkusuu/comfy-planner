@@ -12,6 +12,7 @@
   import ImageViewer from '../ImageViewer.svelte'
   import CoverBadge from '../CoverBadge.svelte'
   import SelectMark from '../SelectMark.svelte'
+  import ComfyStatus from '../ComfyStatus.svelte'
   import { api } from '../api.js'
   import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted, restorePlace } from '../store.svelte.js'
   import { displayName } from '../names.js'
@@ -175,10 +176,10 @@
   // ----- the job whose images are shown (from a Queue link) -----
   const job = $derived(jobFilter ? live.jobs.find((j) => j.id === jobFilter) : null)
   const jobEmpty = $derived.by(() => {
-    if (!job) return ['No images for this job', 'The job no longer exists, or it has no finished images.']
-    if (job.status === 'queued' || job.status === 'running') return ['No finished images yet', 'Images appear here as they finish.']
-    if (job.status === 'done' && !job.image_counts?.done) return ['Images deleted', 'This job’s images were deleted.']
-    return ['No images for this job', 'It has no finished images.']
+    if (!job) return ['No images yet', 'The job no longer exists, or it has no finished images.']
+    if (job.status === 'queued' || job.status === 'running') return ['No images yet', 'Images appear here as they finish.']
+    if (job.status === 'done' && !job.image_counts?.done) return ['No images left', 'This job’s images were deleted.']
+    return ['No images yet', 'It has no finished images.']
   })
 
   const options = $derived(
@@ -343,32 +344,33 @@
 
   <!-- Select and the bulk actions. With the filter bar they sit at its right end, level with the other controls and the grid's
        edge; in a folder or a job's images (no filter bar) they stay in the page head. -->
-  {#snippet selectActions(size)}
+  {#snippet selectActions()}
     {#if selecting && anyPicked}
       {#if bulkConfirm}
         <span class="bulk">
           <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
-          <button class="btn {size}" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
-          <button class="btn {size} danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
+          <button class="btn" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
+          <button class="btn danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
         </span>
       {:else}
-        <button class="btn {size} danger" bind:this={bulkBtn} onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
+        <span class="muted tally">{pickedImages} selected</span>
+        <button class="btn danger" bind:this={bulkBtn} onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
       {/if}
     {/if}
     {#if shown.length}
-      <button class="btn {size}" onclick={toggleSelect} aria-pressed={selecting}>{selecting ? 'Done' : 'Select'}</button>
+      <button class="btn" onclick={toggleSelect} aria-pressed={selecting}><Icon name={selecting ? 'check' : 'select'} />{selecting ? 'Done' : 'Select'}</button>
     {/if}
   {/snippet}
 
 <main class="page">
   <div class="head">
     {#if groupKey || jobFilter}
-      <button class="btn sm" onclick={() => go('gallery')} aria-label="Back to all images"><Icon name="chevleft" />All images</button>
+      <button class="btn" onclick={() => go('gallery')} aria-label="Back to all images"><Icon name="chevleft" />All images</button>
     {/if}
     <h1>Gallery</h1>
-    {#if count}<span class="muted">{selecting && anyPicked ? `${pickedImages} of ${count} selected` : count}</span>{/if}
     <span class="spacer"></span>
-    {#if !toolbarShown}{@render selectActions('sm')}{/if}
+    {#if !toolbarShown}{@render selectActions()}{/if}
+    <ComfyStatus />
   </div>
 
   {#if toolbarShown}
@@ -383,9 +385,10 @@
           <button type="button" aria-pressed={favourites} onclick={() => (favourites = true)}>Favourites</button>
         </div>
         <span class="spacer"></span>
-        {@render selectActions('')}
+        {#if !(selecting && anyPicked)}<span class="muted tally">{count} {count === 1 ? 'image' : 'images'}</span>{/if}
+        {@render selectActions()}
       </div>
-      {#if filtering && loaded}
+      {#if filtering && loaded && shown.length}
         <p class="filter-line fade-in">
           <span aria-live="polite">Showing {entryTotal} of {imageTotal}</span>
           <button type="button" class="text-btn" onclick={clearFilters}>Clear filters</button>
@@ -398,7 +401,7 @@
     <section class="gfolder" aria-label="Folder">
       <div class="gfolder-text">
         <h2 class="gfolder-label">{groupKey.startsWith('b') ? 'Batch' : 'Job'} · {folder.count} {folder.count === 1 ? 'image' : 'images'}</h2>
-        <p class="gfolder-request">{folder.request}</p>
+        <p class="gfolder-request"><q>{folder.request}</q></p>
       </div>
       <div class="gfolder-acts">
         {#if folderConfirm}
@@ -414,7 +417,7 @@
   {:else if job}
     <section class="gfolder" aria-label="Job">
       <div class="gfolder-text">
-        <h2 class="gfolder-label">Images of one job</h2>
+        <h2 class="gfolder-label">Job · {flat.length} {flat.length === 1 ? 'image' : 'images'}</h2>
         <p class="gfolder-request">{job.description || job.meta?.request || jobTitle(job)}</p>
       </div>
     </section>
@@ -427,15 +430,15 @@
     <div class="empty fade-in">
       <div class="glyph"><Icon name={filtering && !groupKey && !jobFilter ? 'search' : 'gallery'} /></div>
       {#if groupKey}
-        <h3>No images in this folder</h3>
-        <p>It is empty or no longer exists.</p>
+        <h3>No images yet</h3>
+        <p>This folder is empty or no longer exists.</p>
         <button class="btn" onclick={() => go('gallery')}>Show all images</button>
       {:else if jobFilter}
         <h3>{jobEmpty[0]}</h3>
         <p>{jobEmpty[1]}</p>
         <button class="btn" onclick={() => go('gallery')}>Show all images</button>
       {:else if filtering}
-        <h3>No image matches</h3>
+        <h3>No images match</h3>
         <p>Nothing fits the search and filters together.</p>
         <button class="btn" onclick={clearFilters}>Clear filters</button>
       {:else}
@@ -462,7 +465,7 @@
                   <img src={api.thumbUrl(im.cover_image_id)} alt="" loading="lazy" decoding="async" onload={(e) => (ratios[`c${im.key}`] = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} />
                   <span class="gshade"></span>
                   <CoverBadge at="tr"><Icon name="image" />{im.count}</CoverBadge>
-                  <span class="gtitle">{im.title}</span>
+                  <span class="gtitle">“{im.title}”</span>
                   {#if selecting}<SelectMark at="tl" on={onFolder} />{/if}
                 </button>
               {:else}
@@ -524,6 +527,8 @@
   .gfolder-request { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .gfolder-acts { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
   .ask { color: var(--text-soft); font-size: var(--fs-md); }
+  .tally { font-size: var(--fs-sm); white-space: nowrap; }
+  .gfolder-request q { quotes: '“' '”'; }
   .head { flex-wrap: wrap; row-gap: 8px; }
   .bulk { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 1200px) { .bulk { order: 1; flex-basis: 100%; } } /* the question takes its own line under the head */

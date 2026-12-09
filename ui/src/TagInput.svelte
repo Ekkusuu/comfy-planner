@@ -65,7 +65,7 @@
 
 <style>
   .tag-input { display: grid; gap: 8px; min-width: 0; width: 100%; }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; min-height: 36px; background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r-md); cursor: text; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px; min-height: 32px; background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r-md); cursor: text; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
   .tags:focus-within { border-color: var(--mint-line); box-shadow: 0 0 0 3px var(--mint-dim); }
   .tags.invalid { border-color: var(--red-line); }
   .tags.off { opacity: 0.45; cursor: default; }

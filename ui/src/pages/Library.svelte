@@ -148,7 +148,7 @@
 <main class="page">
   <div class="head sticks">
     <h1>Library</h1>
-    <nav class="seg sections" aria-label="Library sections">
+    <nav class="seg lg" aria-label="Library sections">
       {#each sections as s (s.id)}
         <a href={s.href} aria-current={section === s.id ? 'page' : undefined}>{s.label}{#if s.count !== undefined}<span class="n">{s.count}</span>{/if}</a>
       {/each}
@@ -158,22 +158,27 @@
   </div>
 
   <section class="stack lg" hidden={section !== 'workflows'}>
-    <div class="section-head">
-      <h2 class="sr">Workflows</h2>
-      {#if live.workflows.length}<span class="n">{ready} of {live.workflows.length} ready to run</span>{/if}
-      <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Rescan." />
-      <span class="spacer"></span>
-      {#if wfMissing.length}
-        <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
-      {/if}
-      {#if live.workflows.length}
-        {#if down}<span class="waits" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
-        <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title="Check the model files again, after adding some or restarting ComfyUI">
-          <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
-        </button>
-      {/if}
-      <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
-    </div>
+    <!-- with no workflow yet the empty state below is the one place to import: no head over it -->
+    {#if live.workflows.length || importing}
+      <div class="section-head">
+        <h2 class="sr">Workflows</h2>
+        {#if live.workflows.length}
+          <span class="n">{ready} of {live.workflows.length} ready to run</span>
+          <InfoTip title="Workflows" text="Image recipes you built in ComfyUI. Import one and the app keeps its own copy, then the LLM writes a card describing it so the planner knows when to use it. Approve the card after you've checked it. Ready means every model file it needs is on disk; when one is missing, add it, then press Rescan." />
+        {/if}
+        <span class="spacer"></span>
+        {#if wfMissing.length}
+          <button class="btn" onclick={() => buildAll(wfMissing.map((w) => w.id))} disabled={queuing} title="Write draft cards for the workflows that have none"><Icon name="spark" />Build {wfMissing.length} missing {wfMissing.length === 1 ? 'card' : 'cards'}</button>
+        {/if}
+        <button class="btn" onclick={showImport} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import'}</button>
+        {#if live.workflows.length}
+          {#if down}<span class="sr" id="rescan-waits">Rescan needs ComfyUI running</span>{/if}
+          <button class="btn" onclick={rescan} disabled={checking || down} aria-describedby={down ? 'rescan-waits' : undefined} title={down ? 'Rescan needs ComfyUI running' : 'Check the model files again, after adding some or restarting ComfyUI'}>
+            <span class:spin={checking} style="display:grid"><Icon name="retry" /></span>Rescan
+          </button>
+        {/if}
+      </div>
+    {/if}
 
     <div class="reveal" class:open={importing}>
       <div>
@@ -196,7 +201,7 @@
               {#each saved as item (item.path)}
                 {@const have = importedFor(item.path)}
                 <li>
-                  <span class="nm">{item.name}</span>
+                  <span class="nm" title={item.name}>{displayName(item.name).label}</span>
                   {#if have}<span class="muted" style="font-size:var(--fs-sm)">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
                   <button class="btn sm" disabled={busyPath !== null || down} onclick={() => doImport(item)}>
                     {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Re-import' : 'Import'}{/if}
@@ -230,7 +235,7 @@
           <div class="wf-cell">
             <button class="wf" class:open={open === w.id} data-wf={w.id} onclick={() => openSheet(w.id)} aria-haspopup="dialog">
               <span class="cover">
-                <CoverBadge tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
+                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
                 {#if w.cover_image_id !== null && !broken[w.cover_image_id]}
                   <img src={api.thumbUrl(w.cover_image_id)} alt="" loading="lazy" decoding="async" onerror={() => (broken[w.cover_image_id] = true)} />
                 {:else}
@@ -296,15 +301,6 @@
 
 <style>
   section[hidden] { display: none; } /* .stack would show it */
-  /* The page's own sections: a step up from the small toolbar toggles, so the current one reads at a glance. Neutral, not
-     mint: mint stays for the primary action. */
-  .sections { margin-left: 10px; padding: 3px; gap: 3px; background: var(--surface); border-color: var(--line2); }
-  .sections a { height: 30px; padding: 0 14px; font-size: var(--fs-md); border-radius: calc(var(--r-lg) - 3px); }
-  .sections a:hover:not([aria-current]) { background: var(--hover); }
-  .sections a[aria-current] { background: var(--float); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line2), 0 1px 2px rgba(0, 0, 0, 0.35); }
-  .sections a[aria-current] .n { color: var(--text-soft); }
-  .sections a:focus-visible { outline-offset: 1px; }
-  .waits { color: var(--muted); font-size: var(--fs-sm); }
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
@@ -314,9 +310,10 @@
 
   .wfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
   .wf-cell { position: relative; min-width: 0; display: grid; }
-  .wf-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
+  .wf-del { position: absolute; top: 6px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
   .wf-del :global(svg.i) { width: 13px; height: 13px; }
   .wf-cell:hover .wf-del, .wf-del:focus-visible { opacity: 1; }
+  .wf-cell:hover :global(.cover-badge), .wf-cell:has(.wf-del:focus-visible) :global(.cover-badge) { opacity: 0; } /* the badge and the delete button share the corner */
   .wf-del:hover, .wf-del:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
   @media (hover: none) { .wf-del { opacity: 1; } }
   .wf { display: grid; grid-template-rows: auto 1fr; align-content: start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); overflow: hidden; transition: border-color 0.25s var(--ease), transform 0.15s var(--ease); }
@@ -337,8 +334,6 @@
   .wf-variant { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
   .sub { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .kind { height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--muted); font-size: var(--fs-xs); font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
-  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
-  .state.warn { color: var(--amber); }
 
   .miss p { color: var(--amber); font-size: var(--fs-md); margin-bottom: 6px; }
   .miss ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; font-size: var(--fs-md); }

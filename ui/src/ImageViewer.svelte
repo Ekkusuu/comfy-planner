@@ -258,7 +258,7 @@
           <div style="min-width:0;flex:1">
             <h2 title={r.workflow_title}>{made.name}</h2>
             {#if made.variant}<p class="variant">{made.variant}</p>{/if}
-            <p class="muted">{when(cur.finished_at)} · job {cur.job_id}, image {cur.idx}</p>
+            <p class="muted">{when(cur.finished_at)} · Job {cur.job_id}, image {cur.idx}</p>
           </div>
           <button class="icon-btn star" class:on={favourite} aria-pressed={favourite} aria-label="Favourite" onclick={toggleFavourite}
             title={favourite ? 'A favourite. Click to take the mark off.' : 'Mark as a favourite: it leads its folder’s cover, and the planner learns what you like from its prompt.'}>

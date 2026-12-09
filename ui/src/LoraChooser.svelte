@@ -8,7 +8,7 @@
   import LoraRow from './LoraRow.svelte'
   import { live, refreshLoras, cardUsable } from './store.svelte.js'
   import { matchesQuery, searchText } from './loraCatalogue.js'
-  import { displayName } from './names.js'
+  import { displayName, kindLabel } from './names.js'
 
   // family: the workflow's model family (null: not known). taken: LoRAs the job has. value: the chosen file name.
   let { family = null, taken = [], value = $bindable('') } = $props()
@@ -36,7 +36,7 @@
   const matches = $derived(all.filter((l) => matchesQuery(l.card ? searchText(l) : l.key.toLowerCase(), q)))
   const groups = $derived(
     [
-      { id: 'fits', rows: matches.filter(fits), note: (l) => l.card.kind },
+      { id: 'fits', rows: matches.filter(fits), note: (l) => kindLabel(l.card.kind) },
       { id: 'unapproved', label: 'Without an approved card', rows: matches.filter((l) => !fits(l) && !otherFamily(l)), note: (l) => (l.card ? 'draft' : 'no card') },
       { id: 'other', label: 'Other families', rows: matches.filter(otherFamily), note: (l) => l.card.family },
     ].map((g) => ({ ...g, open: !g.label || !!q.trim() || !!unfolded[g.id] })),
@@ -75,7 +75,7 @@
           {#if g.rows.length}
             {#if g.label}
               <button type="button" class="group" class:open={g.open} aria-expanded={g.open} disabled={!!q.trim()} onclick={() => (unfolded[g.id] = !unfolded[g.id])}>
-                <Icon name="chevron" />{g.label}<span class="n">{g.rows.length}</span>
+                <span class="turn" class:open={g.open}><Icon name="chevright" /></span>{g.label}<span class="n">{g.rows.length}</span>
               </button>
             {/if}
             {#if g.open}
@@ -97,11 +97,9 @@
   .lc { display: grid; gap: 8px; min-width: 0; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px; }
-  .group { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-align: left; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .group { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-align: left; transition: color 0.2s var(--ease), background 0.2s var(--ease); }
   .group:hover:not(:disabled) { color: var(--text); background: var(--raised); }
   .group:disabled { cursor: default; }
-  .group :global(svg.i) { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform 0.3s var(--ease); }
-  .group.open :global(svg.i) { transform: none; }
   .group .n { margin-left: auto; font-weight: 400; color: var(--faint); }
   .none { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; padding: 2px 6px; }
 </style>

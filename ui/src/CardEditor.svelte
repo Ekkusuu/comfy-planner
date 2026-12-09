@@ -221,7 +221,7 @@
             {/each}
           </div>
           <span class="lb"><label for="c-prefix">Quality prefix</label><InfoTip text="Tags every prompt for this workflow starts with, like “masterpiece, best quality”." /></span>
-          <input id="c-prefix" class="field mono" bind:value={draft.prompt_style.quality_prefix} placeholder="Tags every prompt starts with" />
+          <input id="c-prefix" class="field" bind:value={draft.prompt_style.quality_prefix} placeholder="Tags every prompt starts with" />
           <span class="lb"><label for="c-rules">Rules</label></span>
           <ListField id="c-rules" bind:value={draft.prompt_style.rules} rows={4} placeholder="One rule per line" />
         </div>
@@ -268,7 +268,7 @@
       <section class="cf-sec">
         <div class="cf-grid">
           <span class="lb"><label for="c-neg">Default negative</label><InfoTip text="The workflow's own negative prompt: what to keep out of the image. Tags listed in Settings under “Removed from workflow negatives” are dropped when it's used." /></span>
-          <textarea id="c-neg" class="textarea mono" rows="2" bind:value={draft.default_negative} use:grow></textarea>
+          <textarea id="c-neg" class="textarea" rows="2" bind:value={draft.default_negative} use:grow></textarea>
           <span class="lb">Give the prompt writer the full notes<InfoTip text="Sends the workflow author's complete notes to the LLM with every plan. More context, but slower planning. Leave it off unless the notes matter." /></span>
           <button class="switch" role="switch" aria-checked={draft.use_full_notes} aria-label="Use full notes" onclick={() => (draft.use_full_notes = !draft.use_full_notes)}></button>
         </div>
@@ -282,7 +282,7 @@
           {#if draft.input_images.length}<dt>Input images</dt><dd>{draft.input_images.join(' · ')}</dd>{/if}
         </dl>
         <details class="fold">
-          <summary>Slots<span class="muted"> · read only</span></summary>
+          <summary class="disclose">Slots<span class="muted"> · read only</span></summary>
           <div class="slots-wrap" use:wheelScroll>
             <table class="slots">
               <thead><tr><th>Slot</th><th>Node · input</th><th>Default</th></tr></thead>
@@ -296,7 +296,7 @@
         </details>
         {#if draft.notes_full}
           <details class="fold">
-            <summary>Notes from the workflow<span class="muted"> · {draft.notes_full.length.toLocaleString()} characters</span></summary>
+            <summary class="disclose">Notes from the workflow<span class="muted"> · {draft.notes_full.length.toLocaleString()} characters</span></summary>
             <pre class="notes">{draft.notes_full}</pre>
           </details>
         {/if}

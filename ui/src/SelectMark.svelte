@@ -1,9 +1,9 @@
 <script>
-  // The round check mark on a cover picture. In a Select mode every picture carries one, empty until chosen; with `only` it
+  // The round check mark on a cover picture, always in its top left corner. In a Select mode every picture carries one, empty until chosen; with `only` it
   // appears just on the chosen one (the workflow picker). It only shows the state: the picture's button holds it.
   import Icon from './Icon.svelte'
 
-  let { on = false, at = 'tr', only = false } = $props() // at: the corner (tl, tr)
+  let { on = false, at = 'tl', only = false } = $props() // at: the corner (tl, tr). It is the top left everywhere: badges and tile actions take the right
 </script>
 
 <span class="select-mark {at}" class:on class:only aria-hidden="true"><Icon name="check" /></span>

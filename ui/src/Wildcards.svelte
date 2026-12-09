@@ -148,12 +148,12 @@
       <span class="n">{nice(lists.length)} lists, {nice(total)} entries, {on} on</span>
       <InfoTip title="Wildcards" text={intro} />
       <span class="spacer"></span>
+      <button class="btn" onclick={() => (importing = !importing)} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import folder'}</button>
       {#if data.sources.length}
         <button class="btn" onclick={reimport} disabled={busy} title="Copy the folder again to pick up changes. Your on/off and role settings are kept.">
           <span class:spin={busy} style="display:grid"><Icon name="retry" /></span>Re-import
         </button>
       {/if}
-      <button class="btn" onclick={() => (importing = !importing)} aria-expanded={importing}><Icon name={importing ? 'x' : 'import'} />{importing ? 'Close' : 'Import folder'}</button>
     </div>
   {/if}
 
@@ -184,7 +184,7 @@
           <div class="wc-folder" class:open={openFolders[f.key]}>
             <div class="wc-row wc-folder-row">
               <button class="wc-name" onclick={() => (openFolders[f.key] = !openFolders[f.key])} aria-expanded={!!openFolders[f.key]}>
-                <span class="wc-chev" class:turned={openFolders[f.key]}><Icon name="chevron" /></span>
+                <span class="turn" class:open={openFolders[f.key]}><Icon name="chevright" /></span>
                 <span class="wc-folder-name">{f.key}</span>
                 <span class="wc-count">{f.lists.length} {f.lists.length === 1 ? 'list' : 'lists'}</span>
               </button>
@@ -204,7 +204,7 @@
                   <div class="wc-row wc-list" class:off={!l.enabled}>
                     <div class="wc-main">
                       <button class="wc-name" onclick={() => toggleList(l)} aria-expanded={openList === l.name} title={l.name}>
-                        <span class="wc-chev" class:turned={openList === l.name}><Icon name="chevron" /></span>
+                        <span class="turn" class:open={openList === l.name}><Icon name="chevright" /></span>
                         <span class="wc-list-name">{baseName(l)}</span>
                         <span class="wc-count">{nice(l.count)}</span>
                       </button>
@@ -234,7 +234,7 @@
           </div>
         {/each}
       </div>
-      <p class="wc-foot muted">Each list is read from its entries, whatever its name or folder. A role <InfoTip text={roleHelp} label="About roles" /> corrects that reading and always wins; Automatic goes back to it. Switch a list off to keep it out of the planner’s ideas; typing its name still works.</p>
+      <p class="wc-foot muted">Each list is read from its entries, whatever its name or folder. A role corrects that reading and always wins; Automatic goes back to it. Switch a list off to keep it out of the planner’s ideas; typing its name still works. <span class="wc-about">About roles<InfoTip text={roleHelp} label="About roles" /></span></p>
     {/if}
   {/if}
 </section>
@@ -265,11 +265,10 @@
   .wc-long { color: var(--faint); cursor: help; }
   .wc-name { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; height: 32px; border-radius: var(--r-md); }
   .wc-name:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
-  .wc-chev { display: grid; color: var(--muted); transform: rotate(-90deg); transition: transform 0.3s var(--ease); flex: none; }
-  .wc-chev.turned { transform: none; }
+  .wc-name .turn { color: var(--muted); }
   .wc-folder-name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wc-count { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .wc-role { height: 28px; font-size: var(--fs-sm); }
+  .wc-role { height: 28px; } /* the row's other controls are 28px too */
   .wc-lists { border-top: 1px solid var(--line); background: var(--bg); }
   .wc-list { padding-left: 38px; }
   .wc-list + .wc-list, .wc-preview + .wc-list { border-top: 1px solid var(--line); }
@@ -285,5 +284,6 @@
   .wc-empty-form { width: min(560px, 100%); display: grid; gap: 8px; }
   .wc-err { color: var(--red); font-size: var(--fs-md); text-align: left; }
   .wc-foot { font-size: var(--fs-sm); max-width: 70ch; }
+  .wc-about { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
   @media (max-width: 700px) { .wc-row { grid-template-columns: minmax(0, 1fr) 110px 34px 28px; gap: 8px; padding: 6px 10px; } .wc-list { padding-left: 22px; } }
 </style>
