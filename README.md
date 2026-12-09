@@ -1,5 +1,4 @@
-<p align="center"><img src="assets/brand/comfy-planner-mark.svg" alt="" width="72"></p>
-<h1 align="center">Comfy Planner</h1>
+<h1 align="center"><img src="assets/brand/comfy-planner-mark.svg" alt="" width="44" align="center">&nbsp;Comfy Planner</h1>
 <p align="center">A planner and job queue for your ComfyUI workflows, running on your own PC.</p>
 
 Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) workflows easier to use. Pick a workflow, describe what you want in plain words, and a language model plans the jobs (a local one by default): it chooses LoRAs and settings, writes a separate prompt for every image and says why. Code checks every choice before anything is queued, and the queue runs the jobs one after another, so a hundred images can be planned and generated without babysitting.
