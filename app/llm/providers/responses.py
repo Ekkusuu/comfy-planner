@@ -3,23 +3,23 @@
 POST {base}/responses with store false and stream true; the answer is a stream of server-sent events that is read here into one
 text. JSON: a json_schema text format (the OpenAI API honours it), or a forced function call whose arguments are the answer
 (what the Codex backend is known to accept); the weaker of the two is tried when the stronger is refused (catalog `json`).
-No output-token limit and no temperature are sent: the ChatGPT backend rejects them.
+No output-token limit and no temperature are sent (the ChatGPT backend rejects them); a reasoning effort only when one is chosen.
 """
 import json
 import uuid
 
 from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
-from app.llm.profiles import Profile
+from app.llm.connections import Connection
 from app.llm.providers import thinking
 from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, split_system, with_instruction
 
 
 class ResponsesBackend:
-    def __init__(self, profile: Profile, http: GuardedHttp, auth, adaptation: Adaptation, session_id: str):
-        self.profile, self.http, self.auth, self.adapt = profile, http, auth, adaptation
-        self.spec = profile.spec
-        self.legacy = profile.provider == "chatgpt-codex"
+    def __init__(self, connection: Connection, http: GuardedHttp, auth, adaptation: Adaptation, session_id: str):
+        self.conn, self.http, self.auth, self.adapt = connection, http, auth, adaptation
+        self.spec = connection.spec
+        self.legacy = connection.provider == "chatgpt-codex"
         self.session_id = session_id
 
     # ---------- the request ----------
@@ -33,8 +33,9 @@ class ResponsesBackend:
             "input": [{"type": "message", "role": m["role"], "content": [{"type": "output_text" if m["role"] == "assistant" else "input_text", "text": m["content"]}]}
                       for m in rest],
             "store": False, "stream": True, "include": ["reasoning.encrypted_content"]}
-        if "reasoning" not in self.adapt.dropped:
-            body["reasoning"] = {"effort": thinking.responses_effort(req.model, req.thinking, self.profile.provider)}
+        effort = thinking.responses_effort(req.thinking)
+        if effort and "reasoning" not in self.adapt.dropped:
+            body["reasoning"] = {"effort": effort}
         if mode == "schema":
             body["text"] = {"format": {"type": "json_schema", "name": req.task, "strict": True, "schema": req.schema}}
         elif mode == "tool":
@@ -53,14 +54,14 @@ class ResponsesBackend:
         return headers
 
     async def _post(self, body: dict):
-        return await self.http.send("POST", f"{self.spec.base_url}/responses", hosts=self.profile.allowed_hosts, label=self.profile.name,
+        return await self.http.send("POST", f"{self.spec.base_url}/responses", hosts=self.conn.allowed_hosts, label=self.conn.label,
                                     headers=await self.headers(), json=body, stream=True)
 
     # ---------- the call ----------
 
     async def complete(self, req: ChatRequest) -> ChatReply:
         if not req.model:
-            raise LlmError("config", f"{self.profile.name}: choose a model in this profile.")
+            raise LlmError("config", f"{self.conn.label}: no model is chosen.")
         resp = None
         for _ in range(5):
             body = self.body(req)
@@ -77,7 +78,7 @@ class ResponsesBackend:
             if resp.status_code == 400 and self._adapt(text, body):
                 continue
             break
-        raise http_error(self.profile.name, resp.status_code, text, resp.headers, signed_in=True)
+        raise http_error(self.conn.label, resp.status_code, text, resp.headers, signed_in=True)
 
     def _adapt(self, text: str, body: dict) -> bool:
         low = text.lower()
@@ -117,7 +118,7 @@ class ResponsesBackend:
             elif kind in ("response.failed", "error"):
                 raise self.stream_error(event)
         if refusal and not (args or "".join(text)):
-            raise LlmError("refused", f"{self.profile.name} declined to answer this request.")
+            raise LlmError("refused", f"{self.conn.label} declined to answer this request.")
         return ChatReply(args if args else "".join(text), finish)
 
     def stream_error(self, event: dict) -> LlmError:
@@ -125,7 +126,7 @@ class ResponsesBackend:
         code, message = str(err.get("code") or ""), str(err.get("message") or "")
         status = 429 if any(w in code for w in ("rate_limit", "quota", "usage_limit")) or "usage limit" in message.lower() else \
             404 if "model" in code and "not" in code else 401 if code in ("invalid_api_key", "token_expired", "unauthorized") else 500
-        return http_error(self.profile.name, status, json.dumps({"error": {"message": message or code}}), signed_in=True)
+        return http_error(self.conn.label, status, json.dumps({"error": {"message": message or code}}), signed_in=True)
 
 
 async def events(resp):

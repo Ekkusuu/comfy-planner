@@ -25,17 +25,20 @@ KEYS = {
     "wildcards_entries_per_list": ("wildcards", "entries_per_list"), "wildcards_max_idea_entries": ("wildcards", "max_idea_entries"),
     "llm_binary": ("llm", "binary"), "llm_model": ("llm", "model"), "llm_ctx_size": ("llm", "ctx_size"),
     "llm_gpu_layers": ("llm", "gpu_layers"), "llm_enable_thinking": ("llm", "enable_thinking"),
-    "llm_temperature": ("llm", "temperature"), "llm_max_tokens": ("llm", "max_tokens"),
     "llm_start_timeout": ("llm", "start_timeout"), "llm_stop_timeout": ("llm", "stop_timeout"),
     "llm_keep_loaded_seconds": ("llm", "keep_loaded_seconds"),
-    "llm_extra_args": ("llm", "extra_args"), "llm_active": ("llm", "active"),
+    "llm_extra_args": ("llm", "extra_args"),
+    "llm_active": ("llm", "active"), "llm_active_model": ("llm", "active_model"), "llm_active_thinking": ("llm", "active_thinking"),
 }
-EDITABLE = set(KEYS) | {"llm_models"}
-PROFILES = "llm_profiles"       # the [[llm.profiles]] list: written by the LLM profile routes (app/llm_routes.py), never through validate()
+# The model in use and the connected providers are written by the language model routes (app/llm_routes.py), which check them against the
+# providers' own lists, never through validate().
+ACTIVE = ("llm_active", "llm_active_model", "llm_active_thinking")
+CONNECTIONS = "llm_connections"       # the [[llm.connections]] list
+EDITABLE = (set(KEYS) - set(ACTIVE)) | {"llm_models"}
 INT_RANGES = {"max_images_per_job": (1, 100), "max_images_per_request": (1, 2000), "max_loras": (0, 10), "llm_ctx_size": (512, 262144),
-              "llm_gpu_layers": (0, 999), "llm_max_tokens": (64, 65536),
+              "llm_gpu_layers": (0, 999),
               "wildcards_ideas_per_prompt": (0, 10), "wildcards_entries_per_list": (1, 30), "wildcards_max_idea_entries": (0, 1000)}
-FLOAT_RANGES = {"llm_temperature": (0, 2), "llm_start_timeout": (10, 3600), "llm_stop_timeout": (1, 300), "llm_keep_loaded_seconds": (0, 3600)}
+FLOAT_RANGES = {"llm_start_timeout": (10, 3600), "llm_stop_timeout": (1, 300), "llm_keep_loaded_seconds": (0, 3600)}
 BOOLS = {"check_updates_at_start", "hires_default", "allow_draft_cards", "llm_enable_thinking", "wildcards_enabled", "wildcards_llm_picks_lists", "embeddings_enabled"}
 LISTS = {"safety_negative", "strip_from_default_negative", "llm_extra_args"}
 PATHS = {"comfy_cli", "llm_binary", "embeddings_model"}          # non-empty text
@@ -56,7 +59,7 @@ def validate(patch: dict, current: Config) -> dict:
     for name in patch:
         if name not in EDITABLE:
             errors[name] = ("This setting can't be changed here." if name in {"host", "port", "data_dir"} else
-                            "LLM profiles are edited with the /api/llm/profiles routes." if name == PROFILES else "Unknown setting.")
+                            "The model in use and the connected providers are set with the /api/llm routes." if name in (*ACTIVE, CONNECTIONS) else "Unknown setting.")
     for name, value in patch.items():
         if name in errors:
             continue
@@ -68,8 +71,6 @@ def validate(patch: dict, current: Config) -> dict:
     chosen = out.get("llm_model", current.llm_model)
     if ("llm_model" in out or "llm_models" in out) and chosen not in models and "llm_model" not in errors and "llm_models" not in errors:
         errors["llm_model" if "llm_model" in out else "llm_models"] = f"There is no model called '{chosen}'. Pick one of: {', '.join(models) or 'none'}."
-    if "llm_active" in out and out["llm_active"] not in {p.id for p in current.profiles}:
-        errors["llm_active"] = f"There is no LLM profile called '{out['llm_active']}'. Pick one of: {', '.join(p.id for p in current.profiles)}."
     if errors:
         raise SettingsError(errors)
     return out
@@ -91,8 +92,8 @@ def _clean(name: str, value):
         return folder
     if name in PATHS:
         return _text(value, "This can't be empty.")
-    if name in ("llm_model", "llm_active"):
-        return _text(value, "Pick a model." if name == "llm_model" else "Pick a profile.")
+    if name == "llm_model":
+        return _text(value, "Pick a model.")
     if name == "llm_models":
         if not isinstance(value, dict) or not value:
             raise ValueError("Keep at least one model.")
@@ -137,19 +138,19 @@ def write(path: Path, changes: dict):
     raw = path.read_bytes().decode("utf-8") if path.exists() else ""
     doc = tomlkit.parse(raw)          # parsed from bytes-decoded text, so CRLF line endings survive
     for name, value in changes.items():
-        if name == PROFILES:
+        if name == CONNECTIONS:
             llm = _table(doc, "llm")
-            if "profiles" in llm:
-                del llm["profiles"]
+            if "connections" in llm:
+                del llm["connections"]
             if value:
                 rows = tomlkit.aot()
-                for profile in value:
+                for connection in value:
                     row = tomlkit.table()
-                    for key, item in profile.to_dict().items():
+                    for key, item in connection.to_dict().items():
                         row[key] = item
                     rows.append(row)
                 rows[-1].add(tomlkit.nl())        # a blank line before the next section
-                llm["profiles"] = rows
+                llm["connections"] = rows
             continue
         if name == "llm_models":
             table = _table(doc, "llm", "models")
@@ -161,6 +162,9 @@ def write(path: Path, changes: dict):
             continue
         table_name, key = KEYS[name]
         table = _table(doc, table_name)
+        if name in ACTIVE[1:] and value == "":
+            table.pop(key, None)              # no model or level chosen: the key is left out, not written empty
+            continue
         if key in table and _same(table[key], value, name in ("llm_binary", "embeddings_model")):
             continue
         table[key] = value
@@ -200,7 +204,7 @@ def apply(live: Config, path: Path) -> list[str]:
     """Reload the file and copy every editable value into the live Config (host, port and data_dir stay as launched). Returns the names that changed."""
     fresh = load_config(path)
     changed = []
-    for name in sorted(EDITABLE | {PROFILES}):
+    for name in sorted(EDITABLE | set(ACTIVE) | {CONNECTIONS}):
         new = getattr(fresh, name)
         if getattr(live, name) != new:
             setattr(live, name, new)

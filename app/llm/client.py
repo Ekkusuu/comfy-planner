@@ -1,7 +1,7 @@
 """One function for every LLM task: `call(task_name, inputs)`.
 
-Loads config/prompts/<task>.md and config/schemas/<task>.json, fills the schema's enums at runtime, asks the active
-profile's model for JSON that fits the schema (llama-server for the built-in Local profile, a provider for the others: see
+Loads config/prompts/<task>.md and config/schemas/<task>.json, fills the schema's enums at runtime, asks the model in use
+for JSON that fits the schema (llama-server for the built-in Local, a connected provider for the others: see
 app/llm/runtime.py), validates it with pydantic, retries once with the error message, and otherwise returns a
 "needs attention" result instead of guessing.
 """
@@ -117,7 +117,7 @@ def needs_attention(error: str) -> dict:
 
 class LlmClient:
     def __init__(self, config: Config, transport: httpx.AsyncBaseTransport | None = None, runtime=None):
-        """`transport` is for the local llama-server; `runtime` (app/llm/runtime.py) serves every other profile."""
+        """`transport` is for the local llama-server; `runtime` (app/llm/runtime.py) serves every other provider."""
         self.config = config
         self._http = httpx.AsyncClient(base_url=config.llm_url, timeout=600, transport=transport)
         self._runtime, self._owns_runtime = runtime, False
@@ -166,7 +166,7 @@ class LlmClient:
             log.info("%s attempt %d took %.1fs", task, attempt, time.monotonic() - started)
             try:
                 if finish == "length":
-                    raise ValueError("the reply was cut off (max_tokens reached)")
+                    raise ValueError("the reply was cut off before it was finished")
                 result = model.model_validate(json.loads(_strip_fence(reply))).model_dump()
                 self._record(task, attempt, started, finish, messages[-1]["content"], reply, "accepted")
                 return result
@@ -200,12 +200,11 @@ class LlmClient:
 
     async def _chat(self, task: str, messages: list[dict], schema: dict) -> tuple[str, str]:
         c = self.config
-        profile = c.active_profile
-        if not profile.is_local:
-            reply = await self.runtime.backend(profile).complete(
-                ChatRequest(task, messages, schema, profile.model, profile.thinking, profile.temperature, profile.max_tokens))
+        active = c.active
+        if not active.is_local:
+            reply = await self.runtime.backend(active.connection, active.model).complete(ChatRequest(task, messages, schema, active.model, active.thinking))
             return reply.text, reply.finish
-        body = {"model": "local", "messages": messages, "temperature": c.llm_temperature, "max_tokens": c.llm_max_tokens,
+        body = {"model": "local", "messages": messages,
                 "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": schema}},
                 "chat_template_kwargs": {"enable_thinking": c.llm_enable_thinking}}
         resp = await self._http.post("/v1/chat/completions", json=body)

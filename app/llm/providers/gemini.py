@@ -11,7 +11,7 @@ import uuid
 
 from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
-from app.llm.profiles import Profile
+from app.llm.connections import Connection
 from app.llm.providers import thinking
 from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, split_system, with_instruction
 from app.version import __version__
@@ -42,10 +42,10 @@ def user_agent(model: str) -> str:
 
 
 class GeminiBackend:
-    def __init__(self, profile: Profile, http: GuardedHttp, auth, adaptation: Adaptation, logins=None):
-        self.profile, self.http, self.auth, self.adapt, self.logins = profile, http, auth, adaptation, logins
-        self.spec = profile.spec
-        self.code_assist = profile.provider == "gemini-login"
+    def __init__(self, connection: Connection, http: GuardedHttp, auth, adaptation: Adaptation, logins=None):
+        self.conn, self.http, self.auth, self.adapt, self.logins = connection, http, auth, adaptation, logins
+        self.spec = connection.spec
+        self.code_assist = connection.provider == "gemini-login"
 
     def inner(self, req: ChatRequest) -> dict:
         mode = self.adapt.json_mode(self.spec.json)
@@ -53,11 +53,7 @@ class GeminiBackend:
         gen: dict = {"responseMimeType": "application/json"}
         if mode == "native":
             gen["responseSchema"] = openapi_schema(req.schema)
-        if req.temperature is not None and "temperature" not in self.adapt.dropped:
-            gen["temperature"] = req.temperature
-        if req.max_tokens is not None and "max_tokens" not in self.adapt.dropped:
-            gen["maxOutputTokens"] = req.max_tokens
-        config = None if "reasoning" in self.adapt.dropped else thinking.gemini_thinking(req.model, req.thinking, self.profile.provider)
+        config = None if "reasoning" in self.adapt.dropped else thinking.gemini_thinking(req.model, req.thinking)
         if config:
             gen["thinkingConfig"] = config
         return {"contents": [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in rest],
@@ -67,20 +63,20 @@ class GeminiBackend:
         model = req.model.removeprefix("models/")
         if self.code_assist:
             creds = await self.auth.credentials()
-            project = creds.project_id or (await self.logins.ensure_project(self.profile.provider)).project_id
+            project = creds.project_id or (await self.logins.ensure_project(self.conn.provider)).project_id
             url = f"{self.spec.base_url}/v1internal:generateContent"
             body = {"project": project, "model": model, "user_prompt_id": uuid.uuid4().hex, "request": inner}
             headers = {"Authorization": f"Bearer {creds.access}", "User-Agent": user_agent(model), "x-activity-request-id": uuid.uuid4().hex}
         else:
             url = f"{self.spec.base_url}/models/{model}:generateContent"
             body, headers = inner, await self.auth.headers()
-        return await self.http.send("POST", url, hosts=self.profile.allowed_hosts, label=self.profile.name, headers=headers, json=body)
+        return await self.http.send("POST", url, hosts=self.conn.allowed_hosts, label=self.conn.label, headers=headers, json=body)
 
     async def complete(self, req: ChatRequest) -> ChatReply:
         if not req.model:
-            raise LlmError("config", f"{self.profile.name}: choose a model in this profile.")
+            raise LlmError("config", f"{self.conn.label}: no model is chosen.")
         if not MODEL_OK.match(req.model.removeprefix("models/")):
-            raise LlmError("config", f"{self.profile.name}: '{req.model[:40]}' is not a valid model name.")
+            raise LlmError("config", f"{self.conn.label}: '{req.model[:40]}' is not a valid model name.")
         resp = None
         for _ in range(5):
             inner = self.inner(req)
@@ -92,7 +88,7 @@ class GeminiBackend:
             if resp.status_code == 400 and self._adapt(resp.text, inner):
                 continue
             break
-        raise http_error(self.profile.name, resp.status_code, resp.text, resp.headers, signed_in=self.code_assist)
+        raise http_error(self.conn.label, resp.status_code, resp.text, resp.headers, signed_in=self.code_assist)
 
     def _adapt(self, text: str, inner: dict) -> bool:
         low = text.lower()
@@ -102,9 +98,6 @@ class GeminiBackend:
         if any(w in low for w in ("thinking", "thought")) and "thinkingConfig" in gen and "reasoning" not in self.adapt.dropped:
             self.adapt.dropped.add("reasoning")
             return True
-        if "temperature" in low and "temperature" in gen:
-            self.adapt.dropped.add("temperature")
-            return True
         return False
 
     def parse(self, resp) -> ChatReply:
@@ -112,26 +105,29 @@ class GeminiBackend:
             data = resp.json()
             data = data.get("response", data)
         except (ValueError, AttributeError):
-            raise LlmError("server", f"{self.profile.name} sent an answer the app can't read.") from None
+            raise LlmError("server", f"{self.conn.label} sent an answer the app can't read.") from None
         if (data.get("promptFeedback") or {}).get("blockReason"):
-            raise LlmError("refused", f"{self.profile.name} declined to answer this request ({data['promptFeedback']['blockReason']}).")
+            raise LlmError("refused", f"{self.conn.label} declined to answer this request ({data['promptFeedback']['blockReason']}).")
         candidates = data.get("candidates") or []
         if not candidates:
-            raise LlmError("refused", f"{self.profile.name} sent no answer for this request.")
+            raise LlmError("refused", f"{self.conn.label} sent no answer for this request.")
         cand = candidates[0]
         reason = cand.get("finishReason") or ""
         if reason in REFUSED:
-            raise LlmError("refused", f"{self.profile.name} declined to answer this request ({reason}).")
+            raise LlmError("refused", f"{self.conn.label} declined to answer this request ({reason}).")
         parts = (cand.get("content") or {}).get("parts") or []
         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
         return ChatReply(text, "length" if reason == "MAX_TOKENS" else "stop")
 
 
 def model_ids(data: dict) -> list[dict]:
-    """The models of Google's list that can generate text: [{"id", "name"}]."""
+    """The models of Google's list that can generate text: [{"id", "name", "reasoning"}] (`reasoning` is the list's own `thinking` flag, when it has one)."""
     out = []
     for row in (data.get("models") if isinstance(data, dict) else None) or []:
         name = row.get("name", "") if isinstance(row, dict) else ""
         if name.startswith("models/") and "generateContent" in (row.get("supportedGenerationMethods") or ["generateContent"]):
-            out.append({"id": name.removeprefix("models/"), "name": row.get("displayName") or name.removeprefix("models/")})
+            model = {"id": name.removeprefix("models/"), "name": row.get("displayName") or name.removeprefix("models/")}
+            if isinstance(row.get("thinking"), bool):
+                model["reasoning"] = row["thinking"]
+            out.append(model)
     return sorted(out, key=lambda m: m["id"])

@@ -7,7 +7,7 @@
   model    the model name is unknown to the provider (or not available to this account)
   network  the provider could not be reached
   server   the provider failed (HTTP 5xx) or sent something unreadable
-  config   the profile is set up wrong (no key, no model, address not allowed)
+  config   the connection is set up wrong (no key, no model, address not allowed)
 """
 from app.llm.secrets import redact
 

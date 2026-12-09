@@ -158,7 +158,7 @@ class Dpapi:
 
 
 class SecretStore:
-    """Encrypted files in one folder, one per name ("key-<profile>", "login-<provider>"). Holds a JSON object each.
+    """Encrypted files in one folder, one per name ("key-<provider>", "login-<sign-in>"). Holds a JSON object each.
     `protector` is DPAPI; tests pass a stand-in with protect/unprotect."""
 
     def __init__(self, folder: Path, protector=None):

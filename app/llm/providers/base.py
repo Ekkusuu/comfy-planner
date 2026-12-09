@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 from app.llm.errors import LlmError
-from app.llm.profiles import Profile
+from app.llm.connections import Connection
 from app.llm.secrets import SecretError, user_env
 
 
@@ -15,9 +15,7 @@ class ChatRequest:
     messages: list[dict]
     schema: dict
     model: str
-    thinking: str = "off"
-    temperature: float | None = None
-    max_tokens: int | None = None
+    thinking: str = ""          # a level in the provider's own words; "" sends nothing, so the provider's default applies
 
 
 @dataclass
@@ -55,13 +53,12 @@ def strip_thinking(text: str) -> str:
 
 
 class Adaptation:
-    """What one profile+model has taught us about its provider: how far down the JSON ladder it is, and which optional
-    request fields it rejected. Kept in memory for the life of the app."""
+    """What one connection+model has taught us about its provider: how far down the JSON ladder it is, and whether it rejected the
+    reasoning field. Kept in memory for the life of the app."""
 
     def __init__(self):
         self.level = 0
         self.dropped: set[str] = set()
-        self.token_field: str | None = None
 
     def json_mode(self, levels: tuple) -> str:
         return levels[min(self.level, len(levels) - 1)]
@@ -74,32 +71,36 @@ class Adaptation:
 
 
 class KeyAuth:
-    """An API key: the one stored encrypted for the profile, else the one in its environment variable."""
+    """An API key: `key` when one was just typed and is being checked, else the one stored encrypted for the connection, else the one in
+    its environment variable."""
 
-    def __init__(self, profile: Profile, store):
-        self.profile, self.store = profile, store
+    def __init__(self, connection: Connection, store, key: str | None = None):
+        self.connection, self.store, self._given = connection, store, key
 
     def key(self) -> str | None:
+        if self._given:
+            return self._given
+        c = self.connection
+        if c.method == "env":
+            if not c.env or "CIVITAI" in c.env.upper():     # the Civitai token never goes to an LLM provider (also checked when connecting)
+                return None
+            return user_env(c.env)
         try:
-            saved = self.store.load(self.profile.secret_name)
+            saved = self.store.load(c.secret_name)
         except SecretError as e:
-            raise LlmError("config", f"{self.profile.name}: {e} Enter the key again in Settings.") from None
-        if saved and saved.get("api_key"):
-            return saved["api_key"]
-        env = self.profile.api_key_env
-        if not env or "CIVITAI" in env.upper():     # the Civitai token never goes to an LLM provider (also checked when saving)
-            return None
-        return user_env(env)
+            raise LlmError("config", f"{c.label}: {e} Connect it again in Settings.") from None
+        return saved.get("api_key") if saved else None
 
     async def headers(self) -> dict:
         key = self.key()
-        if not key and self.profile.provider == "custom":
+        c = self.connection
+        if not key and c.vendor == "custom":
             return {}               # a server on this PC may need no key
         if not key:
-            where = f"the environment variable {self.profile.api_key_env}" if self.profile.api_key_env else "Settings"
-            raise LlmError("login", f"No API key for {self.profile.name}. Enter one in Settings, or set {where}." if not self.profile.api_key_env
-                           else f"{self.profile.name}: {where} is empty or not set (it is read from the Windows user environment).")
-        if self.profile.spec.key_header == "x-goog-api-key":
+            if c.method == "env":
+                raise LlmError("login", f"{c.label}: the environment variable {c.env} is empty or not set (it is read from the Windows user environment).")
+            raise LlmError("login", f"No API key for {c.label}. Connect it in Settings.")
+        if c.spec.key_header == "x-goog-api-key":
             return {"x-goog-api-key": key}
         return {"Authorization": f"Bearer {key}"}
 

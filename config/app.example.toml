@@ -32,14 +32,12 @@ strip_from_default_negative = []
 [llm]
 binary = "tools/llama.cpp/b11960/llama-server.exe"
 model = "gemma"                # which entry of [llm.models] to use ("gemma" or "qwen")
-active = "local"               # which LLM profile answers: "local" (this llama.cpp setup) or the id of a [[llm.profiles]] entry below
+active = "local"               # which connected provider answers: "local" (this llama.cpp setup) or a provider id from [[llm.connections]] below
 host = "127.0.0.1"
 port = 8090
 ctx_size = 8192
 gpu_layers = 99                # 99 = everything on the GPU
 enable_thinking = false        # sent as chat_template_kwargs; thinking off is faster with constrained JSON
-temperature = 0.2
-max_tokens = 3000
 start_timeout = 180            # seconds to wait for the model to load
 stop_timeout = 15              # seconds to wait after asking it to stop, then it is killed
 keep_loaded_seconds = 120      # seconds the model stays loaded after planning, so the next plan starts at once; 0 = stop it right away.
@@ -51,22 +49,17 @@ extra_args = []                # anything else to pass to llama-server
 gemma = "models/llm/gemma-12b-instruct-q4_0.gguf"
 qwen = "models/llm/qwen-9b-instruct-q6_k.gguf"
 
-# LLM profiles: which model answers. "local" is the built-in profile above (llama.cpp on this PC) and stays the default. The Settings page
-# adds, edits and switches the others; this section is what it writes. A profile holds no secret: an API key is stored encrypted by the
-# app (Windows DPAPI, under data/credentials) or read from the Windows user environment variable named in api_key_env, and a subscription
-# login is stored encrypted too. With a profile other than "local" active, what planning and card drafts send (your requests, workflow
-# notes, model descriptions) goes to that provider, and the local LLM is never started.
+# Hosted language models: which providers are connected. "local" is the built-in llama.cpp above and is always there. The Settings page
+# connects and disconnects the others and chooses the model in use (active, active_model and active_thinking under [llm], which it adds when a
+# hosted model is chosen); this section is what it writes.
+# A connection holds no secret: an API key is stored encrypted by the app (Windows DPAPI, under data/credentials) or read from the Windows
+# user environment variable named in env, and a sign-in is stored encrypted too. With a provider other than "local" active, what planning
+# and card drafts send (your requests, workflow notes, model descriptions) goes to that provider, and the local LLM is never started.
 #
-# [[llm.profiles]]
-# id = "my-profile"           # lowercase letters, digits and dashes
-# name = "OpenCode Go"        # shown in the app, in logs and in the "built with" fields
-# provider = "opencode-go"    # opencode-go | opencode-zen | deepseek | openrouter | openai | gemini | custom (API key),
-#                             # chatgpt | chatgpt-codex | gemini-login (subscription login)
-# model = "kimi-k2"
-# thinking = "off"            # off | low | medium | high (a level the model can't do is replaced by the nearest one it can)
-# temperature = 0.2           # optional; leave out to use the provider's own
-# max_tokens = 3000           # optional; leave out for no limit (the ChatGPT logins never send one)
-# api_key_env = "OPENCODE_API_KEY"   # optional: the user environment variable that holds the key
+# [[llm.connections]]
+# vendor = "openai"           # openai | google | opencode-go | opencode-zen | deepseek | openrouter | custom
+# method = "key"              # key (stored encrypted) | env (read from the variable named in env) | login (a browser sign-in)
+# env = "OPENAI_API_KEY"      # method env only
 # base_url = "https://example.com/v1"   # custom only: any server that speaks the OpenAI chat format (https, or http on this PC)
 
 [cards]

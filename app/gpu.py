@@ -19,7 +19,7 @@ class GpuLease:
     worker calls `free_for_images`, which stops a kept server first. A kept server is also stopped when nothing takes it
     again within that many seconds. All stops of a kept server happen under the lock, so a new session never meets a half-stopped one.
 
-    With a profile other than Local active (an API key or a subscription login) the model runs elsewhere: the session only takes the lock,
+    With a provider other than Local in use (an API key or a sign-in) the model runs elsewhere: the session only takes the lock,
     so plans and card builds still go one at a time, but it neither pauses the queue, nor unloads ComfyUI, nor starts llama-server."""
 
     def __init__(self, worker, comfy, server, config=None):
@@ -28,7 +28,7 @@ class GpuLease:
         self._kept_until: float | None = None    # loop time when a kept-loaded server is stopped; None = none is kept
         self._watcher: asyncio.Task | None = None
         self._stop_on_leave = False      # set by a holder whose LLM server failed: that server must not be kept
-        self._remote = False             # the holder uses a remote profile: it took neither the queue nor the GPU
+        self._remote = False             # the holder uses a remote provider: it took neither the queue nor the GPU
 
     @property
     def active(self) -> bool:
@@ -40,9 +40,9 @@ class GpuLease:
 
     @property
     def remote(self) -> bool:
-        """True when the active profile is not the local llama-server."""
-        profile = getattr(self.config, "active_profile", None)      # a stand-in config without profiles means local
-        return profile is not None and not profile.is_local
+        """True when the model in use is not the local llama-server."""
+        active = getattr(self.config, "active", None)      # a stand-in config without connections means local
+        return active is not None and not active.is_local
 
     @property
     def kept(self) -> bool:
@@ -66,7 +66,7 @@ class GpuLease:
             try:
                 if self._kept_until is not None:        # a local server kept loaded from before the switch: give its VRAM back
                     self._kept_until = None
-                    await self._stop_kept("the LLM profile changed")
+                    await self._stop_kept("the language model changed")
             except BaseException:
                 self._remote = False
                 self._lock.release()

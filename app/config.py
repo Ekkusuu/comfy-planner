@@ -4,7 +4,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.llm import profiles as llm_profiles
+from app.llm.connections import Active, load_all as load_connections
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config" / "app.toml"
@@ -94,16 +94,16 @@ class Config:
     llm_ctx_size: int = 8192
     llm_gpu_layers: int = 99
     llm_enable_thinking: bool = False
-    llm_temperature: float = 0.2
-    llm_max_tokens: int = 3000
     llm_start_timeout: float = 180.0
     llm_stop_timeout: float = 15.0
     llm_keep_loaded_seconds: float = 120.0         # how long the LLM stays loaded after planning, in case another plan follows (0 = stop at once)
     llm_extra_args: list[str] = field(default_factory=list)
     allow_draft_cards: bool = False                # the planner may use cards you haven't approved
-    # LLM profiles (see [llm] active and [[llm.profiles]] in app.toml): the built-in "local" profile is the llama.cpp setup above
-    llm_active: str = "local"                      # id of the profile that answers
-    llm_profiles: list = field(default_factory=list)       # the other profiles (app.llm.profiles.Profile); never hold a secret
+    # Hosted language models (see [llm] active and [[llm.connections]] in app.toml): the built-in Local is the llama.cpp setup above
+    llm_active: str = "local"                      # the connected provider that answers: "local" or a vendor id
+    llm_active_model: str = ""                     # its model (Local's is `llm_model`) ...
+    llm_active_thinking: str = ""                  # ... and thinking level, in the provider's own words; "" = its default
+    llm_connections: list = field(default_factory=list)    # the connected providers (app.llm.connections.Connection); never hold a secret
     # search by meaning (see [embeddings] in app.toml). A small model on the CPU, never on the GPU.
     embeddings_enabled: bool = True                # off: keyword search (BM25) only, exactly as before
     embeddings_model: Path = ROOT / "models" / "embeddings" / "embeddinggemma-300m" / "embeddinggemma-300M-Q8_0.gguf"
@@ -148,21 +148,22 @@ class Config:
     def llm_url(self) -> str:
         return f"http://{self.llm_host}:{self.llm_port}"
 
-    @property
-    def profiles(self) -> list:
-        """Every profile: the built-in local one first, then the ones from app.toml."""
-        return [llm_profiles.local_profile(self), *self.llm_profiles]
+    def connection(self, vendor: str):
+        """The connection of a provider, or None when it is not connected."""
+        return next((c for c in self.llm_connections if c.vendor == vendor), None)
 
     @property
-    def active_profile(self):
-        """The profile that answers now (the local one if the chosen id no longer exists)."""
-        return next((p for p in self.profiles if p.id == self.llm_active), self.profiles[0])
+    def active(self) -> Active:
+        """What answers now: the connected provider, its model and thinking level; Local (with `llm_model`) when the chosen provider is not connected."""
+        conn = self.connection(self.llm_active)
+        if conn is None or not self.llm_active_model:
+            return Active(None, self.llm_model)
+        return Active(conn, self.llm_active_model, self.llm_active_thinking)
 
     @property
     def llm_label(self) -> str:
-        """What logs and 'built with' fields name: the local model's name as before, or 'Profile name · model'."""
-        p = self.active_profile
-        return self.llm_model if p.is_local else p.label
+        """What logs and 'built with' fields name: the local model's name as before, or 'Provider · model'."""
+        return self.active.label
 
     @property
     def llm_model_path(self) -> Path:
@@ -229,15 +230,15 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     cfg.llm_ctx_size = llm.get("ctx_size", cfg.llm_ctx_size)
     cfg.llm_gpu_layers = llm.get("gpu_layers", cfg.llm_gpu_layers)
     cfg.llm_enable_thinking = llm.get("enable_thinking", cfg.llm_enable_thinking)
-    cfg.llm_temperature = llm.get("temperature", cfg.llm_temperature)
-    cfg.llm_max_tokens = llm.get("max_tokens", cfg.llm_max_tokens)
     cfg.llm_start_timeout = llm.get("start_timeout", cfg.llm_start_timeout)
     cfg.llm_stop_timeout = llm.get("stop_timeout", cfg.llm_stop_timeout)
     cfg.llm_keep_loaded_seconds = llm.get("keep_loaded_seconds", cfg.llm_keep_loaded_seconds)
     cfg.llm_extra_args = list(llm.get("extra_args", []))
     cfg.allow_draft_cards = cards.get("allow_draft_cards", cfg.allow_draft_cards)
     cfg.llm_active = str(llm.get("active", cfg.llm_active)).strip() or "local"
-    cfg.llm_profiles, problems = llm_profiles.load_all(llm.get("profiles", []))      # a broken entry is skipped, the rest keep working
+    cfg.llm_active_model = str(llm.get("active_model", cfg.llm_active_model)).strip()
+    cfg.llm_active_thinking = str(llm.get("active_thinking", cfg.llm_active_thinking)).strip()
+    cfg.llm_connections, problems = load_connections(llm.get("connections", []))      # a broken entry is skipped, the rest keep working; old keys are ignored
     for problem in problems:
         logging.getLogger("app").warning("app.toml: %s", problem)
     emb = raw.get("embeddings", {})
