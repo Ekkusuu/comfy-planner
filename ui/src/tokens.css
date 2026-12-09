@@ -23,6 +23,7 @@
   --mint-line: rgba(110, 231, 183, 0.38);
   --mint-wash: rgba(110, 231, 183, 0.16); /* hover on mint-dim */
   --mint-pulse: rgba(110, 231, 183, 0.45);
+  --mint-select: rgba(110, 231, 183, 0.32); /* selected text: the words keep their own colour */
   --amber: #f5b451;
   --amber-dim: rgba(245, 180, 81, 0.1);
   --amber-line: rgba(245, 180, 81, 0.32);
