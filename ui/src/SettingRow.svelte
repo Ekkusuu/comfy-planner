@@ -23,9 +23,9 @@
   .lab :global(.wrap) { margin-left: 6px; }
   .lab label { color: var(--text-soft); }
   .ctl { min-width: 0; display: grid; gap: 6px; justify-items: start; align-content: start; }
-  .ctl > :global(input.field), .ctl > :global(textarea), .ctl > :global(.tag-input) { width: 100%; }
+  .ctl > :global(input.field:not(.num)), .ctl > :global(textarea), .ctl > :global(.tag-input) { width: 100%; }
   .ctl > :global(.switch) { margin: 6px 0; }
-  .row.changed::before { content: ''; position: absolute; left: 6px; top: 24px; width: 4px; height: 4px; border-radius: 50%; background: var(--mint); }
+  .row.changed::before { content: ''; position: absolute; left: 5px; top: 23px; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--mint); }
   .hint, .err { font-size: var(--fs-sm); line-height: 1.45; max-width: 60ch; }
   .hint { color: var(--muted); }
   .err { color: var(--red); }

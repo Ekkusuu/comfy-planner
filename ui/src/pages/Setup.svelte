@@ -187,7 +187,7 @@
   }
 </script>
 
-<main class="page" style="max-width:860px">
+<main class="page narrow">
   <div class="head">
     <h1>Set up Comfy Planner</h1>
     <span class="spacer"></span>
@@ -273,7 +273,7 @@
           <div class="acts">
             {#if overall}<span class="muted mono">{size(overall.done)} of {size(overall.total)} · {overall.pct}%</span>{/if}
             <span class="spacer"></span>
-            <button class="btn" onclick={cancel}>Cancel</button>
+            <button class="btn" onclick={cancel}>Stop</button>
           </div>
         {:else if !partsOk}
           {#if confirming}

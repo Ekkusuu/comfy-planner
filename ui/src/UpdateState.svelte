@@ -80,7 +80,7 @@
           <button class="btn sm" class:primary={mint} onclick={() => install(true)} aria-disabled={sending}>Update when the queue is idle</button>
           <button class="btn sm" onclick={cancel} aria-disabled={sending}>Cancel</button>
         {:else if state === 'downloading' || state === 'waiting'}
-          <button class="btn sm" onclick={cancel} aria-disabled={sending}>Cancel</button>
+          <button class="btn sm" onclick={cancel} aria-disabled={sending}>Stop</button>
         {:else}
           {#if u?.can_update}
             <button class="btn sm" class:primary={mint} onclick={() => install()} aria-disabled={sending}>

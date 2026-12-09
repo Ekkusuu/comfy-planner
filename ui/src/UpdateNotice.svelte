@@ -18,7 +18,7 @@
   const state = $derived(live.update?.state ?? 'idle')
   const shown = $derived(route.name !== 'settings' && (state !== 'idle' || !!live.offer))
 
-  /** Put away the offer, or a failure. A running update has no ×: it has Cancel. */
+  /** Put away the offer, or a failure. A running update has no ×: it has Stop. */
   function dismiss() {
     if (state === 'failed') changeUpdate(api.cancelUpdate()).catch(toastError)
     else try { localStorage.setItem('dismissedUpdate', live.offer.latest) } catch {}

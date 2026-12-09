@@ -80,7 +80,7 @@
   ]
 </script>
 
-<main class="page guide">
+<main class="page narrow guide">
   <div class="head"><h1>How it works</h1></div>
 
   <p class="lede">Comfy Planner turns what you want to see into ComfyUI images. A local LLM does the planning, ComfyUI does the drawing, and you can change anything in between.</p>
@@ -88,7 +88,7 @@
   <ol class="flow" aria-label="The four steps">
     {#each steps as s}
       <li class="step">
-        <div class="mk"><span class="num">{s.n}</span><span class="line"></span></div>
+        <div class="mk"><span class="step-num">{s.n}</span><span class="line"></span></div>
         <div class="body">
           <h2><Icon name={s.icon} />{s.name}</h2>
           <p class="lead">{s.lead}</p>
@@ -104,7 +104,7 @@
     <div class="topics">
       {#each topics as t}
         <details class="fold">
-          <summary>{t.title}</summary>
+          <summary class="disclose">{t.title}</summary>
           <div class="topic">
             {#each t.text as paragraph}<p>{paragraph}</p>{/each}
             <p class="eg"><span>Example</span><span class="mono">{t.example}</span></p>
@@ -127,23 +127,21 @@
 </main>
 
 <style>
-  .guide { max-width: 1000px; gap: 36px; }
-  .lede { font-size: var(--fs-lg); line-height: 1.6; color: var(--text-soft); max-width: 62ch; margin-top: -14px; }
+  .lede { font-size: var(--fs-lg); line-height: 1.6; color: var(--text-soft); max-width: 62ch; margin-top: -12px; }
   h2 { font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.005em; color: var(--text); }
   p { color: var(--muted); font-size: var(--fs-md); line-height: 1.6; max-width: 66ch; }
 
   .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .step { display: grid; gap: 12px; align-content: start; grid-template-rows: auto 1fr; }
   .mk { display: flex; align-items: center; gap: 10px; }
-  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--raised); border: 1px solid var(--line2); color: var(--text-soft); display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 600; flex: none; }
-  .line { display: none; flex: 1; height: 1px; background: var(--line2); }
+  .line { flex: 1; height: 1px; background: var(--line2); }
   .body { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-2xl); padding: 16px 18px 14px; display: grid; gap: 8px; align-content: start; }
   .body h2 { display: flex; align-items: center; gap: 8px; }
   .body h2 :global(svg.i) { color: var(--muted); }
   .lead { color: var(--text); font-size: var(--fs-md); }
   .body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
   .body li { position: relative; padding-left: 14px; }
-  .body li::before { content: ''; position: absolute; left: 1px; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+  .body li::before { content: ''; position: absolute; left: 0; top: 7px; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--faint); }
   .go { position: relative; margin-top: 4px; width: fit-content; color: var(--text-soft); font-size: var(--fs-sm); border-bottom: 1px solid var(--line2); transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
   .go:hover { color: var(--text); border-color: var(--text-soft); }
   .go::after { content: ''; position: absolute; inset: -3px 0; } /* a 24px target */
@@ -151,8 +149,8 @@
   /* one hairline list, like the words under it */
   .topics { border-bottom: 1px solid var(--line); }
   .topics .fold { padding-top: 0; }
-  .topics summary { height: 44px; gap: 8px; font-size: var(--fs-md); font-weight: 500; color: var(--text); }
-  .topic { display: grid; gap: 10px; padding: 0 0 16px 18px; }
+  .topics summary { min-height: 44px; width: 100%; font-size: var(--fs-md); font-weight: 500; color: var(--text); } /* an accordion row: the same chevron, the row's own words */
+  .topic { display: grid; gap: 10px; padding: 0 0 16px 20px; }
   .eg { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; justify-self: start; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); font-size: var(--fs-sm); }
   .eg .mono { color: var(--text-soft); user-select: text; overflow-wrap: anywhere; }
 
@@ -165,11 +163,5 @@
   .i-hint { display: inline-grid; vertical-align: -3px; color: var(--faint); }
 
   @media (min-width: 1000px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (min-width: 1360px) {
-    .guide { max-width: 1180px; }
-    .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .line { display: block; }
-    .step:last-child .line { display: none; }
-  }
   @media (max-width: 600px) { .terms > div { grid-template-columns: 1fr; gap: 2px; } }
 </style>

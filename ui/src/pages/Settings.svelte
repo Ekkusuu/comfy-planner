@@ -4,6 +4,7 @@
   import { copyText } from '../clipboard.js'
   import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
   import Icon from '../Icon.svelte'
+  import ComfyStatus from '../ComfyStatus.svelte'
   import SettingRow from '../SettingRow.svelte'
   import SaveBar from '../SaveBar.svelte'
   import TagInput from '../TagInput.svelte'
@@ -179,8 +180,8 @@
   <button class="btn" onclick={openModels} disabled={opening}><Icon name={opening ? 'loader' : 'folder'} />Open models folder</button>
 {/snippet}
 
-<main class="page settings">
-  <div class="head"><h1>Settings</h1></div>
+<main class="page narrow settings">
+  <div class="head"><h1>Settings</h1><span class="spacer"></span><ComfyStatus /></div>
 
   {#if !d}
     {#if !live.offline}<div class="skeleton" aria-hidden="true"></div>{/if}
@@ -214,14 +215,14 @@
       <div class="gh"><h2 tabindex="-1">Jobs</h2><p>Limits and defaults for new jobs.</p></div>
       <div class="card">
         <SettingRow label="Images per job, at most" id="s-max" changed={isNew('max_images_per_job')} error={err('max_images_per_job')}>
-          <input class="field num" id="s-max" type="number" min="1" max="100" step="1" bind:value={d.max_images_per_job} style="width:110px" />
+          <input class="field num" id="s-max" type="number" min="1" max="100" step="1" bind:value={d.max_images_per_job} />
         </SettingRow>
         <SettingRow label="Images per request, at most" id="s-req" changed={isNew('max_images_per_request')} error={err('max_images_per_request')}
           hint="One request on Plan, however it is split.">
-          <input class="field num" id="s-req" type="number" min="1" max="2000" step="1" bind:value={d.max_images_per_request} style="width:110px" />
+          <input class="field num" id="s-req" type="number" min="1" max="2000" step="1" bind:value={d.max_images_per_request} />
         </SettingRow>
         <SettingRow label="LoRAs per job, at most" id="s-loras" changed={isNew('max_loras')} error={err('max_loras')}>
-          <input class="field num" id="s-loras" type="number" min="0" max="10" step="1" bind:value={d.max_loras} style="width:110px" />
+          <input class="field num" id="s-loras" type="number" min="0" max="10" step="1" bind:value={d.max_loras} />
         </SettingRow>
         <SettingRow label="Hires pass on by default" id="s-hires" changed={isNew('hires_default')} error={err('hires_default')}
           hint="A second, larger pass: more detail, slower.">
@@ -260,13 +261,13 @@
         <SettingRow label="Context size" id="s-ctx" changed={isNew('llm_ctx_size')} error={err('llm_ctx_size')}
           hint="Tokens, roughly ¾ of a word each."
           tip="How much text the model can hold in mind at once. Larger fits more of your library into one plan but uses more video memory.">
-          <input class="field num" id="s-ctx" type="number" min="512" step="512" bind:value={d.llm_ctx_size} style="width:130px" />
+          <input class="field num" id="s-ctx" type="number" min="512" step="512" bind:value={d.llm_ctx_size} />
         </SettingRow>
       </div>
 
       {#if !noModel}
         <div>
-          <button class="more" aria-expanded={addModel} onclick={() => (addModel = !addModel)}>Add another model<Icon name="chevron" /></button>
+          <button class="disclose" aria-expanded={addModel} onclick={() => (addModel = !addModel)}><Icon name="chevright" />Add another model</button>
           <div class="details" class:open={addModel}>
             <div>
               <div class="setup quiet">
@@ -278,7 +279,7 @@
         </div>
       {/if}
 
-      <button class="more" aria-expanded={advanced} onclick={() => (advanced = !advanced)}>Advanced model settings<Icon name="chevron" /></button>
+      <button class="disclose" aria-expanded={advanced} onclick={() => (advanced = !advanced)}><Icon name="chevright" />Advanced model settings</button>
       <div class="details" class:open={advanced}>
         <div>
           <div class="card inset">
@@ -297,7 +298,7 @@
             </SettingRow>
             <SettingRow label="Layers on the GPU" id="s-gpu" changed={isNew('llm_gpu_layers')} error={err('llm_gpu_layers')}
               hint="Model layers on the graphics card. 99 means all of them, which is fastest.">
-              <input class="field num" id="s-gpu" type="number" min="0" max="999" step="1" bind:value={d.llm_gpu_layers} style="width:110px" />
+              <input class="field num" id="s-gpu" type="number" min="0" max="999" step="1" bind:value={d.llm_gpu_layers} />
             </SettingRow>
             <SettingRow label="Let the model think first" id="s-think" changed={isNew('llm_enable_thinking')} error={err('llm_enable_thinking')}
               hint="Slower. Planning is faster and more reliable with it off.">
@@ -305,23 +306,23 @@
             </SettingRow>
             <SettingRow label="Temperature" id="s-temp" changed={isNew('llm_temperature')} error={err('llm_temperature')}
               hint="From 0 to 2. Low is steady and repeatable, high is more varied.">
-              <input class="field num" id="s-temp" type="number" min="0" max="2" step="0.05" bind:value={d.llm_temperature} style="width:110px" />
+              <input class="field num" id="s-temp" type="number" min="0" max="2" step="0.05" bind:value={d.llm_temperature} />
             </SettingRow>
             <SettingRow label="Longest reply" id="s-tokens" changed={isNew('llm_max_tokens')} error={err('llm_max_tokens')}
               hint="Tokens. Raise it if plans come back cut off.">
-              <input class="field num" id="s-tokens" type="number" min="64" step="100" bind:value={d.llm_max_tokens} style="width:130px" />
+              <input class="field num" id="s-tokens" type="number" min="64" step="100" bind:value={d.llm_max_tokens} />
             </SettingRow>
             <SettingRow label="Wait for it to start" id="s-start" changed={isNew('llm_start_timeout')} error={err('llm_start_timeout')}
               hint="Seconds. Big models on a slow disk need longer.">
-              <input class="field num" id="s-start" type="number" min="10" step="10" bind:value={d.llm_start_timeout} style="width:110px" />
+              <input class="field num" id="s-start" type="number" min="10" step="10" bind:value={d.llm_start_timeout} />
             </SettingRow>
             <SettingRow label="Wait for it to stop" id="s-stop" changed={isNew('llm_stop_timeout')} error={err('llm_stop_timeout')}
               hint="Seconds before it is closed by force.">
-              <input class="field num" id="s-stop" type="number" min="1" step="1" bind:value={d.llm_stop_timeout} style="width:110px" />
+              <input class="field num" id="s-stop" type="number" min="1" step="1" bind:value={d.llm_stop_timeout} />
             </SettingRow>
             <SettingRow label="Keep it loaded" id="s-keep" changed={isNew('llm_keep_loaded_seconds')} error={err('llm_keep_loaded_seconds')}
               hint="Seconds after planning. 0 closes it at once; a waiting image always closes it first.">
-              <input class="field num" id="s-keep" type="number" min="0" step="30" bind:value={d.llm_keep_loaded_seconds} style="width:110px" />
+              <input class="field num" id="s-keep" type="number" min="0" step="30" bind:value={d.llm_keep_loaded_seconds} />
             </SettingRow>
             <SettingRow label="Extra options" id="s-extra" changed={isNew('llm_extra_args')} error={err('llm_extra_args')}
               hint="Passed to llama-server, one item per tag, like --flash-attn.">
@@ -373,11 +374,11 @@
         </SettingRow>
         <SettingRow label="Lists per prompt" id="s-wcl" changed={isNew('wildcards_ideas_per_prompt')} error={err('wildcards_ideas_per_prompt')}
           hint="How many lists feed one prompt. 0 offers none.">
-          <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} style="width:110px" />
+          <input class="field num" id="s-wcl" type="number" min="0" max="10" step="1" bind:value={d.wildcards_ideas_per_prompt} />
         </SettingRow>
         <SettingRow label="Ideas per list" id="s-wce" changed={isNew('wildcards_entries_per_list')} error={err('wildcards_entries_per_list')}
           hint="Drawn anew for every prompt. Large jobs get fewer.">
-          <input class="field num" id="s-wce" type="number" min="1" max="30" step="1" bind:value={d.wildcards_entries_per_list} style="width:110px" />
+          <input class="field num" id="s-wce" type="number" min="1" max="30" step="1" bind:value={d.wildcards_entries_per_list} />
         </SettingRow>
       </div>
     </section>
@@ -391,7 +392,7 @@
         </SettingRow>
         <SettingRow label="JSON config" id="s-mcp-json"
           hint="For agents that read their MCP servers from a settings file.">
-          <button class="more flat" id="s-mcp-json" aria-expanded={showJson} onclick={() => (showJson = !showJson)}>{showJson ? 'Hide' : 'Show'} the JSON config<Icon name="chevron" /></button>
+          <button class="disclose" id="s-mcp-json" aria-expanded={showJson} onclick={() => (showJson = !showJson)}><Icon name="chevright" />{showJson ? 'Hide' : 'Show'} the JSON config</button>
           <div class="details" class:open={showJson}>
             <div>{@render snip('json', mcpJson, 'JSON config')}</div>
           </div>
@@ -450,7 +451,6 @@
 </main>
 
 <style>
-  .page.settings { max-width: 860px; }
   .sheet-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-content: start; min-width: 0; }
   .sheet-col > section { scroll-margin-top: calc(var(--stick-top, 0px) + 60px); }
   .note { color: var(--muted); max-width: 64ch; }
@@ -458,6 +458,7 @@
   .parts button { height: 30px; padding: 0 10px; border-radius: var(--r-md); color: var(--muted); font-size: var(--fs-sm); text-align: left; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
   .parts button:hover, .parts button[aria-current] { background: var(--raised); color: var(--text); }
   @media (min-width: 1200px) {
+    /* the narrow page keeps its 860px column; the section list sits beside it, so the page itself is that much wider */
     .page.settings { max-width: 1072px; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 32px; }
     .page.settings > .head { grid-column: 1 / -1; }
     .parts { grid-column: 2; grid-row: 2; flex-direction: column; flex-wrap: nowrap; align-self: start; top: calc(var(--stick-top, 0px) + 32px); margin: 0; padding: 0; }
@@ -478,8 +479,6 @@
   .banner.setup > :global(svg.i) { margin-top: 2px; }
   .banner.setup .tx { flex: 1 1 320px; }
   .setup.quiet { display: grid; justify-items: start; gap: 12px; padding: 4px 16px 16px; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
-  .more { width: fit-content; }
-  .more.flat { height: 32px; }
   .details { width: 100%; }
   .code { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 4px 4px 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
   .code pre { flex: 1; min-width: 0; margin: 0; padding: 4px 0; line-height: 20px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }

@@ -15,8 +15,8 @@
     {:else}
       <span class="dot off"></span>ComfyUI offline
       {#if start}
-        <button class="btn sm" onclick={startComfy} disabled={ui.starting}>
-          {#if ui.starting}<span class="spin" style="display:grid"><Icon name="loader" /></span>Starting{:else}Start ComfyUI{/if}
+        <button class="btn" onclick={startComfy} disabled={ui.starting}>
+          {#if ui.starting}<span class="spin" style="display:grid"><Icon name="loader" /></span>Starting{:else}<Icon name="play" />Start ComfyUI{/if}
         </button>
       {/if}
     {/if}
