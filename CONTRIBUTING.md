@@ -39,4 +39,4 @@ uv run pytest -q                 # runs the tests
 - For interface changes, follow `DESIGN.md` and include a screenshot.
 - Keep the code plain and readable; prefer a small, clear change over a clever one.
 - Never commit keys, tokens or your own `config/app.toml`.
-- Contributions are released under the same licence as the project, the [GNU General Public License v3.0](LICENSE).
+- Contributions are released under the same licence as the project, the [GNU General Public License](LICENSE), version 3 or later.
