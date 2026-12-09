@@ -1,8 +1,17 @@
-# Comfy Planner
-
-**A planner and job queue for your ComfyUI workflows, running on your own PC.**
+<p align="center"><img src="assets/brand/comfy-planner-mark.svg" alt="" width="72"></p>
+<h1 align="center">Comfy Planner</h1>
+<p align="center">A planner and job queue for your ComfyUI workflows, running on your own PC.</p>
 
 Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) workflows easier to use. Pick a workflow, describe what you want in plain words, and a language model plans the jobs (a local one by default): it chooses LoRAs and settings, writes a separate prompt for every image and says why. Code checks every choice before anything is queued, and the queue runs the jobs one after another, so a hundred images can be planned and generated without babysitting.
+
+<p align="center">
+<a href="assets/screenshots/plan.png"><img src="assets/screenshots/plan.png" alt="The Plan page: a request, a planned job with its LoRAs, settings, prompts and reasons, and the queue beside it" width="49%"></a>
+<a href="assets/screenshots/queue.png"><img src="assets/screenshots/queue.png" alt="The Queue page: a running batch with its preview and progress bars, and the waiting jobs" width="49%"></a><br>
+<a href="assets/screenshots/gallery.png"><img src="assets/screenshots/gallery.png" alt="The Gallery page: a grid of images and folders grouped by day" width="32.4%"></a>
+<a href="assets/screenshots/viewer.png"><img src="assets/screenshots/viewer.png" alt="The image viewer: a picture beside its request, prompt, LoRAs and settings" width="32.4%"></a>
+<a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" alt="The Library page: a grid of LoRAs with their covers" width="32.4%"></a><br>
+<sub>The workflows, LoRAs, prompts and pictures shown are placeholders.</sub>
+</p>
 
 **[Download the latest version](https://github.com/Ekkusuu/comfy-planner/releases/latest)** · **[Report a problem](https://github.com/Ekkusuu/comfy-planner/issues)**
 
@@ -24,25 +33,6 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - **MCP server:** AI agents can plan, generate and manage the queue through a local endpoint.
 - **Tray app:** the app opens in its own window and keeps running in the tray.
 - **Updates:** checks GitHub for a new version on request (or at every start, if you turn it on) and installs it from inside the app once you say so. Your settings and data are kept.
-
-## Screenshots
-
-The workflows, LoRAs, prompts and pictures shown are placeholders. Click a picture to see it full size.
-
-<table>
-<tr>
-<td width="50%"><a href="assets/screenshots/plan.png"><img src="assets/screenshots/plan.png" alt="The Plan page: a request, a planned job with its LoRAs, settings, prompts and reasons, and the queue beside it"></a><br><sub>Plan: jobs with their LoRAs, settings, prompts and reasons</sub></td>
-<td width="50%"><a href="assets/screenshots/queue.png"><img src="assets/screenshots/queue.png" alt="The Queue page: a running batch with its preview and progress bars, and the waiting jobs"></a><br><sub>Queue: live progress and a preview of the image being made</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="assets/screenshots/gallery.png"><img src="assets/screenshots/gallery.png" alt="The Gallery page: a grid of images and folders grouped by day"></a><br><sub>Gallery: a request that gave several images is one folder</sub></td>
-<td width="50%"><a href="assets/screenshots/viewer.png"><img src="assets/screenshots/viewer.png" alt="The image viewer: a picture beside its request, prompt, LoRAs and settings"></a><br><sub>An image with the recipe that made it</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" alt="The Library page: a grid of LoRAs with their covers"></a><br><sub>Library: LoRAs with their covers and card status</sub></td>
-<td></td>
-</tr>
-</table>
 
 ## Requirements
 
