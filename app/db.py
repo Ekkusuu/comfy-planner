@@ -1,6 +1,7 @@
 """SQLite schema and a few query helpers (stdlib sqlite3, no ORM). JSON columns hold dicts/lists."""
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -116,7 +117,12 @@ def now() -> str:
 
 
 class Database:
+    """One SQLite connection shared by the event loop and the worker threads. SQLite's connection is not safe to use from two
+    threads at once (a cover request on a worker thread would raise InterfaceError mid-read), so every use takes `lock`.
+    Code that touches `conn` itself must hold it too."""
+
     def __init__(self, path: Path | str):
+        self.lock = threading.RLock()
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(str(path), check_same_thread=False)
@@ -183,19 +189,23 @@ class Database:
             self.conn.execute("PRAGMA foreign_keys = ON")
 
     def execute(self, sql: str, params=()) -> sqlite3.Cursor:
-        cur = self.conn.execute(sql, params)
-        self.conn.commit()
-        return cur
+        with self.lock:
+            cur = self.conn.execute(sql, params)
+            self.conn.commit()
+            return cur
 
     def rows(self, sql: str, params=()) -> list[dict]:
-        return [decode(r) for r in self.conn.execute(sql, params).fetchall()]
+        with self.lock:
+            return [decode(r) for r in self.conn.execute(sql, params).fetchall()]
 
     def row(self, sql: str, params=()) -> dict | None:
-        r = self.conn.execute(sql, params).fetchone()
+        with self.lock:
+            r = self.conn.execute(sql, params).fetchone()
         return decode(r) if r else None
 
     def close(self):
-        self.conn.close()
+        with self.lock:
+            self.conn.close()
 
 
 def decode(row: sqlite3.Row) -> dict:

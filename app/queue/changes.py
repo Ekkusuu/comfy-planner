@@ -26,14 +26,18 @@ class JobChanges:
     def __init__(self, db: Database):
         self.db = db
         self.epoch = secrets.token_hex(4)       # a restarted app knows nothing of an older rev
-        db.conn.executescript(TABLE + "".join(TRIGGER.format(table=t, op=op, row=row) for t, op, row in WATCHED))
+        with db.lock:
+            db.conn.executescript(TABLE + "".join(TRIGGER.format(table=t, op=op, row=row) for t, op, row in WATCHED))
 
     def _scope(self) -> str:
-        return f"{self.epoch}.{self.db.conn.execute('PRAGMA data_version').fetchone()[0]}"
+        with self.db.lock:
+            version = self.db.conn.execute("PRAGMA data_version").fetchone()[0]
+        return f"{self.epoch}.{version}"
 
     def rev(self) -> str:
         """Where things stand now, to be handed back as `since` later."""
-        latest = self.db.conn.execute("SELECT IFNULL(MAX(rev), 0) FROM job_changes").fetchone()[0]
+        with self.db.lock:
+            latest = self.db.conn.execute("SELECT IFNULL(MAX(rev), 0) FROM job_changes").fetchone()[0]
         return f"{self._scope()}.{latest}"
 
     def after(self, since: str) -> int | None:

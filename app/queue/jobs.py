@@ -197,7 +197,7 @@ class JobStore:
         Gallery shows it), so the list stays small however many finished jobs there are. get_job has everything.
         `after` keeps only the jobs written since that change number (see changes)."""
         if self._job_columns is None:
-            self._job_columns = [r["name"] for r in self.db.conn.execute("PRAGMA table_info(jobs)")]
+            self._job_columns = [r["name"] for r in self.db.rows("PRAGMA table_info(jobs)")]
         slim = {"fields": "'{}'", "meta": "json_object('request', json_extract(j.meta, '$.request'))"}
         columns = ", ".join(f"CASE WHEN j.cleared_at IS NULL THEN j.{c} ELSE {slim[c]} END AS {c}" if c in slim else f"j.{c}"
                             for c in self._job_columns)
