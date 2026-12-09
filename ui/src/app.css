@@ -17,6 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 button:disabled { cursor: not-allowed; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; border-radius: var(--r-md); }
+h1[tabindex='-1']:focus, h2[tabindex='-1']:focus, h3[tabindex='-1']:focus { outline: none; } /* a heading that only receives focus to move the reader there */
 h1, h2, h3, p { margin: 0; }
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
