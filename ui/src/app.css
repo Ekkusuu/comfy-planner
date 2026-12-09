@@ -36,7 +36,7 @@ p { text-wrap: pretty; }
 .shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
 .rail { border-right: 1px solid var(--line); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; z-index: 45; }
 .logo { display: flex; align-items: center; gap: 10px; height: 28px; margin: 0 auto 18px; border-radius: var(--r-md); }
-.logo .mark { width: 28px; height: 28px; flex: none; }
+.logo .mark { width: 28px; height: 28px; flex: none; border-radius: 7px; box-shadow: 0 0 0 1px var(--line2); } /* the ring lifts the dark tile off the dark sidebar; the mark itself has no edge */
 .logo .word { display: none; font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; }
 .nav { height: 36px; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); position: relative; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
 .nav:hover, .nav.on { background: var(--raised); color: var(--text); }
