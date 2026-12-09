@@ -1,8 +1,9 @@
 """One function for every LLM task: `call(task_name, inputs)`.
 
-Loads config/prompts/<task>.md and config/schemas/<task>.json, fills the schema's enums at runtime, asks
-llama-server for JSON that fits the schema, validates it with pydantic, retries once with the error message, and
-otherwise returns a "needs attention" result instead of guessing.
+Loads config/prompts/<task>.md and config/schemas/<task>.json, fills the schema's enums at runtime, asks the active
+profile's model for JSON that fits the schema (llama-server for the built-in Local profile, a provider for the others: see
+app/llm/runtime.py), validates it with pydantic, retries once with the error message, and otherwise returns a
+"needs attention" result instead of guessing.
 """
 import json
 import logging
@@ -14,6 +15,8 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.config import ROOT, Config
+from app.llm.errors import LlmError
+from app.llm.providers.base import ChatRequest
 from app.logs import log_llm_call
 
 log = logging.getLogger("llm")
@@ -113,12 +116,23 @@ def needs_attention(error: str) -> dict:
 
 
 class LlmClient:
-    def __init__(self, config: Config, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, config: Config, transport: httpx.AsyncBaseTransport | None = None, runtime=None):
+        """`transport` is for the local llama-server; `runtime` (app/llm/runtime.py) serves every other profile."""
         self.config = config
         self._http = httpx.AsyncClient(base_url=config.llm_url, timeout=600, transport=transport)
+        self._runtime, self._owns_runtime = runtime, False
+
+    @property
+    def runtime(self):
+        if self._runtime is None:
+            from app.llm.runtime import LlmRuntime
+            self._runtime, self._owns_runtime = LlmRuntime(self.config), True
+        return self._runtime
 
     async def close(self):
         await self._http.aclose()
+        if self._owns_runtime:
+            await self._runtime.close()
 
     # ---------- the one public function ----------
 
@@ -145,6 +159,10 @@ class LlmClient:
                 error = f"The LLM server didn't answer: {type(e).__name__}"
                 self._record(task, attempt, started, "", messages[-1]["content"], "", f"failed: {error}")
                 return needs_attention(error)
+            except LlmError as e:       # a provider's answer: not signed in, quota, refused, unknown model, no network ...
+                error = e.message
+                self._record(task, attempt, started, "", messages[-1]["content"], "", f"failed ({e.kind}): {error}")
+                return needs_attention(error)
             log.info("%s attempt %d took %.1fs", task, attempt, time.monotonic() - started)
             try:
                 if finish == "length":
@@ -164,7 +182,7 @@ class LlmClient:
 
     def _record(self, task: str, attempt: int, started: float, finish: str, request: str, reply: str, outcome: str):
         """Write the call to data/logs/llm-calls.log (see app/logs.py)."""
-        log_llm_call(task, attempt, self.config.llm_model, time.monotonic() - started, finish, request, reply, outcome)
+        log_llm_call(task, attempt, self.config.llm_label, time.monotonic() - started, finish, request, reply, outcome)
 
     def _prompt(self, task: str, inputs: dict) -> tuple[str, str]:
         path = PROMPTS_DIR / f"{task}.md"
@@ -182,6 +200,11 @@ class LlmClient:
 
     async def _chat(self, task: str, messages: list[dict], schema: dict) -> tuple[str, str]:
         c = self.config
+        profile = c.active_profile
+        if not profile.is_local:
+            reply = await self.runtime.backend(profile).complete(
+                ChatRequest(task, messages, schema, profile.model, profile.thinking, profile.temperature, profile.max_tokens))
+            return reply.text, reply.finish
         body = {"model": "local", "messages": messages, "temperature": c.llm_temperature, "max_tokens": c.llm_max_tokens,
                 "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": schema}},
                 "chat_template_kwargs": {"enable_thinking": c.llm_enable_thinking}}

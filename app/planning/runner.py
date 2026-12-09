@@ -165,7 +165,7 @@ class PlanRunner:
 
     def _start(self, kind: str, request: str, run, job_ids: list[int] | None = None) -> dict:
         plan_id = self.db.execute("INSERT INTO plans (kind, request, status, message, job_ids, model, created_at) VALUES (?,?,?,?,?,?,?)",
-                                  (kind, request, "queued", "Waiting to start", dumps(job_ids or []), self.config.llm_model, now())).lastrowid
+                                  (kind, request, "queued", "Waiting to start", dumps(job_ids or []), self.config.llm_label, now())).lastrowid
         for job_id in job_ids or []:
             if kind == "replan":
                 self.store.mark_planning(job_id, plan_id)

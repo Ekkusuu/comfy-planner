@@ -42,8 +42,11 @@ from app.library.lora_extras import LoraExtras
 from app.library.loras import LoraScanner
 from app.library.workflows import WorkflowError, WorkflowLibrary
 from app.logs import close_logging, setup_logging
+from app.llm import views as llm_views
 from app.llm.client import LlmClient
+from app.llm.runtime import LlmRuntime
 from app.llm.server import LlamaServer
+from app.llm_routes import ensure_can_switch, register_llm_routes
 from app.planning import content_safety
 from app.planning.context import PlanContext, unload_idle_tag_data
 from app.planning.loras import lora_text
@@ -105,9 +108,10 @@ class UiFiles(StaticFiles):
 
 def create_app(config: Config | None = None, comfy=None, start_worker: bool = True, llm_server=None,
                llm_transport=None, civitai_transport=None, config_path: Path = CONFIG_PATH, embedding_server=None,
-               embedding_transport=None, rerank_server=None, rerank_transport=None, update_transport=None) -> FastAPI:
-    """Build the app. Tests pass a fake `comfy` client, start_worker=False, a fake llm_server, fake HTTP transports and a
-    config_path in a temp folder."""
+               embedding_transport=None, rerank_server=None, rerank_transport=None, update_transport=None,
+               provider_transport=None, secret_store=None, browser_opener=None) -> FastAPI:
+    """Build the app. Tests pass a fake `comfy` client, start_worker=False, a fake llm_server, fake HTTP transports (`provider_transport`:
+    every LLM provider and sign-in), a secret_store with a stand-in for Windows DPAPI, a browser_opener and a config_path in a temp folder."""
     config = config or load_config()
 
     @asynccontextmanager
@@ -115,7 +119,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
         config.data_dir.mkdir(parents=True, exist_ok=True)
         setup_logging(config.data_dir / "logs")
         content_safety.activate()       # load the content rules (a broken rule is skipped; see content_safety.py)
-        logging.getLogger("app").info("Comfy Planner started (LLM: %s, ComfyUI: %s)", config.llm_model, config.comfy_url)
+        logging.getLogger("app").info("Comfy Planner started (LLM: %s, ComfyUI: %s)", config.llm_label, config.comfy_url)
         app.state.config = config
         app.state.config_path = config_path
         app.state.db = Database(config.db_path)
@@ -129,7 +133,8 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
         app.state.groups = Groups(app.state.store)
         app.state.worker = QueueWorker(app.state.store, app.state.library, app.state.comfy, config, app.state.events)
         app.state.llm_server = llm_server or LlamaServer(config)
-        app.state.llm = LlmClient(config, llm_transport)
+        app.state.llm_runtime = LlmRuntime(config, provider_transport, secret_store, browser_opener)      # providers, keys and logins (app/llm)
+        app.state.llm = LlmClient(config, llm_transport, app.state.llm_runtime)
         app.state.lease = GpuLease(app.state.worker, app.state.comfy, app.state.llm_server, config)
         app.state.worker.before_image = app.state.lease.free_for_images
         app.state.scanner = LoraScanner(app.state.db, config, app.state.comfy)
@@ -172,6 +177,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
             await app.state.llm_server.stop()      # never leave the LLM holding the GPU
             await app.state.worker.stop()
             await app.state.llm.close()
+            await app.state.llm_runtime.close()
             await app.state.civitai.close()
             await app.state.comfy.close()
             app.state.db.close()
@@ -187,6 +193,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
     register_wildcard_routes(app)
     register_setup_routes(app)
     register_update_routes(app)
+    register_llm_routes(app)
     mount_mcp(app)                   # before the UI, which is mounted at /
     dist = ROOT / "ui" / "dist"
     if dist.is_dir():
@@ -368,6 +375,8 @@ def register_routes(app: FastAPI):
                 "llm_temperature": c.llm_temperature, "llm_max_tokens": c.llm_max_tokens,
                 "llm_start_timeout": c.llm_start_timeout, "llm_stop_timeout": c.llm_stop_timeout,
                 "llm_keep_loaded_seconds": c.llm_keep_loaded_seconds,
+                "llm_active": c.active_profile.id, "llm_profiles": [llm_views.profile_view(p, c, st.llm_runtime) for p in c.profiles],
+                "llm_sends_data_off_pc": c.active_profile.sends_off_pc,
                 "llm_extra_args": c.llm_extra_args, "allow_draft_cards": c.allow_draft_cards,
                 "wildcards_enabled": c.wildcards_enabled, "wildcards_llm_picks_lists": c.wildcards_llm_picks_lists, "wildcards_ideas_per_prompt": c.wildcards_ideas_per_prompt,
                 "wildcards_entries_per_list": c.wildcards_entries_per_list, "wildcards_max_idea_entries": c.wildcards_max_idea_entries,
@@ -387,6 +396,8 @@ def register_routes(app: FastAPI):
             clean = settings.validate(changes, st.config)
         except settings.SettingsError as e:
             return JSONResponse({"detail": str(e), "errors": e.errors}, status_code=422)
+        if "llm_active" in clean and clean["llm_active"] != st.config.active_profile.id:
+            ensure_can_switch(st)
         async with st.config_lock:
             await asyncio.to_thread(settings.write, st.config_path, clean)
             changed = settings.apply(st.config, st.config_path)

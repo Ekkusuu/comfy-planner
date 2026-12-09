@@ -379,5 +379,5 @@ class CardBuilder:
         return out
 
     def _stamp(self, card):
-        card.built_with, card.built_at = self.config.llm_model, now()
+        card.built_with, card.built_at = self.config.llm_label, now()
         return drop_safety_wording(card)

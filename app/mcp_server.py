@@ -9,7 +9,8 @@ the same data into a short answer; nothing here repeats planning, queue or card 
 
 Also available: sending a picture to edit (`upload_image`, which only accepts files that really decode as pictures), the settings
 (`get_settings`, `update_settings`: the same checks as the Settings page, no secrets in any answer, and the settings that name a
-program to run or add to a command line stay out of reach) and the knowledge cards (list, read, edit, build, approve, accept, reject).
+program to run or add to a command line stay out of reach; LLM profiles are listed, and the active one may be switched, but making or
+editing a profile, its address, key or login stays in the UI) and the knowledge cards (list, read, edit, build, approve, accept, reject).
 
 Deliberately not exposed: deleting anything (jobs, images, batches, gallery folders, LoRAs, workflows, wildcard lists), importing
 workflows, downloads, and the settings in PROGRAM_SETTINGS. Those stay in the UI.
@@ -69,6 +70,7 @@ PROGRAM_SETTINGS = {
     "comfy_install_dir": "the app starts the Python program found in this folder when it starts ComfyUI",
     "comfy_url": "it decides which server receives the prompts and pictures, so moving it elsewhere would send them off this computer",
     "check_updates_at_start": "turning it on makes the app contact GitHub every time it starts, which only the user decides",
+    "llm_profiles": "profiles, their addresses, API keys and logins are managed in the app's Settings page; only the active profile (llm_active) can be switched here",
 }
 SECRET_NAME = re.compile(r"token|secret|password|passwd|api[_-]?key|credential", re.I)   # a setting with such a name is never shown or changed
 HIDDEN_VALUES = ("llm_extra_args",)     # may hold an option such as --api-key, so the value is not shown
@@ -733,7 +735,9 @@ def register_tools(server: MCPServer, api: AgentApi):
         """The app's settings, as the Settings page shows them: where ComfyUI is, the limits for images and LoRAs per job, the
         standing negative tags, the local LLM's model and options, whether draft cards may be used, the wildcard and search-by-meaning
         options. Secrets are never included (`civitai_token_found` only says whether a Civitai token exists). `cannot_change` lists
-        the settings update_settings refuses, with the reason; `llm_models` shows each model name and whether its file was found."""
+        the settings update_settings refuses, with the reason; `llm_models` shows each model name and whether its file was found.
+        `llm_profiles` lists the LLM profiles (id, name, model, whether it is ready; never a key or token), `llm_active` is the one in use and
+        `llm_sends_data_off_pc` says whether it sends the requests and cards to an online service instead of the local model."""
         view = await api.get("/api/config")
         return {"settings": shown_settings(view),
                 "cannot_change": {**{name: f"stays in the app's Settings page: {why}" for name, why in PROGRAM_SETTINGS.items()},
@@ -748,9 +752,10 @@ def register_tools(server: MCPServer, api: AgentApi):
         layers and thinking switch when it starts, so those apply from its next start.
         changes: setting name to new value, with the names and types get_settings shows, for example {"max_loras": 2,
         "hires_default": true, "allow_draft_cards": false}. A list setting is replaced as a whole.
+        llm_active switches the LLM profile (an id from llm_profiles); it applies at once, and is refused while planning is running.
         Refused, and left to the app's Settings page: settings that name a program to run or add to a command line (llm_binary,
         llm_extra_args, comfy_cli, comfy_install_dir), the address of ComfyUI (comfy_url), the update check at start
-        (check_updates_at_start), host, port and data_dir, and anything that is a secret. A setting that was
+        (check_updates_at_start), LLM profiles themselves (llm_profiles: their addresses, keys and logins), host, port and data_dir, and anything that is a secret. A setting that was
         overwritten is not kept anywhere: read the old value with get_settings first if you may need it again. Returns what changed."""
         if not changes:
             raise ToolError("Give at least one setting to change.")
@@ -766,6 +771,9 @@ def register_tools(server: MCPServer, api: AgentApi):
         note = "Saved to config/app.toml and in use now; the app does not need a restart." if changed else "Those values were already set; nothing changed."
         if any(name in LLM_START_SETTINGS for name in changed):
             note += " The local LLM uses its new model and options the next time it starts."
+        if "llm_active" in changed:
+            where = "an online service: the requests and cards it handles leave this PC" if result.get("llm_sends_data_off_pc") else "this PC"
+            note += f" The LLM profile in use now runs on {where}."
         return {"changed": changed, "settings": {name: shown.get(name) for name in changed}, "restart_needed": False, "note": note}
 
     # ----- cards -----

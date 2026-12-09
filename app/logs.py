@@ -5,6 +5,8 @@
   llm-calls.log  every LLM call in full: the task, the request the LLM got (inputs filled into the prompt file), its raw
                  reply exactly as it came back, and whether the app accepted it. Use it when a plan looks wrong.
 
+Everything written to either file goes through app.llm.secrets.redact: keys and tokens never reach a log.
+
 Both rotate: when a file reaches its size limit it is renamed to .1 (then .2, ...) and a new one starts, so they never
 grow without limit. The LLM calls contain your requests and the cards; nothing in them is sent anywhere.
 """
@@ -12,6 +14,8 @@ import json
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+
+from app.llm.secrets import redact
 
 APP_LOGGERS = ("app", "llm", "planning", "worker", "cards", "gpu")
 APP_LOG = "planner.log"
@@ -24,18 +28,25 @@ llm_calls.propagate = False
 _handlers: list[tuple[logging.Logger, logging.Handler]] = []
 
 
+class RedactingFormatter(logging.Formatter):
+    """Formats like logging.Formatter, then blanks secrets (also in the traceback)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
+
+
 def setup_logging(logs_dir: Path):
     """Attach the two log files. Calling it again (a new app in the tests) moves them to the new folder."""
     close_logging()
     logs_dir.mkdir(parents=True, exist_ok=True)
     app_file = RotatingFileHandler(logs_dir / APP_LOG, maxBytes=5 * MB, backupCount=3, encoding="utf-8")
-    app_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)-8s %(message)s", "%Y-%m-%d %H:%M:%S"))
+    app_file.setFormatter(RedactingFormatter("%(asctime)s %(levelname)-7s %(name)-8s %(message)s", "%Y-%m-%d %H:%M:%S"))
     for name in APP_LOGGERS:
         logger = logging.getLogger(name)
         logger.setLevel(logging.INFO)
         _attach(logger, app_file)
     calls_file = RotatingFileHandler(logs_dir / LLM_LOG, maxBytes=10 * MB, backupCount=5, encoding="utf-8")
-    calls_file.setFormatter(logging.Formatter("%(message)s"))
+    calls_file.setFormatter(RedactingFormatter("%(message)s"))
     llm_calls.setLevel(logging.INFO)
     _attach(llm_calls, calls_file)
     # the browser asks for /api/health every few seconds; keep those lines out of app.log
