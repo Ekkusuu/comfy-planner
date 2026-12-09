@@ -1,5 +1,5 @@
 """Draws the README header: the mark beside "Comfy Planner", as one SVG per GitHub theme (text as outlines, so no font is needed).
-Uses the mark geometry from make_icons.py and the app's own typeface (Geist, from the UI's font package, weight 600).
+Uses the mark geometry from make_icons.py and Outfit SemiBold (assets/brand/fonts, SIL Open Font License), whose round C and o echo the mark.
 Run: uv run --with fonttools --with brotli python launcher/make_wordmark.py
 Writes assets/brand/comfy-planner-wordmark-dark.svg (light text, for dark pages) and -light.svg (dark text, for light pages).
 """
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "launcher"))
 import make_icons  # noqa: E402
 
-FONT = ROOT / "ui" / "node_modules" / "@fontsource-variable" / "geist" / "files" / "geist-latin-wght-normal.woff2"
+FONT = ROOT / "assets" / "brand" / "fonts" / "Outfit-Variable.ttf"
 TEXT = "Comfy Planner"
 WEIGHT = 600
 MARK = 64            # mark size in the SVG (the mark's own 64 grid, 1:1)
