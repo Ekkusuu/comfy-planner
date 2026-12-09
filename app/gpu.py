@@ -17,7 +17,10 @@ class GpuLease:
     With `[llm] keep_loaded_seconds` above 0 the server is instead left loaded after a clean exit, so a plan that follows soon
     skips the model load. The queue is released then, but it never generates while the LLM holds the GPU: before each image the
     worker calls `free_for_images`, which stops a kept server first. A kept server is also stopped when nothing takes it
-    again within that many seconds. All stops of a kept server happen under the lock, so a new session never meets a half-stopped one."""
+    again within that many seconds. All stops of a kept server happen under the lock, so a new session never meets a half-stopped one.
+
+    With a profile other than Local active (an API key or a subscription login) the model runs elsewhere: the session only takes the lock,
+    so plans and card builds still go one at a time, but it neither pauses the queue, nor unloads ComfyUI, nor starts llama-server."""
 
     def __init__(self, worker, comfy, server, config=None):
         self.worker, self.comfy, self.server, self.config = worker, comfy, server, config
@@ -25,6 +28,7 @@ class GpuLease:
         self._kept_until: float | None = None    # loop time when a kept-loaded server is stopped; None = none is kept
         self._watcher: asyncio.Task | None = None
         self._stop_on_leave = False      # set by a holder whose LLM server failed: that server must not be kept
+        self._remote = False             # the holder uses a remote profile: it took neither the queue nor the GPU
 
     @property
     def active(self) -> bool:
@@ -33,6 +37,12 @@ class GpuLease:
     @property
     def keep_seconds(self) -> float:
         return float(self.config.llm_keep_loaded_seconds) if self.config else 0.0
+
+    @property
+    def remote(self) -> bool:
+        """True when the active profile is not the local llama-server."""
+        profile = getattr(self.config, "active_profile", None)      # a stand-in config without profiles means local
+        return profile is not None and not profile.is_local
 
     @property
     def kept(self) -> bool:
@@ -51,6 +61,17 @@ class GpuLease:
         "loading" (unloading ComfyUI's models and starting the LLM)."""
         say = progress or (lambda stage: None)
         await self._lock.acquire()
+        self._remote = self.remote
+        if self._remote:
+            try:
+                if self._kept_until is not None:        # a local server kept loaded from before the switch: give its VRAM back
+                    self._kept_until = None
+                    await self._stop_kept("the LLM profile changed")
+            except BaseException:
+                self._remote = False
+                self._lock.release()
+                raise
+            return self
         self._kept_until, self._stop_on_leave = None, False     # taken back: the idle stop finds nothing to do
         try:
             say("waiting")
@@ -86,6 +107,10 @@ class GpuLease:
     async def _leave(self, keep: bool = False):
         """Give the GPU back: stop the server (or, after a clean session with keep_loaded_seconds set and no image waiting, leave it
         loaded and start the idle timer), then release the queue and the lock."""
+        if self._remote:        # nothing of ours is on the GPU and the queue was never held
+            self._remote = False
+            self._lock.release()
+            return
         keep = (keep and not self._stop_on_leave and self.keep_seconds > 0 and self.server.running
                 and not self.worker.has_work())
         stopped = False
