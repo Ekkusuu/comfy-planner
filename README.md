@@ -1,14 +1,14 @@
 # Comfy Planner
 
-**A planner and job queue for your ComfyUI workflows, running entirely on your own PC.**
+**A planner and job queue for your ComfyUI workflows, running on your own PC.**
 
-Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) workflows easier to use. Pick a workflow, describe what you want in plain words, and a local language model plans the jobs: it chooses LoRAs and settings, writes a separate prompt for every image and says why. Code checks every choice before anything is queued, and the queue runs the jobs one after another, so a hundred images can be planned and generated without babysitting.
+Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) workflows easier to use. Pick a workflow, describe what you want in plain words, and a language model plans the jobs (a local one by default): it chooses LoRAs and settings, writes a separate prompt for every image and says why. Code checks every choice before anything is queued, and the queue runs the jobs one after another, so a hundred images can be planned and generated without babysitting.
 
 ![The Plan page: a request, a planned job with its LoRAs, settings, prompts and reasons, and the queue beside it](assets/screenshots/plan.png)
 
 **[Download the latest version](https://github.com/Ekkusuu/comfy-planner/releases/latest)** · **[Report a problem](https://github.com/Ekkusuu/comfy-planner/issues)**
 
-> **ComfyUI and a language model are not included.** You need a working ComfyUI with the models your workflows use, and a language model in GGUF format sized for your graphics card. Everything else is set up by the app.
+> **ComfyUI and a language model are not included.** You need a working ComfyUI with the models your workflows use, and a language model: one in GGUF format sized for your graphics card, or a hosted provider or subscription (see below). Everything else is set up by the app.
 
 ## Features
 
@@ -19,6 +19,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - **Gallery:** every image keeps its full recipe and can be reused as a new job.
 - **Image editing:** upload pictures and run them through an image-edit workflow.
 - **Word lists and tag library:** your wildcard lists and a Danbooru tag library give the planner ideas and catch invalid tags; an optional small embeddings model adds search by meaning.
+- **Local or hosted language model:** plan with the model on your PC, or with a hosted provider through an API key or a subscription sign-in. Profiles are added under **Settings**, **Language model**, and switched from Plan. With a hosted profile the requests, workflow notes and card text are sent to that provider, which the app says wherever it applies; images are still made locally.
 - **One graphics card for both:** the language model and ComfyUI take turns. The queue pauses between two images while planning runs, then continues.
 - **Guided first start:** finds ComfyUI on your PC and downloads llama.cpp, the embeddings model and the tag library, each checked against a pinned SHA-256.
 - **Settings page** for everything in the config file, applied without a restart.
@@ -51,12 +52,12 @@ The LoRAs in the Library, each with a cover and the status of its card:
 - Windows 10 or 11, 64-bit
 - An NVIDIA graphics card
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the models your workflows use
-- A language model in GGUF format
+- A language model: a GGUF file for the local model, or an account with a hosted provider
 
 ## How to use
 
 1. Download `ComfyPlanner-Setup-<version>.exe` from [Releases](https://github.com/Ekkusuu/comfy-planner/releases/latest) and run it. No administrator rights needed.
-2. Start **Comfy Planner**. The first time, a short setup finds ComfyUI, downloads what the app needs (about 1 GB) and asks for your language model.
+2. Start **Comfy Planner**. The first time, a short setup finds ComfyUI, downloads what the app needs (about 1 GB) and asks for your local language model. To use a hosted provider or a subscription instead, add a profile under **Settings**, **Language model**: enter an API key or sign in, choose a model and press **Use**.
 3. In the **Library**, import a workflow from ComfyUI and approve its card. Rescan your LoRAs and approve theirs too.
 4. On **Plan**, choose the workflow, describe what you want and press **Plan**. Review the jobs, then run them.
 
