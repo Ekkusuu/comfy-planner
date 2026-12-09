@@ -4,8 +4,6 @@
 
 Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) workflows easier to use. Pick a workflow, describe what you want in plain words, and a language model plans the jobs (a local one by default): it chooses LoRAs and settings, writes a separate prompt for every image and says why. Code checks every choice before anything is queued, and the queue runs the jobs one after another, so a hundred images can be planned and generated without babysitting.
 
-![The Plan page: a request, a planned job with its LoRAs, settings, prompts and reasons, and the queue beside it](assets/screenshots/plan.png)
-
 **[Download the latest version](https://github.com/Ekkusuu/comfy-planner/releases/latest)** · **[Report a problem](https://github.com/Ekkusuu/comfy-planner/issues)**
 
 > **ComfyUI and a language model are not included.** You need a working ComfyUI with the models your workflows use, and a language model: one in GGUF format sized for your graphics card, or a hosted provider or subscription (see below). Everything else is set up by the app.
@@ -29,23 +27,22 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 
 ## Screenshots
 
-The workflows, LoRAs, prompts and pictures shown are placeholders.
+The workflows, LoRAs, prompts and pictures shown are placeholders. Click a picture to see it full size.
 
-The queue, with live progress and a preview of the image being made:
-
-![The Queue page: a running batch with its preview and progress bars, and the waiting jobs](assets/screenshots/queue.png)
-
-The gallery, where a request that gave several images is one folder:
-
-![The Gallery page: a grid of images and folders grouped by day](assets/screenshots/gallery.png)
-
-An image with the recipe that made it:
-
-![The image viewer: a picture beside its request, prompt, LoRAs and settings](assets/screenshots/viewer.png)
-
-The LoRAs in the Library, each with a cover and the status of its card:
-
-![The Library page: a grid of LoRAs with their covers](assets/screenshots/library.png)
+<table>
+<tr>
+<td width="50%"><a href="assets/screenshots/plan.png"><img src="assets/screenshots/plan.png" alt="The Plan page: a request, a planned job with its LoRAs, settings, prompts and reasons, and the queue beside it"></a><br><sub>Plan: jobs with their LoRAs, settings, prompts and reasons</sub></td>
+<td width="50%"><a href="assets/screenshots/queue.png"><img src="assets/screenshots/queue.png" alt="The Queue page: a running batch with its preview and progress bars, and the waiting jobs"></a><br><sub>Queue: live progress and a preview of the image being made</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="assets/screenshots/gallery.png"><img src="assets/screenshots/gallery.png" alt="The Gallery page: a grid of images and folders grouped by day"></a><br><sub>Gallery: a request that gave several images is one folder</sub></td>
+<td width="50%"><a href="assets/screenshots/viewer.png"><img src="assets/screenshots/viewer.png" alt="The image viewer: a picture beside its request, prompt, LoRAs and settings"></a><br><sub>An image with the recipe that made it</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" alt="The Library page: a grid of LoRAs with their covers"></a><br><sub>Library: LoRAs with their covers and card status</sub></td>
+<td></td>
+</tr>
+</table>
 
 ## Requirements
 
