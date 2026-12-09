@@ -121,6 +121,9 @@ def parse(raw: dict, existing_ids: set[str] | None = None) -> Profile:
             errors["api_key_env"] = "Only an API-key profile reads a key from an environment variable."
     if env and not ENV_NAME.match(env):
         errors["api_key_env"] = "Use the name of an environment variable, such as OPENAI_API_KEY."
+    elif env and "CIVITAI" in env.upper():
+        # the Civitai token is only ever sent to civitai.com, never to a language model provider
+        errors["api_key_env"] = "That variable holds the Civitai token, which is only sent to civitai.com. Use the provider's own key."
     if errors:
         raise ProfileError(errors)
     return Profile(pid, name, prov, model, level, temperature, max_tokens, base_url.rstrip("/"), env)

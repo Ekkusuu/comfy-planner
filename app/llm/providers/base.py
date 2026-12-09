@@ -86,7 +86,10 @@ class KeyAuth:
             raise LlmError("config", f"{self.profile.name}: {e} Enter the key again in Settings.") from None
         if saved and saved.get("api_key"):
             return saved["api_key"]
-        return user_env(self.profile.api_key_env) if self.profile.api_key_env else None
+        env = self.profile.api_key_env
+        if not env or "CIVITAI" in env.upper():     # the Civitai token never goes to an LLM provider (also checked when saving)
+            return None
+        return user_env(env)
 
     async def headers(self) -> dict:
         key = self.key()

@@ -23,7 +23,7 @@ def test_a_valid_profile_and_its_label():
     ({"id": "Bad Id"}, "id"), ({"id": "local"}, "id"), ({"name": ""}, "name"), ({"provider": "nope"}, "provider"), ({"provider": "local"}, "provider"),
     ({"thinking": "max"}, "thinking"), ({"temperature": 5}, "temperature"), ({"temperature": "hot"}, "temperature"), ({"max_tokens": 3}, "max_tokens"),
     ({"max_tokens": 10.5}, "max_tokens"), ({"base_url": "https://x.example"}, "base_url"), ({"api_key_env": "has space"}, "api_key_env"),
-    ({"surprise": 1}, "surprise"), ({"provider": "chatgpt", "api_key_env": "X_KEY"}, "api_key_env")])
+    ({"surprise": 1}, "surprise"), ({"provider": "chatgpt", "api_key_env": "X_KEY"}, "api_key_env"), ({"api_key_env": "CIVITAI_API_TOKEN"}, "api_key_env")])
 def test_invalid_profiles_say_which_field(change, field):
     with pytest.raises(ProfileError) as e:
         parse(good(**change))
