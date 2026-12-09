@@ -1,7 +1,8 @@
 <script>
   // One icon set: 24px grid, 1.6 stroke (see svg.i in app.css).
   let { name, size } = $props()
-  const solid = new Set(['spark', 'starred']) // drawn filled rather than as a line: the spark's points are too fine for a stroke at button size
+  // drawn filled rather than as a line: the spark's points and the "more" dots are too fine for a stroke at button size
+  const solid = new Set(['spark', 'starred', 'more'])
   const paths = {
     spark: 'M10.5 5Q11.8 12.2 19 13.5Q11.8 14.8 10.5 22Q9.2 14.8 2 13.5Q9.2 12.2 10.5 5ZM18.5 2Q18.9 5.1 22 5.5Q18.9 5.9 18.5 9Q18.1 5.9 15 5.5Q18.1 5.1 18.5 2Z', // filled, see `solid`
     plan: 'M4 6h16M4 12h10M4 18h7',
@@ -24,7 +25,7 @@
     up: 'M6 15l6-6 6 6',
     alert: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h.01',
     help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.4 9.3a2.7 2.7 0 0 1 5.3.8c0 1.8-2.7 2.3-2.7 4M12 17.2h.01',
-    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    more: 'M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM17 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z', // filled, see `solid`
     copy: 'M9 9h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
     retry: 'M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5',

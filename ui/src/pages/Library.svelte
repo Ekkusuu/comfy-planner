@@ -296,7 +296,14 @@
 
 <style>
   section[hidden] { display: none; } /* .stack would show it */
-  .sections { margin-left: 10px; }
+  /* The page's own sections: a step up from the small toolbar toggles, so the current one reads at a glance. Neutral, not
+     mint: mint stays for the primary action. */
+  .sections { margin-left: 10px; padding: 3px; gap: 3px; background: var(--surface); border-color: var(--line2); }
+  .sections a { height: 30px; padding: 0 14px; font-size: var(--fs-md); border-radius: calc(var(--r-lg) - 3px); }
+  .sections a:hover:not([aria-current]) { background: var(--hover); }
+  .sections a[aria-current] { background: var(--float); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line2), 0 1px 2px rgba(0, 0, 0, 0.35); }
+  .sections a[aria-current] .n { color: var(--text-soft); }
+  .sections a:focus-visible { outline-offset: 1px; }
   .waits { color: var(--muted); font-size: var(--fs-sm); }
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }

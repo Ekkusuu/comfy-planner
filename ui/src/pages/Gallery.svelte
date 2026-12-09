@@ -36,6 +36,7 @@
     return () => clearTimeout(timer)
   })
   const filtering = $derived(!!words || workflows.length > 0 || favourites)
+  const toolbarShown = $derived(!groupKey && !jobFilter && !!(imageTotal || filtering)) // the search and filter bar
   const filters = $derived({ q: words, workflows, favourites })
   const asked = $derived(JSON.stringify(filters))
   function clearFilters() {
@@ -340,6 +341,25 @@
 
 <svelte:window onkeydown={onkey} />
 
+  <!-- Select and the bulk actions. With the filter bar they sit at its right end, level with the other controls and the grid's
+       edge; in a folder or a job's images (no filter bar) they stay in the page head. -->
+  {#snippet selectActions(size)}
+    {#if selecting && anyPicked}
+      {#if bulkConfirm}
+        <span class="bulk">
+          <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
+          <button class="btn {size}" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
+          <button class="btn {size} danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
+        </span>
+      {:else}
+        <button class="btn {size} danger" bind:this={bulkBtn} onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
+      {/if}
+    {/if}
+    {#if shown.length}
+      <button class="btn {size}" onclick={toggleSelect} aria-pressed={selecting}>{selecting ? 'Done' : 'Select'}</button>
+    {/if}
+  {/snippet}
+
 <main class="page">
   <div class="head">
     {#if groupKey || jobFilter}
@@ -348,24 +368,10 @@
     <h1>Gallery</h1>
     {#if count}<span class="muted">{selecting && anyPicked ? `${pickedImages} of ${count} selected` : count}</span>{/if}
     <span class="spacer"></span>
-    {#if selecting && anyPicked}
-      {#if bulkConfirm}
-        <span class="bulk">
-          <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
-          <button class="btn sm" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
-          <button class="btn sm danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
-        </span>
-      {:else}
-        <button class="btn sm danger" bind:this={bulkBtn} onclick={() => (bulkConfirm = true)}><Icon name="trash" />Delete {pickedImages}</button>
-      {/if}
-    {/if}
-    {#if shown.length}
-      
-      <button class="btn sm" onclick={toggleSelect} aria-pressed={selecting}>{selecting ? 'Done' : 'Select'}</button>
-    {/if}
+    {#if !toolbarShown}{@render selectActions('sm')}{/if}
   </div>
 
-  {#if !groupKey && !jobFilter && (imageTotal || filtering)}
+  {#if toolbarShown}
     <div class="tools">
       <div class="toolbar">
         <SearchBox label="Search images by prompt or request" placeholder="Search prompts and requests" bind:value={typed} />
@@ -376,6 +382,8 @@
           <button type="button" aria-pressed={!favourites} onclick={() => (favourites = false)}>All</button>
           <button type="button" aria-pressed={favourites} onclick={() => (favourites = true)}>Favourites</button>
         </div>
+        <span class="spacer"></span>
+        {@render selectActions('')}
       </div>
       {#if filtering && loaded}
         <p class="filter-line fade-in">
