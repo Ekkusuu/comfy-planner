@@ -108,7 +108,7 @@
     </div>
   {/each}
   {#if long}
-    <button class="more all" aria-expanded={all} onclick={showAll}><Icon name="chevron" />{all ? `Show the first ${FIRST}` : `Show all ${prompts.length}`}</button>
+    <button class="disclose all" aria-expanded={all} onclick={showAll}><Icon name="chevright" />{all ? `Show the first ${FIRST}` : `Show all ${prompts.length}`}</button>
   {/if}
 </div>
 

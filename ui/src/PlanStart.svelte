@@ -41,7 +41,7 @@
     <button class="btn" class:primary onclick={() => go('library', step.query)}>{step.action}</button>
     {#if onadd}<button class="btn" onclick={onadd}><Icon name="plus" />Add job by hand</button>{/if}
   </div>
-  <a class="how" href="#/how">How it works</a>
+  <a class="text-btn" href="#/how">How it works</a>
 </div>
 
 <style>

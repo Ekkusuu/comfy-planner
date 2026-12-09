@@ -88,7 +88,7 @@
     {#if type === 'lora-add'}<Icon name="plus" />{/if}
     {#if label}<span class="k">{label}</span>{/if}
     {#if type === 'lora' && entryOf(value.name)}<span class="lcm"><LoraCover entry={entryOf(value.name)} /></span>{/if}
-    {#if type === 'lora'}{display} <span class="mono muted">{value.weight}</span>{:else if type === 'lora-add'}LoRA{:else if ghost}{display}{:else}<span class="mono">{display}</span>{/if}
+    {#if type === 'lora'}{display} <span class="mono muted">{value.weight}</span>{:else if type === 'lora-add'}LoRA{:else if display == null || display === ''}<span class="muted">—</span>{:else if ghost}{display}{:else}<span class="mono">{display}</span>{/if}
     {#if flag}<i class="flag" aria-hidden="true"></i>{/if}
   </button>
   {#if locked && lockable}
@@ -149,5 +149,5 @@
   .chip.ghost:hover, .chip.ghost.open { background: var(--raised); color: var(--text); }
   .lcm { position: relative; flex: none; width: 20px; height: 20px; border-radius: var(--r-xs); overflow: hidden; margin-left: -4px; box-shadow: 0 0 0 1px var(--line2); }
   .lcm :global(svg.i) { width: 12px; height: 12px; }
-  .flag { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; margin-left: -1px; }
+  .flag { width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--amber); flex: none; margin-left: -1px; }
 </style>

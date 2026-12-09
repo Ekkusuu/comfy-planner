@@ -460,7 +460,6 @@
         <h3>No jobs yet</h3>
         <p>Describe what you want in the box above and press Plan. The jobs appear here for you to check and run.</p>
         <button class="btn" onclick={openPanel}><Icon name="plus" />Add job by hand</button>
-        <a class="how" href="#/how">How it works</a>
       </div>
     {/if}
     </div>

@@ -19,7 +19,7 @@
 
 <div class="ed">
   {#if !open}<p class="short">{error}</p>{/if}
-  <button type="button" class="text-btn" class:open aria-expanded={open} onclick={() => (open = !open)}><Icon name="chevron" />{open ? 'Hide the full error' : 'Show the full error'}</button>
+  <button type="button" class="disclose" aria-expanded={open} onclick={() => (open = !open)}><Icon name="chevright" />{open ? 'Hide the full error' : 'Show the full error'}</button>
   {#if open}
     <div class="box">
       <pre class="mono">{error}</pre>
@@ -31,9 +31,6 @@
 <style>
   .ed { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; margin-top: 3px; min-width: 0; }
   .short { color: var(--text-soft); font-size: var(--fs-sm); line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .text-btn { margin-left: -6px; }
-  .text-btn :global(svg.i) { width: 14px; height: 14px; transition: transform 0.3s var(--ease); }
-  .text-btn.open :global(svg.i) { transform: rotate(180deg); }
   .box { justify-self: stretch; display: flex; align-items: flex-start; gap: 6px; padding: 4px 4px 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
   pre { flex: 1; min-width: 0; max-height: 240px; overflow: auto; margin: 0; padding: 4px 0; line-height: 20px; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .copied { color: var(--mint); }

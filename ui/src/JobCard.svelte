@@ -36,7 +36,7 @@
   const otherIssues = $derived(issues.filter((i) => i.field !== 'prompts'))
   const issuesFor = (...names) => issues.filter((i) => names.includes(i.field))
   const LABELS = { workflow: 'Workflow', loras: 'LoRAs', width: 'Size', height: 'Size', cfg: 'CFG', steps: 'Steps', sampler: 'Sampler', scheduler: 'Scheduler',
-    seed: 'Seed', seed_strategy: 'Seed', hires: 'Hires', hires_steps: 'Hires', hires_denoise: 'Hires', negative: 'Negative', input_images: 'Input image', count: 'Images' }
+    seed: 'Seed', seed_strategy: 'Seed', hires: 'Hires', hires_steps: 'Hires', hires_denoise: 'Hires', negative: 'Negative', input_images: 'Input image', count: 'Images', prompts: 'Prompts', job: 'Job' }
 
   let detailsOpen = $state(false)
 
@@ -95,7 +95,7 @@
     return [planned ? 'Chosen by the LLM' : 'Workflow default', sentence(f?.reason) || auto]
   }
   const flagged = (...names) => issuesFor(...names).length > 0 || names.some((n) => F[n]?.note)
-  const num = (v) => (v == null ? 'default' : String(v))
+  const num = (v) => (v == null ? null : String(v)) // an unset value shows as a muted dash
   const loraName = (n) => displayName(n).name
   const loras = $derived(val('loras') ?? [])
   const loraEntries = $derived(new Map(live.loras.map((l) => [l.key, l]))) // covers for the chips
@@ -171,6 +171,14 @@
     setField('input_images', next, true)
   }
 
+  // What keeps the card from running, one line each and every line starts with the kind of thing it is about. Blocking ones come
+  // first; only the first line is amber when you must act, the rest are quiet.
+  const needs = $derived([
+    ...(blank.length ? [{ field: 'prompts', blocking: true, message: blankImages === 1 ? `Image ${blank[0] + 1} has no prompt yet. This job is skipped until it does.` : `${blankImages} images have no prompt yet. This job is skipped until they do.` }] : []),
+    ...otherIssues.map((i) => ({ field: i.field, blocking: i.severity === 'blocking', message: i.message, code: i.code })),
+    ...promptIssues.map((i) => ({ field: 'prompts', blocking: i.severity === 'blocking', message: i.message })),
+  ].sort((a, b) => b.blocking - a.blocking))
+  const hasError = $derived(!!job.error && job.status === 'draft')
   const canRun = $derived(job.status === 'ready' && !blocking.length && !blank.length && prompts.length > 0)
   const loraText = $derived(loras.length ? loras.map((l) => `${loraName(l.name)} ${l.weight}`).join(', ') : 'None')
   const lockedPrompts = $derived(plocks.filter(Boolean).length)
@@ -209,14 +217,14 @@
           <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
         {/if}
         <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
-        <Menu label="Job actions" items={actions} />
+        <Menu label="Job actions" items={actions} buttonClass="icon-btn sm" />
       {/if}
     </div>
   </div>
 
   {#if asked}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{asked}</span></p>{/if}
   {#if job.error && job.status === 'draft'}
-    <div class="need"><span class="msg"><Icon name="alert" />{job.error}</span></div>
+    <div class="need"><span class="msg"><Icon name="alert" /><b>Planning</b>{job.error}</span></div>
   {/if}
 
   {#if fresh}
@@ -236,7 +244,7 @@
 
         <div class="chips">
           {#if slots.width && slots.height}
-            <FieldChip type="size" display={w && h ? `${w}×${h}` : 'default'} value={{ width: w, height: h }} locked={isLocked('width')} flag={flagged('width', 'height')} tip={tipFor(['width', 'height'], 'The workflow’s size')}
+            <FieldChip type="size" label="Size" display={w && h ? `${w}×${h}` : null} value={{ width: w, height: h }} locked={isLocked('width')} flag={flagged('width', 'height')} tip={tipFor(['width', 'height'], 'The workflow’s size')}
               onsave={(v, lock) => save({ width: { value: v.width, locked: lock }, height: { value: v.height, locked: lock } })} onunlock={() => setLock(['width', 'height'], false)} />
           {/if}
           {#if slots.size_follows_image}
@@ -265,23 +273,15 @@
         </div>
       {/if}
 
-      {#if blank.length}
-        <div class="need"><span class="msg"><Icon name="alert" />{blankImages === 1 ? `Image ${blank[0] + 1} has no prompt yet. This job is skipped until it does.` : `${blankImages} images have no prompt yet. This job is skipped until they do.`}</span></div>
-      {/if}
-
-      {#each otherIssues as issue}
+      {#each needs as need, i}
         <div class="need">
-          <span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{#if issue.field !== 'job'}<b>{LABELS[issue.field] ?? issue.field}</b>{/if}{issue.message}</span>
-          {#if issue.code === 'no_card'}<a class="pick" href="#/library">Open Library</a><a class="pick" href="#/settings">Open Settings</a>{/if}
+          <span class="msg" class:soft={hasError || i > 0 || !need.blocking}><Icon name="alert" /><b>{LABELS[need.field] ?? need.field}</b>{need.message}</span>
+          {#if need.code === 'no_card'}<a class="pick" href="#/library">Open Library</a><a class="pick" href="#/settings">Open Settings</a>{/if}
         </div>
       {/each}
 
-      {#each promptIssues as issue}
-        <div class="need"><span class="msg" class:soft={issue.severity !== 'blocking'}><Icon name="alert" />{issue.message}</span></div>
-      {/each}
-
       {#if explained}
-        <button class="more why-toggle" aria-expanded={showWhy} onclick={() => (showWhy = !showWhy)}><Icon name="chevron" />Why {prompts.length === 1 ? 'this prompt' : 'these prompts'}</button>
+        <button class="disclose why-toggle" aria-expanded={showWhy} onclick={() => (showWhy = !showWhy)}><Icon name="chevright" />Why {prompts.length === 1 ? 'this prompt' : 'these prompts'}</button>
       {/if}
       {#if showWhy && scene}
         <div class="job-scene" title={sceneTitle}>
@@ -300,7 +300,7 @@
       {/if}
 
       {#if wf}
-        <button class="more" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevron" />Settings and reasons</button>
+        <button class="disclose" aria-expanded={detailsOpen} onclick={() => (detailsOpen = !detailsOpen)}><Icon name="chevright" />Settings and reasons</button>
         <div class="details" class:open={detailsOpen}>
           <div>
             <dl class="dl">
@@ -325,19 +325,19 @@
 
               {#if slots.width && slots.height}
                 <dt>Size</dt>
-                <dd><div class="row"><span class="mono">{w && h ? `${w}×${h}` : 'default'}</span>{@render lockBtn(['width', 'height'], 'size')}</div>{@render why(['width', 'height'], 'The workflow’s size')}</dd>
+                <dd><div class="row"><span class="mono">{w && h ? `${w}×${h}` : '—'}</span>{@render lockBtn(['width', 'height'], 'size')}</div>{@render why(['width', 'height'], 'The workflow’s size')}</dd>
               {/if}
               {#if slots.cfg}
                 <dt>CFG</dt>
-                <dd><div class="row"><span class="mono">{num(val('cfg'))}</span>{@render lockBtn(['cfg'], 'CFG')}</div>{@render why(['cfg'], 'The workflow’s CFG')}</dd>
+                <dd><div class="row"><span class="mono">{num(val('cfg')) ?? '—'}</span>{@render lockBtn(['cfg'], 'CFG')}</div>{@render why(['cfg'], 'The workflow’s CFG')}</dd>
               {/if}
               {#if slots.steps}
                 <dt>Steps</dt>
-                <dd><div class="row"><span class="mono">{num(val('steps'))}</span>{@render lockBtn(['steps'], 'steps')}</div>{@render why(['steps'], 'The workflow’s step count')}</dd>
+                <dd><div class="row"><span class="mono">{num(val('steps')) ?? '—'}</span>{@render lockBtn(['steps'], 'steps')}</div>{@render why(['steps'], 'The workflow’s step count')}</dd>
               {/if}
               {#if slots.sampler}
                 <dt>Sampler</dt>
-                <dd><div class="row"><span class="mono">{num(val('sampler'))}</span>{@render lockBtn(['sampler'], 'sampler')}</div>{@render why(['sampler'], 'The workflow’s sampler')}</dd>
+                <dd><div class="row"><span class="mono">{num(val('sampler')) ?? '—'}</span>{@render lockBtn(['sampler'], 'sampler')}</div>{@render why(['sampler'], 'The workflow’s sampler')}</dd>
               {/if}
               {#if slots.scheduler}
                 <dt>Scheduler</dt>
@@ -349,7 +349,7 @@
                           {#each opt.schedulers.includes(val('scheduler')) ? opt.schedulers : [val('scheduler'), ...opt.schedulers] as o}<option value={o}>{o}</option>{/each}
                         </select>
                       {:else}
-                        <span class="mono">{val('scheduler') ?? 'default'}</span>
+                        <span class="mono">{val('scheduler') ?? '—'}</span>
                       {/if}
                     </span>
                     {@render lockBtn(['scheduler'], 'scheduler')}

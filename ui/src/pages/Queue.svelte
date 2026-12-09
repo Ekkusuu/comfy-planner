@@ -137,7 +137,7 @@
     <h1>Queue</h1>
     <span class="spacer"></span>
     {#if !paused && (running.length || queued.length)}
-      <button class="btn sm" bind:this={pauseBtn} onclick={() => setPaused(true)} disabled={switching} title="The running job finishes. Nothing new starts until you resume."><Icon name="pause" />Pause queue</button>
+      <button class="btn" bind:this={pauseBtn} onclick={() => setPaused(true)} disabled={switching} title="The running job finishes. Nothing new starts until you resume."><Icon name="pause" />Pause queue</button>
     {/if}
     <ComfyStatus start={!down} />
   </div>
@@ -146,7 +146,7 @@
     <div class="banner" role="alert">
       <Icon name="alert" />
       <div class="tx"><b>ComfyUI isn’t reachable at {live.health.comfy.url}.</b><span>{queued.length || running.length ? 'Your queue is safe and continues as soon as it’s back.' : 'Start it to run jobs.'}</span></div>
-      <button class="btn" onclick={startComfy} disabled={ui.starting}>{ui.starting ? 'Starting' : 'Start ComfyUI'}</button>
+      <button class="btn" onclick={startComfy} disabled={ui.starting}>{#if ui.starting}<span class="spin" style="display:grid"><Icon name="loader" /></span>Starting{:else}<Icon name="play" />Start ComfyUI{/if}</button>
     </div>
   {/if}
   {#if held}
@@ -166,7 +166,7 @@
     {#if !live.offline}
     <div class="empty fade-in">
       <div class="glyph"><Icon name="queue" /></div>
-      <h3>Nothing in the queue</h3>
+      <h3>No jobs yet</h3>
       <p>Jobs you run from Plan wait here, and finished ones stay for reference.</p>
       <a class="btn" class:primary={!paused} href="#/plan"><Icon name="plan" />Go to Plan</a>
     </div>
@@ -189,7 +189,7 @@
 
     {#if queued.length}
       <section class="q-full">
-        <div class="section-head"><h2>Queued</h2><span class="n">{queued.length}</span><InfoTip text="Jobs run from the top down. Drag a row, or use the arrows, to change the order. Cancel takes a job out. A batch (the jobs of one request) is one row and moves as a whole." label="About the queue order" /></div>
+        <div class="section-head"><h2>Queued</h2><span class="n">{queued.length}</span><InfoTip text="Jobs run from the top down. Drag a row, or use the arrows, to change the order. The × takes a job out. A batch (the jobs of one request) is one row and moves as a whole." label="About the queue order" /></div>
         {#each queued as entry, i (entry.key)}
           {#if entry.batch}
             <BatchRow batch={entry} full grip first={i === 0} last={i === queued.length - 1} oncancel={cancel} onmove={(d) => move(entry, d)} onopen={openInGallery} {...dragProps(entry)} />
@@ -205,7 +205,7 @@
         <div class="section-head">
           <h2>Done</h2><span class="n">{done.length}</span>
           <span class="spacer"></span>
-          <button class="btn sm" onclick={clearDone} disabled={sweeping}><Icon name="x" />Clear done</button>
+          <button class="btn" onclick={clearDone} disabled={sweeping}><Icon name="x" />Clear done</button>
         </div>
         {#each done as entry (entry.key)}
           {#if entry.batch}
@@ -223,7 +223,7 @@
           <h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that are missing. Retry all failed does that for every failed job and leaves the cancelled ones. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" />
           <span class="spacer"></span>
           {#if failedJobs.length}
-            <button class="btn sm" onclick={retryFailed} disabled={sweeping}><Icon name="retry" />Retry all failed</button>
+            <button class="btn" onclick={retryFailed} disabled={sweeping}><Icon name="retry" />Retry all failed</button>
           {/if}
         </div>
         {#each problems as entry (entry.key)}

@@ -1,6 +1,6 @@
 <script>
   // One job in the queue: thumbnail, title, state line, progress, actions. Used on Plan (side) and Queue (full).
-  // Cancelling a running job asks first (it throws away work); a waiting one is cancelled at once (Retry brings it back).
+  // Stopping a running job asks first (it throws away work); a waiting one is removed from the queue at once (Retry brings it back).
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
@@ -102,17 +102,17 @@
       <button class="icon-btn sm" aria-label="Move down" disabled={last} onclick={(e) => { e.stopPropagation(); onmove(1) }}><span style="display:grid;transform:rotate(180deg)"><Icon name="up" /></span></button>
     {/if}
     {#if (job.status === 'failed' || job.status === 'cancelled') && onretry}
-      <button class="icon-btn" aria-label="Retry job" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(job) }}><Icon name="retry" /></button>
+      <button class="icon-btn sm" aria-label="Retry job" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(job) }}><Icon name="retry" /></button>
     {/if}
     {#if (job.status === 'done' || job.status === 'failed' || job.status === 'cancelled') && onclear}
-      <button class="icon-btn" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(job) }}><Icon name="x" /></button>
+      <button class="icon-btn sm" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(job) }}><Icon name="x" /></button>
     {/if}
     {#if (job.status === 'queued' || job.status === 'running') && oncancel}
-      <button class="icon-btn danger" bind:this={cancelBtn} aria-label="Cancel job" title="Cancel job" aria-expanded={running ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name="stop" /></button>
+      <button class="icon-btn sm danger" bind:this={cancelBtn} aria-label={running ? 'Stop job' : 'Remove from queue'} title={running ? 'Stop job' : 'Remove from queue'} aria-expanded={running ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name={running ? 'stop' : 'x'} /></button>
     {/if}
   </div>
   {#if asking && running}
-    <CancelQuestion question={done ? 'Cancel the rest of this job?' : 'Cancel this job?'} keep="Keep running" yes="Cancel job"
+    <CancelQuestion question={done ? 'Stop the rest of this job?' : 'Stop this job?'} keep="Keep running" yes="Stop job"
       onkeep={keepRunning} onyes={() => { asking = false; oncancel(job) }} />
   {/if}
 </div>

@@ -17,8 +17,9 @@
   const at = $derived(Math.max(0, STAGES.findIndex(([k]) => k === plan.status)))
   const failed = $derived(plan.status === 'failed')
   const cancelled = $derived(plan.status === 'cancelled')
-  const done = $derived(plan.status === 'done' || cancelled)
-  const active = $derived(!failed && !done)
+  const done = $derived(plan.status === 'done') // a stopped plan is not styled as a finished one: it is neutral
+  const finished = $derived(done || cancelled)
+  const active = $derived(!failed && !finished)
   const stopping = $derived(active && /cancelling/i.test(plan.message || ''))
 
   let tick = $state(Date.now())
@@ -81,9 +82,9 @@
       <InfoTip title="Why generation pauses" text="The graphics card can hold the LLM or ComfyUI, not both. The queue waits for the current image, ComfyUI's models are unloaded, the LLM plans, and it is unloaded again before generation continues." label="About pausing" />
       <span class="spacer"></span>
       {#if clock}<span class="time mono">{elapsed}</span>{/if}
-      {#if done && jobs}<button class="btn sm" onclick={onshow}>Show {jobs === 1 ? 'job' : 'jobs'}</button>{/if}
-      {#if active && oncancel && plan.status === 'planning'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Stop after the step the LLM is working on. What is planned stays."><Icon name="x" />{stopping ? 'Stopping' : 'Stop planning'}</button>{/if}
-      {#if done}<button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>{/if}
+      {#if finished && jobs}<button class="btn sm" onclick={onshow}>Show {jobs === 1 ? 'job' : 'jobs'}</button>{/if}
+      {#if active && oncancel && plan.status === 'planning'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Stop after the step the LLM is working on. What is planned stays."><Icon name="stop" />{stopping ? 'Stopping' : 'Stop planning'}</button>{/if}
+      {#if finished}<button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>{/if}
     </div>
     <ol class="track" aria-label="Planning stages">
       {#each STAGES as [key, label], i}
@@ -108,7 +109,7 @@
   .track { list-style: none; margin: 2px 0 0; padding: 0; display: flex; align-items: center; }
   .track li { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: var(--fs-sm); white-space: nowrap; transition: color 0.4s var(--ease); }
   .track li:not(:last-child) { flex: 1; min-width: 0; }
-  .pt { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--faint); flex: none; transition: background 0.4s var(--ease), border-color 0.4s var(--ease); }
+  .pt { width: var(--dot); height: var(--dot); border-radius: 50%; border: 1.5px solid var(--faint); flex: none; transition: background 0.4s var(--ease), border-color 0.4s var(--ease); }
   .bar { flex: 1; min-width: 14px; height: 1px; margin: 0 8px; background: var(--line2); position: relative; overflow: hidden; }
   .bar i { position: absolute; inset: 0; background: var(--mint); transform: scaleX(0); transform-origin: left; transition: transform 0.7s var(--ease); }
   .past { color: var(--text-soft); }

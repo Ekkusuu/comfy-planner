@@ -1,7 +1,7 @@
 <script>
   // A batch in the queue: the jobs one request made, as one collapsible row with done/total progress.
   // Used on Queue (full) and in Plan's side queue. Expanding lists its jobs; the actions apply to the whole batch.
-  // Cancelling asks first while an image is being made or more than one is still to come.
+  // Stopping or removing asks first while an image is being made or more than one is still to come.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
@@ -85,7 +85,7 @@
   {/if}
   <div class="q-main">
     <button class="bx-title" aria-expanded={open} title={title} onclick={() => (open = !open)}>
-      <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span><span class="bx-name">{clip(title, stage ? 280 : 90)}</span>
+      <span class="turn" class:open><Icon name="chevright" /></span><span class="bx-name">{batch.request ? `“${clip(title, stage ? 280 : 90)}”` : title}</span>
     </button>
     {#if stage}
       <!-- the counts are on the bars below -->
@@ -97,7 +97,7 @@
       <div class="bx-line" class:bx-err={failed > 0 && !active} title={line}>{line}</div>
       <!-- a track only once work has started: nothing to show for a batch that is waiting, or for a finished one -->
       {#if running || ((active || failed || stopped) && pct > 0 && pct < 100)}
-        <div class="prog" class:indet={running && totals.done === 0 && !partial} role="progressbar" aria-label="Batch progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
+        <div class="prog" class:indet={running && totals.done === 0 && !partial} class:err={!active && failed > 0} class:idle={!active && !failed} role="progressbar" aria-label="Batch progress" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100"><i style="width:{pct}%"></i></div>
       {/if}
     {/if}
   </div>
@@ -108,17 +108,17 @@
       <button class="icon-btn sm" aria-label="Move down" disabled={last} onclick={(e) => { e.stopPropagation(); onmove(1) }}><span style="display:grid;transform:rotate(180deg)"><Icon name="up" /></span></button>
     {/if}
     {#if !active && (failed || stopped) && onretry}
-      <button class="icon-btn" aria-label="Retry the failed images" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(batch) }}><Icon name="retry" /></button>
+      <button class="icon-btn sm" aria-label="Retry the failed images" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(batch) }}><Icon name="retry" /></button>
     {/if}
     {#if !active && onclear}
-      <button class="icon-btn" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(batch) }}><Icon name="x" /></button>
+      <button class="icon-btn sm" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(batch) }}><Icon name="x" /></button>
     {/if}
     {#if active && oncancel}
-      <button class="icon-btn danger" bind:this={cancelBtn} aria-label="Cancel the rest of the batch" title="Cancel the rest of the batch" aria-expanded={costly ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name="stop" /></button>
+      <button class="icon-btn sm danger" bind:this={cancelBtn} aria-label={running ? 'Stop the rest of the batch' : 'Remove the batch from the queue'} title={running ? 'Stop the rest of the batch' : 'Remove the batch from the queue'} aria-expanded={costly ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name={running ? 'stop' : 'x'} /></button>
     {/if}
   </div>
   {#if asking && costly}
-    <CancelQuestion question={totals.done ? 'Cancel the rest?' : 'Cancel this batch?'} keep={running ? 'Keep running' : 'Keep queued'} yes="Cancel batch"
+    <CancelQuestion question={running ? (totals.done ? 'Stop the rest?' : 'Stop this batch?') : 'Remove this batch from the queue?'} keep={running ? 'Keep running' : 'Keep queued'} yes={running ? 'Stop batch' : 'Remove batch'} icon={running ? 'stop' : 'x'}
       onkeep={keepIt} onyes={() => { asking = false; oncancel(batch) }} />
   {/if}
   {#if open}
@@ -142,9 +142,7 @@
 <style>
   .bx-title { display: flex; align-items: center; gap: 4px; max-width: 100%; padding-block: 2px; margin-block: -2px; font-weight: 500; font-size: var(--fs-md); text-align: left; white-space: nowrap; }
   .bx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .bx-chev { display: inline-grid; flex: none; color: var(--faint); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
-  .bx-chev.bx-open { transform: none; }
-  .bx-chev :global(svg.i) { width: 14px; height: 14px; }
+  .bx-title .turn { color: var(--faint); }
   .bx-line { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bx-line.bx-err { color: var(--red); }
   .bx-jobs { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); display: grid; gap: 1px; max-height: 280px; overflow: auto; }
@@ -154,9 +152,9 @@
   .bx-jtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); text-align: left; }
   .bx-link:hover { color: var(--text); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
   .bx-jstate { color: var(--muted); white-space: nowrap; }
-  .bx-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+  .bx-dot { width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--faint); }
   .bx-running { background: var(--mint); }
   .bx-done { background: var(--mint); opacity: 0.6; }
   .bx-failed { background: var(--red); }
-  .bx-cancelled { background: var(--amber); }
+  .bx-cancelled { background: var(--faint); }
 </style>

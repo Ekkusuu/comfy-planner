@@ -56,13 +56,13 @@
   <div class="jh">
     <div class="bx-name">
       <button class="bx-toggle" aria-expanded={open} onclick={() => (open = !open)} title={batch.request}>
-        <span class="bx-chev" class:bx-open={open}><Icon name="chevron" /></span>
-        <h3>{clip(batch.request || 'Batch', 110)}</h3>
+        <span class="turn" class:open><Icon name="chevright" /></span>
+        <h3>{batch.request ? `“${clip(batch.request, 110)}”` : 'Batch'}</h3>
       </button>
     </div>
     <div class="ja">
     {#if working && oncancelplan}
-      <button class="btn sm" onclick={oncancelplan} title="Stop planning. What is planned stays, the rest becomes drafts you can plan later."><Icon name="x" />Stop planning</button>
+      <button class="btn sm" onclick={oncancelplan} title="Stop planning. What is planned stays, the rest becomes drafts you can plan later."><Icon name="stop" />Stop planning</button>
     {/if}
     {#if !working && failed.length}
       <button class="btn sm" onclick={() => onreplanmany(failed)} title="Plan the jobs that failed or were not reached again. Everything you locked stays as it is."><Icon name="retry" />Re-plan failed ({failed.length})</button>
@@ -94,7 +94,7 @@
             <span class="bx-text" title={job.description}>{job.description || 'Untitled job'}{#if job.count > 1}<span class="bx-n2"> · {job.count} images</span>{/if}</span>
             <span class="bx-loras" title={loraText(job)}>{loraText(job) || '—'}</span>
             {#if mixed}<span class="bx-wf" title={workflowTitle(job.workflow_id)}>{workflowLabel(job.workflow_id)}</span>{/if}
-            <span class="bx-state bx-{tone}">{label}</span>
+            <span class="state bx-state" class:warn={tone === 'warn'} class:err={tone === 'err'}><span class="dot" class:wait={tone === 'wait'} class:off={tone === 'warn'} class:bad={tone === 'err'}></span>{label}</span>
           </button>
           {#if opened[job.id]}
             <div class="bx-open-card">
@@ -115,8 +115,7 @@
   .bx-name { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
   .bx-toggle { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; padding-block: 2px; margin-block: -2px; text-align: left; }
   .bx-toggle h3 { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .bx-chev { display: inline-grid; flex: none; color: var(--muted); transition: transform 0.3s var(--ease); transform: rotate(-90deg); }
-  .bx-chev.bx-open { transform: none; }
+  .bx-toggle .turn { color: var(--muted); }
   .bx-count { color: var(--muted); font-size: var(--fs-sm); margin: 4px 0 10px; }
   .bx-count b { color: var(--text-soft); font-weight: 500; }
   .bx-flag { color: var(--amber); }
@@ -132,10 +131,7 @@
   .bx-text { color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bx-n2 { color: var(--muted); }
   .bx-loras, .bx-wf { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bx-state { font-size: var(--fs-sm); text-align: right; white-space: nowrap; color: var(--muted); }
-  .bx-ok { color: var(--mint); }
-  .bx-warn { color: var(--amber); }
-  .bx-err { color: var(--red); }
+  .bx-state { justify-content: flex-end; }
   .bx-on .bx-row { background: var(--raised); }
   .bx-open-card { padding: 10px 0 14px 28px; }
   @media (max-width: 900px) { .bx-row, .mixed .bx-row { grid-template-columns: 24px minmax(0, 1fr) 96px; } .bx-loras, .bx-wf { display: none; } }
