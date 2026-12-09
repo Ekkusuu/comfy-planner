@@ -15,6 +15,8 @@
     onpick, // (value) => void
     tall = false, // a long list: scrolls inside a limited height
     wide = false, // long values, such as workflow names
+    name = 'Sort by', // what a single choice is called for a screen reader: "Sort by: Newest"
+    foot = null, // a link under the list: { label, href }
   } = $props()
 
   let open = $state(false)
@@ -30,7 +32,7 @@
 
   async function show() {
     const r = button.getBoundingClientRect()
-    const width = Math.min(single ? 184 : wide ? 340 : 248, innerWidth - 24)
+    const width = Math.min(wide ? 340 : single ? 184 : 248, innerWidth - 24)
     right = r.left + width > innerWidth - 12 && r.right >= width
     active = Math.max(0, options.findIndex((o) => has(o.value)))
     open = true
@@ -74,7 +76,7 @@
     bind:this={button}
     aria-haspopup="true"
     aria-expanded={open}
-    aria-label={single ? `Sort by: ${current ? textOf(current) : ''}` : selected.length ? `${label}, ${selected.length} chosen` : label}
+    aria-label={single ? `${name}: ${current ? textOf(current) : ''}` : selected.length ? `${label}, ${selected.length} chosen` : label}
     onclick={() => (open ? close(false) : show())}
     onkeydown={(e) => open && e.key === 'Escape' && (e.stopPropagation(), close())}
   >
@@ -85,13 +87,14 @@
 
   {#if open}
     <div class="fm-pop" class:right class:single class:tall class:wide transition:pop={{ y: -4, duration: 200 }} use:dismissable={away}>
-      <div class="fm-rows" bind:this={rows} role={single ? 'radiogroup' : 'group'} aria-label={single ? 'Sort by' : `Filter by ${label.toLowerCase()}`} onkeydown={move}>
+      <div class="fm-rows" bind:this={rows} role={single ? 'radiogroup' : 'group'} aria-label={single ? name : `Filter by ${label.toLowerCase()}`} onkeydown={move}>
         {#each options as o, i (o.value)}
           {@const on = has(o.value)}
           <button
             type="button"
             class="fm-row"
             class:on
+            disabled={o.disabled}
             role={single ? 'radio' : undefined}
             aria-checked={single ? on : undefined}
             aria-pressed={single ? undefined : on}
@@ -102,10 +105,12 @@
           >
             <span class="fm-check" aria-hidden="true"><Icon name="check" /></span>
             <span class="fm-text">{textOf(o)}</span>
+            {#if o.note}<span class="fm-note" class:warn={o.warn}>{o.note}</span>{/if}
             {#if o.count !== undefined}<span class="fm-count">{o.count}</span>{/if}
           </button>
         {/each}
       </div>
+      {#if foot}<a class="fm-foot" href={foot.href} onclick={() => close(false)}>{foot.label}</a>{/if}
     </div>
   {/if}
 </div>
@@ -134,5 +139,11 @@
   .fm-check :global(svg.i) { width: 14px; height: 14px; stroke-width: 2.2; }
   .fm-row.on .fm-check { color: var(--text); }
   .fm-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fm-row:disabled { color: var(--muted); cursor: default; }
+  .fm-row:disabled:hover { background: none; }
+  .fm-note { flex: none; color: var(--muted); font-size: var(--fs-xs); }
+  .fm-note.warn { color: var(--amber); }
+  .fm-foot { display: flex; align-items: center; min-height: 30px; margin-top: 4px; padding: 0 8px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-md) var(--r-md); color: var(--muted); font-size: var(--fs-sm); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
+  .fm-foot:hover { color: var(--text); background: var(--hover); }
   .fm-count { flex: none; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 </style>

@@ -14,6 +14,8 @@
   import PlanStart from '../PlanStart.svelte'
   import QueuedPlan from '../QueuedPlan.svelte'
   import RunSummary from '../RunSummary.svelte'
+  import LlmSwitcher from '../LlmSwitcher.svelte'
+  import LlmNotice from '../LlmNotice.svelte'
   import { api } from '../api.js'
   import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
@@ -353,10 +355,11 @@
 </script>
 
 <main class="page with-side">
-  <div class="head"><h1>Plan</h1><span class="spacer"></span><ComfyStatus /></div>
+  <div class="head"><h1>Plan</h1><LlmSwitcher /><span class="spacer"></span><ComfyStatus /></div>
   <RunSummary />
 
   <div class="col">
+    <LlmNotice />
     {#if plannable || !live.ready}
       <RequestBox bind:this={box} {planning} primary={total === 0} onplan={startPlan} />
     {:else if !live.offline}
@@ -486,6 +489,7 @@
 </main>
 
 <style>
+  .col > :global(.notice) { margin: -12px 0 -8px; } /* the privacy line belongs to the head above the request box */
   .plans { display: grid; gap: 8px; }
   .plans:not(:has(> *)) { display: none; }
   .jobs > .reveal > div > :global(.composer) { margin: 28px 0 2px; }

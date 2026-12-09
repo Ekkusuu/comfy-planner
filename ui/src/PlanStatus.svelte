@@ -51,6 +51,8 @@
     cancelled: [`${plan.message} (after ${elapsed}).`, 'What was planned is kept. The jobs not reached are drafts: use Re-plan failed on the batch to plan them later.'],
   }[plan.status] ?? ['', ''])
   const needsCards = $derived(failed && /approved? (workflow )?card|draft cards/i.test(plan.error || plan.message || ''))
+  // trouble with a hosted provider names Settings in its own words ("Sign in again in Settings"): the language model part fixes it
+  const needsModel = $derived(failed && !needsCards && (plan.error_kind === 'server' || /\bSettings\b/.test(plan.error || plan.message || '')))
   // the reason: a sentence, and under it a file path when the message has one on a line of its own
   const reason = $derived((plan.error || plan.message || '').split('\n'))
   // read out on its own: the status sentence only, so the clock beside it is not announced every second
@@ -66,11 +68,11 @@
         <b>Planning failed</b>
         <span>{reason[0]}</span>
         {#if reason.length > 1}<span class="path mono">{reason.slice(1).join('\n')}</span>{/if}
-        {#if onretry || needsCards || plan.error_kind === 'server'}
+        {#if onretry || needsCards || needsModel}
           <span class="acts">
             {#if onretry}<button class="btn sm" onclick={onretry}><Icon name="retry" />Retry</button>{/if}
             {#if needsCards}<a class="btn sm" href="#/library">Open Library</a>{/if}
-            {#if needsCards || plan.error_kind === 'server'}<a class="btn sm" href="#/settings">Open Settings</a>{/if}
+            {#if needsCards}<a class="btn sm" href="#/settings?part=cards">Open Settings</a>{:else if needsModel}<a class="btn sm" href="#/settings?part=llm">Open Settings</a>{/if}
           </span>
         {/if}
       </div>
