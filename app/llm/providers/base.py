@@ -41,6 +41,48 @@ def with_instruction(messages: list[dict], schema: dict) -> list[dict]:
     return out
 
 
+def strict_schema(schema: dict) -> dict:
+    """A copy of `schema` that OpenAI-style strict mode accepts: there, every object must list all its properties as required and
+    forbid extra ones. A property that was optional becomes required but may be null; `drop_nulls` removes those nulls again."""
+    schema = json.loads(json.dumps(schema))
+
+    def walk(node):
+        if isinstance(node, dict):
+            props = node.get("properties")
+            if isinstance(props, dict):
+                required = list(node.get("required") or [])
+                for name, prop in props.items():
+                    if name not in required:
+                        props[name] = {"anyOf": [prop, {"type": "null"}]}
+                        required.append(name)
+                node["required"] = required
+                node["additionalProperties"] = False
+            for item in node.values():
+                walk(item)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+    walk(schema)
+    return schema
+
+
+def drop_nulls(text: str) -> str:
+    """The reply with every null-valued key removed (see strict_schema), so a field the model left out reads as left out.
+    The app's own schemas never allow null otherwise. Text that isn't JSON is returned as is."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text
+
+    def clean(v):
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items() if x is not None}
+        if isinstance(v, list):
+            return [clean(x) for x in v]
+        return v
+    return json.dumps(clean(data), ensure_ascii=False)
+
+
 def split_system(messages: list[dict]) -> tuple[str, list[dict]]:
     """(the system text, the other messages)."""
     system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")

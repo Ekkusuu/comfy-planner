@@ -163,6 +163,23 @@ async def test_a_refused_response_format_steps_down_and_is_remembered(rt):
     assert seen[3:] == ["json_schema", "json_object"]
 
 
+async def test_a_strict_schema_refused_for_missing_required_keys_steps_down(rt):
+    p = mk("opencode-go")
+    with_key(rt, p)
+    seen = []
+
+    def answer(request):
+        b = body(request)
+        seen.append(b.get("response_format", {}).get("type"))
+        if b.get("response_format", {}).get("type") == "json_schema":
+            return httpx.Response(400, json={"error": {"message": "Upstream request failed: [invalid_request_error] 'required' is required to be "
+                                                                  "supplied and to be an array including every key in properties. Missing 'hires'."}})
+        return chat_answer('{"a": "ok"}')
+    rt.router.add("POST", "https://opencode.ai/", answer)
+    assert (await rt.backend(p, "m1").complete(req())).text == '{"a": "ok"}'
+    assert seen == ["json_schema", "json_object"]
+
+
 async def test_a_rejected_reasoning_field_is_dropped(rt):
     p = mk("openai")
     with_key(rt, p)
@@ -549,3 +566,54 @@ async def test_subscription_model_lists(rt):
     rt.router.add("POST", "https://cloudcode-pa.googleapis.com/", httpx.Response(500, text="x"))
     out = await rt.models.get(gem, refresh=True)
     assert out["source"] == "known" and out["message"]
+
+
+# ---------- strict schemas ----------
+
+def test_strict_schema_makes_optional_fields_required_but_nullable():
+    import json
+    from pathlib import Path
+    from app.llm.providers.base import strict_schema
+    card = json.loads(Path("config/schemas/workflow_card.json").read_text(encoding="utf-8"))
+    strict = strict_schema(card)
+    settings = strict["properties"]["settings"]
+    assert set(settings["required"]) == set(settings["properties"])            # 'hires' was optional
+    assert settings["properties"]["hires"] == {"anyOf": [card["properties"]["settings"]["properties"]["hires"], {"type": "null"}]}
+    assert strict["properties"]["purpose"] == card["properties"]["purpose"]     # required fields are left alone
+    assert card["properties"]["settings"]["required"] == ["cfg", "steps", "samplers", "schedulers", "sizes", "pixel_budget"]   # not changed in place
+
+    def objects(n):
+        if isinstance(n, dict):
+            if isinstance(n.get("properties"), dict):
+                yield n
+            for v in n.values():
+                yield from objects(v)
+        elif isinstance(n, list):
+            for v in n:
+                yield from objects(v)
+    for schema_file in Path("config/schemas").glob("*.json"):
+        for node in objects(strict_schema(json.loads(schema_file.read_text(encoding="utf-8")))):
+            assert set(node["required"]) == set(node["properties"]) and node["additionalProperties"] is False, schema_file.name
+
+
+def test_drop_nulls_removes_the_fields_left_out():
+    from app.llm.providers.base import drop_nulls
+    assert drop_nulls('{"a": 1, "s": {"hires": null, "b": [ {"c": null, "d": 2} ]}}') == '{"a": 1, "s": {"b": [{"d": 2}]}}'
+    assert drop_nulls("not json") == "not json"
+
+
+async def test_opencode_go_gets_a_strict_schema_it_accepts_and_the_null_is_dropped(rt):
+    p = mk("opencode-go")
+    with_key(rt, p)
+    loose = {"type": "object", "additionalProperties": False, "required": ["a"],
+             "properties": {"a": {"type": "string"}, "extra": {"type": "string"}}}
+    sent = []
+
+    def answer(request):
+        sent.append(body(request)["response_format"]["json_schema"]["schema"])
+        return chat_answer('{"a": "ok", "extra": null}')
+    rt.router.add("POST", "https://opencode.ai/", answer)
+    r = req()
+    r.schema = loose
+    assert (await rt.backend(p, "m1").complete(r)).text == '{"a": "ok"}'
+    assert sent[0]["required"] == ["a", "extra"]

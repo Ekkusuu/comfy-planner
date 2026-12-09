@@ -12,7 +12,7 @@ from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
 from app.llm.connections import Connection
 from app.llm.providers import thinking
-from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, split_system, with_instruction
+from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, split_system, strict_schema, with_instruction
 
 
 class ResponsesBackend:
@@ -37,7 +37,7 @@ class ResponsesBackend:
         if effort and "reasoning" not in self.adapt.dropped:
             body["reasoning"] = {"effort": effort}
         if mode == "schema":
-            body["text"] = {"format": {"type": "json_schema", "name": req.task, "strict": True, "schema": req.schema}}
+            body["text"] = {"format": {"type": "json_schema", "name": req.task, "strict": True, "schema": strict_schema(req.schema)}}
         elif mode == "tool":
             body["tools"] = [{"type": "function", "name": req.task, "description": "Give the answer.", "parameters": req.schema, "strict": False}]
             body["tool_choice"] = {"type": "function", "name": req.task}
@@ -119,7 +119,7 @@ class ResponsesBackend:
                 raise self.stream_error(event)
         if refusal and not (args or "".join(text)):
             raise LlmError("refused", f"{self.conn.label} declined to answer this request.")
-        return ChatReply(args if args else "".join(text), finish)
+        return ChatReply(drop_nulls(args if args else "".join(text)), finish)
 
     def stream_error(self, event: dict) -> LlmError:
         err = (event.get("response") or {}).get("error") or event.get("error") or event

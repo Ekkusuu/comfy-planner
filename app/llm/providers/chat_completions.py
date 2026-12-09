@@ -10,7 +10,7 @@ from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
 from app.llm.connections import Connection
 from app.llm.providers import thinking
-from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, strip_thinking, with_instruction
+from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, strict_schema, strip_thinking, with_instruction
 
 MAX_ATTEMPTS = 5
 
@@ -31,7 +31,8 @@ class ChatCompletionsBackend:
         messages = req.messages if mode in ("schema_strict", "schema") else with_instruction(req.messages, req.schema)
         body: dict = {"model": req.model, "messages": messages}
         if mode in ("schema_strict", "schema"):
-            body["response_format"] = {"type": "json_schema", "json_schema": {"name": req.task, "strict": mode == "schema_strict", "schema": req.schema}}
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": req.task, "strict": mode == "schema_strict",
+                                                                    "schema": strict_schema(req.schema) if mode == "schema_strict" else req.schema}}
         elif mode == "object":
             body["response_format"] = {"type": "json_object"}
         if "reasoning" not in self.adapt.dropped:
@@ -71,7 +72,10 @@ class ChatCompletionsBackend:
         """Change what the provider just refused. True if something was changed, so the request is worth sending again."""
         low = text.lower()
         a = self.adapt
-        if any(w in low for w in ("response_format", "json_schema", "json_object", "structured output")) and a.step_down(self.spec.json):
+        # The wording differs per server, e.g. OpenCode Go: "'required' is required to be supplied and to be an array including every key
+        # in properties" (a strict schema there must list every field as required).
+        if any(w in low for w in ("response_format", "json_schema", "json_object", "structured output", "schema", "'required'",
+                                  "additionalproperties", "strict")) and a.step_down(self.spec.json):
             return True
         if any(w in low for w in ("reasoning", "thinking")) and "reasoning" not in a.dropped and any(k in body for k in ("reasoning", "reasoning_effort", "thinking")):
             a.dropped.add("reasoning")
@@ -92,7 +96,7 @@ class ChatCompletionsBackend:
         if isinstance(content, list):
             content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
         finish = "length" if choice.get("finish_reason") == "length" else "stop"
-        return ChatReply(strip_thinking(content), finish)
+        return ChatReply(drop_nulls(strip_thinking(content)), finish)
 
 
 def model_ids(data: dict, provider_id: str) -> list[dict]:
