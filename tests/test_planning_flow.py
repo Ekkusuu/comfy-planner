@@ -120,7 +120,9 @@ def app(config, comfy, tmp_path, monkeypatch):
     config.strip_from_default_negative = ["nsfw", "explicit", "sensitive", "nude"]
     rec = Recorder()
     llama = FakeLlama(rec)
-    flask = create_app(config, comfy=comfy, start_worker=False, llm_server=FakeServer(rec), llm_transport=httpx.MockTransport(llama))
+    # a settings file in a temp folder: a route that saves a setting must never write the owner's own config/app.toml
+    flask = create_app(config, comfy=comfy, start_worker=False, llm_server=FakeServer(rec), llm_transport=httpx.MockTransport(llama),
+                       config_path=tmp_path / "app.toml")
     with TestClient(flask) as client:
         worker = client.app.state.worker
         hold, release = worker.hold, worker.release

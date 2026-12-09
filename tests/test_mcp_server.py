@@ -347,4 +347,4 @@ def test_foreign_host_header_is_refused_at_mcp(mcp_env):
     assert r.status_code == 421, (r.status_code, r.text[:120])
     r = client.post("/mcp", json=body, headers={**base, "Host": f"127.0.0.1:{port}"})
     assert r.status_code == 200, (r.status_code, r.text[:120])
-    assert len(r.json()["result"]["tools"]) == 33
+    assert len(r.json()["result"]["tools"]) == 35

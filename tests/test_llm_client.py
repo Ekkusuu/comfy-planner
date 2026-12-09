@@ -47,7 +47,7 @@ async def test_call_validates_and_sends_schema_with_runtime_enums(config, task):
     body = requests[0]
     schema = body["response_format"]["json_schema"]["schema"]
     assert body["response_format"]["type"] == "json_schema" and schema["properties"]["family"]["enum"] == ["Anima", "Krea-2"]
-    assert body["chat_template_kwargs"] == {"enable_thinking": False} and body["temperature"] == config.llm_temperature
+    assert body["chat_template_kwargs"] == {"enable_thinking": False} and "temperature" not in body and "max_tokens" not in body   # llama-server's own defaults apply
     system, user = body["messages"]
     assert system["role"] == "system" and system["content"].startswith("You are a test.") and DATA_RULE in system["content"]
     assert '"x": 1' in user["content"] and "Text: hello" in user["content"]

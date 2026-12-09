@@ -46,7 +46,7 @@ from app.llm import views as llm_views
 from app.llm.client import LlmClient
 from app.llm.runtime import LlmRuntime
 from app.llm.server import LlamaServer
-from app.llm_routes import ensure_can_switch, register_llm_routes
+from app.llm_routes import register_llm_routes
 from app.planning import content_safety
 from app.planning.context import PlanContext, unload_idle_tag_data
 from app.planning.loras import lora_text
@@ -372,11 +372,10 @@ def register_routes(app: FastAPI):
                 "llm_binary_found": c.llm_binary.is_file(),
                 "embeddings_enabled": c.embeddings_enabled, "embeddings_model_found": c.embeddings_model.is_file(), "reranker_enabled": c.reranker_enabled, "reranker_model_found": c.reranker_model.is_file(), "llm_url": c.llm_url, "llm_ctx_size": c.llm_ctx_size,
                 "llm_gpu_layers": c.llm_gpu_layers, "llm_enable_thinking": c.llm_enable_thinking,
-                "llm_temperature": c.llm_temperature, "llm_max_tokens": c.llm_max_tokens,
                 "llm_start_timeout": c.llm_start_timeout, "llm_stop_timeout": c.llm_stop_timeout,
                 "llm_keep_loaded_seconds": c.llm_keep_loaded_seconds,
-                "llm_active": c.active_profile.id, "llm_profiles": [llm_views.profile_view(p, c, st.llm_runtime) for p in c.profiles],
-                "llm_sends_data_off_pc": c.active_profile.sends_off_pc,
+                "llm_active": c.active.vendor, "llm_active_model": c.active.model, "llm_active_thinking": c.active.thinking,
+                "llm_connections": llm_views.connections_summary(c, st.llm_runtime), "llm_sends_data_off_pc": c.active.sends_off_pc,
                 "llm_extra_args": c.llm_extra_args, "allow_draft_cards": c.allow_draft_cards,
                 "wildcards_enabled": c.wildcards_enabled, "wildcards_llm_picks_lists": c.wildcards_llm_picks_lists, "wildcards_ideas_per_prompt": c.wildcards_ideas_per_prompt,
                 "wildcards_entries_per_list": c.wildcards_entries_per_list, "wildcards_max_idea_entries": c.wildcards_max_idea_entries,
@@ -396,8 +395,6 @@ def register_routes(app: FastAPI):
             clean = settings.validate(changes, st.config)
         except settings.SettingsError as e:
             return JSONResponse({"detail": str(e), "errors": e.errors}, status_code=422)
-        if "llm_active" in clean and clean["llm_active"] != st.config.active_profile.id:
-            ensure_can_switch(st)
         async with st.config_lock:
             await asyncio.to_thread(settings.write, st.config_path, clean)
             changed = settings.apply(st.config, st.config_path)

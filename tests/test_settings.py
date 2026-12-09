@@ -101,7 +101,9 @@ def test_llm_models_table_is_edited_in_place(client, toml_path):
     ({"hires_default": "yes"}, "hires_default"),
     ({"comfy_url": "localhost:8188"}, "comfy_url"),
     ({"comfy_install_dir": "C:/definitely/not/here"}, "comfy_install_dir"),
-    ({"llm_temperature": 5}, "llm_temperature"),
+    ({"llm_temperature": 0.2}, "llm_temperature"),               # gone: nothing sets the sampling any more
+    ({"llm_active": "openai"}, "llm_active"),                      # chosen through /api/llm/active, which checks the provider's own list
+    ({"llm_connections": []}, "llm_connections"),
     ({"llm_model": "llama"}, "llm_model"),
     ({"llm_models": {}}, "llm_models"),
     ({"safety_negative": "blurry"}, "safety_negative"),

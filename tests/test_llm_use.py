@@ -1,4 +1,4 @@
-"""A remote profile in use: the client's contract, logs and records, the GPU lease, a whole planning run, and the MCP tools."""
+"""A hosted model in use: the client's contract, logs and records, the GPU lease, a whole planning run, and the MCP tools."""
 import json
 import logging
 
@@ -7,7 +7,7 @@ import pytest
 
 from app.gpu import GpuLease
 from app.llm.client import LlmClient
-from app.llm.profiles import parse
+from app.llm.connections import Connection
 from app.llm.runtime import LlmRuntime
 from app.logs import close_logging, setup_logging
 from tests.llm_fakes import Router, chat_answer, fake_store
@@ -19,9 +19,9 @@ from tests.test_planning_flow import app  # noqa: F401  (the planning app fixtur
 KEY = "key-" + "Mm4Kq9Zt7Wx2"
 
 
-def remote(config, **over):
-    config.llm_profiles = [parse({"id": "go", "name": "OpenCode Go", "provider": "opencode-go", "model": "kimi-k2", **over})]
-    config.llm_active = "go"
+def remote(config):
+    config.llm_connections = [Connection("opencode-go", "key")]
+    config.llm_active, config.llm_active_model = "opencode-go", "kimi-k2"
     return config
 
 
@@ -29,7 +29,7 @@ def remote(config, **over):
 async def llm_client(config, task, tmp_path):
     router = Router()
     runtime = LlmRuntime(config, router.transport(), fake_store(tmp_path))
-    runtime.store.save("key-go", {"api_key": KEY})
+    runtime.store.save("key-opencode-go", {"api_key": KEY})
     remote(config)
     c = LlmClient(config, httpx.MockTransport(lambda r: httpx.Response(500, text="the local server must not be called")), runtime)
     c.router = router
@@ -40,7 +40,7 @@ async def llm_client(config, task, tmp_path):
 
 # ---------- the client ----------
 
-async def test_a_remote_profile_keeps_the_clients_contract(llm_client):
+async def test_a_hosted_model_keeps_the_clients_contract(llm_client):
     llm_client.router.add("POST", "https://opencode.ai/", chat_answer('{"name": "a", "family": "Anima"}'))
     result = await llm_client.call("demo", {"facts": "f", "text": "t"}, {"family": ["Anima"]})
     assert result == {"name": "a", "family": "Anima"}
@@ -76,7 +76,7 @@ async def test_a_dead_network_is_needs_attention(llm_client):
     assert result["needs_attention"] and "reach" in result["error"]
 
 
-async def test_the_local_profile_is_unchanged_when_active(config, task, tmp_path):
+async def test_local_is_unchanged_when_in_use(config, task, tmp_path):
     seen = []
 
     def handler(request):
@@ -84,7 +84,7 @@ async def test_the_local_profile_is_unchanged_when_active(config, task, tmp_path
         return httpx.Response(200, json=chat_answer('{"name": "a", "family": "Anima"}'))
     runtime = LlmRuntime(config, httpx.MockTransport(lambda r: httpx.Response(500)), fake_store(tmp_path))
     c = LlmClient(config, httpx.MockTransport(handler), runtime)
-    config.llm_profiles = [parse({"id": "go", "name": "Go", "provider": "opencode-go", "model": "m"})]          # exists, but local is active
+    config.llm_connections = [Connection("opencode-go", "key")]          # connected, but local is in use
     assert (await c.call("demo", {"facts": "f", "text": "t"}))["family"] == "Anima" and seen == ["/v1/chat/completions"]
     await c.close()
     await runtime.close()
@@ -92,7 +92,7 @@ async def test_the_local_profile_is_unchanged_when_active(config, task, tmp_path
 
 # ---------- logs and records ----------
 
-async def test_llm_calls_log_names_profile_and_model_and_hides_secrets(llm_client, config, tmp_path):
+async def test_llm_calls_log_names_provider_and_model_and_hides_secrets(llm_client, config, tmp_path):
     logs = tmp_path / "logs"
     setup_logging(logs)
     try:
@@ -101,7 +101,7 @@ async def test_llm_calls_log_names_profile_and_model_and_hides_secrets(llm_clien
     finally:
         close_logging()
     text = (logs / "llm-calls.log").read_text(encoding="utf-8")
-    assert "model OpenCode Go · kimi-k2" in text and "demo" in text
+    assert "model OpenCode Go · kimi-k2" in text and "demo" in text and "demo" in text
     assert KEY not in text and "AIzaSyA1234567890" not in text and "***" in text
 
 
@@ -122,7 +122,7 @@ def lease_for(config):
     return rec, GpuLease(FakeWorker(rec), FakeFreeComfy(rec), FakeServer(rec), config)
 
 
-async def test_a_remote_profile_takes_no_gpu_and_does_not_pause_the_queue(config):
+async def test_a_hosted_model_takes_no_gpu_and_does_not_pause_the_queue(config):
     rec, lease = lease_for(remote(config))
     async with lease:
         assert lease.active
@@ -171,23 +171,22 @@ async def test_switching_to_remote_stops_a_server_that_was_kept_loaded(config):
     await lease.close()
 
 
-# ---------- planning with a remote profile ----------
+# ---------- planning with a hosted model ----------
 
-def test_a_whole_plan_on_a_remote_profile_uses_neither_the_gpu_nor_the_local_server(app):
+def test_a_whole_plan_on_a_hosted_model_uses_neither_the_gpu_nor_the_local_server(app):
     st = app.state
     st.llm_runtime.store = fake_store(st.config.data_dir.parent)
-    st.llm_runtime.store.save("key-go", {"api_key": KEY})
+    st.llm_runtime.store.save("key-opencode-go", {"api_key": KEY})
     st.llm_runtime.http._client = httpx.AsyncClient(transport=httpx.MockTransport(app.llama), follow_redirects=False)      # the fake llama answers the provider too
-    assert app.client.post("/api/llm/profiles", json={"id": "go", "name": "OpenCode Go", "provider": "opencode-go", "model": "kimi-k2"}).status_code == 200
-    assert app.client.put("/api/llm/active", json={"profile": "go"}).status_code == 200
+    remote(st.config)
     app.two_jobs()
     plan = app.plan()
     assert plan["status"] == "done" and len(plan["job_ids"]) == 2
-    assert plan["model"] == "OpenCode Go · kimi-k2"                                           # the record names profile and model
+    assert plan["model"] == "OpenCode Go · kimi-k2"                                           # the record names provider and model
     assert app.llama.requests and "server.start" not in app.rec.calls and "worker.hold" not in app.rec.calls and "comfy.free" not in app.rec.calls
     assert all(call.startswith("llm:") for call in app.rec.calls)
     # and back on Local everything is as before
-    app.client.put("/api/llm/active", json={"profile": "local"})
+    st.config.llm_active = "local"
     app.rec.calls.clear()
     plan = app.plan()
     assert plan["status"] == "done" and plan["model"] == "gemma" and app.rec.calls[0] == "worker.hold" and "server.start" in app.rec.calls
@@ -195,30 +194,38 @@ def test_a_whole_plan_on_a_remote_profile_uses_neither_the_gpu_nor_the_local_ser
 
 # ---------- MCP ----------
 
-async def test_mcp_shows_profiles_without_secrets_and_may_only_switch_the_active_one(mcp_env):
+async def test_mcp_shows_models_without_secrets_and_may_only_switch_among_connected_providers(mcp_env):
     env = mcp_env
     client = env["client"]
     st = client.app.state
+    router = Router()
+    router.add("GET", "https://models.dev/api.json", {})
+    router.add("GET", "https://api.deepseek.com/v1/models", {"data": [{"id": "deepseek-chat"}, {"id": "deepseek-reasoner"}]})
+    st.llm_runtime.http._client = httpx.AsyncClient(transport=router.transport(), follow_redirects=False)       # nothing here may reach a real provider
     st.llm_runtime.store = fake_store(env["toml"].parent)
-    client.post("/api/llm/profiles", json={"id": "ds", "name": "DeepSeek", "provider": "deepseek", "model": "deepseek-chat", "api_key_env": "DEEPSEEK_API_KEY"})
-    client.put("/api/llm/profiles/ds/key", json={"api_key": KEY})
+    assert client.post("/api/llm/connections", json={"vendor": "deepseek", "method": "key", "api_key": KEY}).status_code == 200      # the user does this, in Settings
     api, server = make_server(client.app)
     try:
         out = await call_ok(server, "get_settings", {})
         s = out["settings"]
-        assert s["llm_active"] == "local" and s["llm_sends_data_off_pc"] is False
-        assert [p["id"] for p in s["llm_profiles"]] == ["local", "ds"] and s["llm_profiles"][1]["key"]["source"] == "stored"
-        assert KEY not in json.dumps(out) and "llm_profiles" in out["cannot_change"]
-        # profiles themselves: refused
-        err = await call_err(server, "update_settings", {"changes": {"llm_profiles": []}})
-        assert "Settings page" in err and len(st.config.llm_profiles) == 1
+        assert s["llm_active"] == "local" and s["llm_active_model"] and s["llm_sends_data_off_pc"] is False
+        assert s["llm_connections"] == [{"provider": "deepseek", "label": "DeepSeek", "method": "key", "method_label": "API key", "ready": True}]
+        assert KEY not in json.dumps(out) and "llm_connections" in out["cannot_change"] and "llm_active" in out["cannot_change"]
+        listed = await call_ok(server, "list_language_models", {})
+        assert [p["provider"] for p in listed["providers"]] == ["local", "deepseek"] and listed["in_use"]["provider"] == "local" and KEY not in json.dumps(listed)
+        assert {m["id"] for m in listed["providers"][1]["models"]} == {"deepseek-chat", "deepseek-reasoner"}
+        # connecting, and the settings that decide the model in use: refused, left to the app's Settings page
+        for name, value in (("llm_connections", []), ("llm_active", "deepseek"), ("llm_active_model", "deepseek-chat")):
+            assert "Settings page" in await call_err(server, "update_settings", {"changes": {name: value}})
+        assert len(st.config.llm_connections) == 1 and st.config.llm_active == "local"
+        names = {t.name for t in await server.list_tools()}
+        assert {"list_language_models", "switch_language_model"} <= names and not [n for n in names if "connect" in n or "login" in n or "sign_in" in n or "key" in n]
         # switching: allowed, applied at once, and says where it runs now
-        sw = await call_ok(server, "update_settings", {"changes": {"llm_active": "ds"}})
-        assert sw["changed"] == ["llm_active"] and sw["settings"] == {"llm_active": "ds"} and "leave this PC" in sw["note"] and sw["restart_needed"] is False
-        assert st.config.active_profile.id == "ds"
+        sw = await call_ok(server, "switch_language_model", {"provider": "deepseek", "model": "deepseek-chat"})
+        assert sw["in_use"]["label"] == "DeepSeek · deepseek-chat" and "leave this PC" in sw["note"] and st.config.active.vendor == "deepseek"
         assert (await call_ok(server, "get_settings", {}))["settings"]["llm_sends_data_off_pc"] is True
-        assert "no LLM profile" in await call_err(server, "update_settings", {"changes": {"llm_active": "nope"}})
-        back = await call_ok(server, "update_settings", {"changes": {"llm_active": "local"}})
-        assert "this PC" in back["note"]
+        # only what a connected provider lists
+        assert "choose one of the models" in (await call_err(server, "switch_language_model", {"provider": "deepseek", "model": "typed-by-an-agent"})).lower()
+        assert "not connected" in await call_err(server, "switch_language_model", {"provider": "openai", "model": "gpt-5.2"})
     finally:
         await api.close()
