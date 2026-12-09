@@ -216,7 +216,7 @@
         </SettingRow>
         <SettingRow label="Start command" id="s-cli" changed={isNew('comfy_cli')} error={err('comfy_cli')}
           hint="Run by Start ComfyUI. “comfy” is the comfy-cli tool.">
-          <input class="field mono" id="s-cli" bind:value={d.comfy_cli} spellcheck="false" style="max-width:240px" />
+          <input class="field mono field-short" id="s-cli" bind:value={d.comfy_cli} spellcheck="false" />
         </SettingRow>
       </div>
     </section>
@@ -267,7 +267,7 @@
       <div class="card">
         <SettingRow label="Model" id="s-model" changed={isNew('llm_model')} error={err('llm_model')}
           hint={chosen ? (chosen.found ? chosen.path : `File not found: ${chosen.path}`) : ''}>
-          <select class="select" id="s-model" bind:value={d.llm_model} style="min-width:200px">
+          <select class="select" id="s-model" bind:value={d.llm_model}>
             {#each modelNames as name}<option value={name}>{name}</option>{/each}
           </select>
         </SettingRow>
@@ -501,7 +501,7 @@
   .fname { color: var(--muted); }
   .found { display: inline-flex; align-items: center; gap: 8px; height: 32px; color: var(--text-soft); }
   .dl.cfg { grid-template-columns: 200px minmax(0, 1fr); padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); gap: 0; }
-  .dl.cfg dt, .dl.cfg dd { padding: 11px 16px; border-top: 1px solid var(--line); }
+  .dl.cfg dt, .dl.cfg dd { padding: 12px 16px; border-top: 1px solid var(--line); }
   .dl.cfg dt:first-of-type, .dl.cfg dt:first-of-type + dd { border-top: 0; }
   .dl.cfg dd { overflow-wrap: anywhere; color: var(--text-soft); }
   @media (max-width: 700px) { .dl.cfg { grid-template-columns: 1fr; } .dl.cfg dd { border-top: 0; padding-top: 0; } }

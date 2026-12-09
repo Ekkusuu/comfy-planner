@@ -153,13 +153,13 @@
 
 <style>
   .fm { position: relative; display: inline-flex; }
-  .fm-btn { color: var(--text-soft); padding-right: 9px; }
+  .fm-btn { color: var(--text-soft); padding-right: 8px; }
   .fm-btn :global(svg.i) { color: var(--muted); transition: transform 0.25s var(--ease); }
   .fm-btn[aria-expanded='true'] :global(svg.i) { transform: rotate(180deg); }
   .fm-btn[aria-expanded='true'], .fm-btn.on { border-color: var(--line3); color: var(--text); }
   .fm-k { color: var(--muted); }
   .fm-v { color: var(--text); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fm-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--raised); color: var(--text); font-size: var(--fs-xs); line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .fm-n { min-width: 18px; height: 18px; padding: 0 6px; border-radius: var(--r-pill); background: var(--raised); color: var(--text); font-size: var(--fs-xs); line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 
   .fm-pop { position: absolute; z-index: 40; left: 0; top: calc(100% + 6px); width: 248px; max-width: calc(100vw - 24px); padding: 6px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); transform-origin: 16px 0; }
   .fm-pop.single { width: 184px; }

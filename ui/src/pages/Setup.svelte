@@ -308,7 +308,7 @@
             </div>
           </SettingRow>
           <SettingRow label="Name" id="su-name" error={modelErrors.name} hint="How the model is listed in Settings. Any name is fine.">
-            <input class="field" id="su-name" bind:value={modelName} oninput={() => (nameTouched = true)} maxlength="60" style="max-width:260px" />
+            <input class="field field-short" id="su-name" bind:value={modelName} oninput={() => (nameTouched = true)} maxlength="60" />
           </SettingRow>
         </div>
         <div class="acts">
@@ -332,9 +332,9 @@
 
 <style>
   .note { color: var(--muted); max-width: 64ch; margin-top: -12px; }
-  .steps { display: grid; gap: 34px; }
+  .steps { display: grid; gap: 32px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
-  .state { display: flex; align-items: center; gap: 9px; color: var(--text-soft); font-size: var(--fs-md); line-height: 1.45; }
+  .state { display: flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: var(--fs-md); line-height: 1.45; }
   .state .dot { flex: none; }
   .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .finds { display: grid; gap: 6px; font-size: var(--fs-sm); }
@@ -353,7 +353,6 @@
   .part:first-child { border-top: 0; }
   .part > :global(svg.i) { margin-top: 3px; width: 14px; height: 14px; color: var(--mint); animation: spin 0.8s linear infinite; }
   .part .dot { margin-top: 6px; }
-  .part .dot.bad { background: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
   .tx { min-width: 0; display: grid; gap: 2px; font-size: var(--fs-md); line-height: 1.45; }
   .tx b { font-weight: 500; color: var(--text); }
   .tx span { color: var(--muted); }

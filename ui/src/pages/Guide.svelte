@@ -139,7 +139,7 @@
   .body h2 { display: flex; align-items: center; gap: 8px; }
   .body h2 :global(svg.i) { color: var(--muted); }
   .lead { color: var(--text); font-size: var(--fs-md); }
-  .body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
+  .body ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: var(--fs-md); line-height: 1.5; }
   .body li { position: relative; padding-left: 14px; }
   .body li::before { content: ''; position: absolute; left: 0; top: 7px; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--faint); }
   .go { position: relative; margin-top: 4px; width: fit-content; color: var(--text-soft); font-size: var(--fs-sm); border-bottom: 1px solid var(--line2); transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }

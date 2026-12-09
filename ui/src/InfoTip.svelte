@@ -71,9 +71,9 @@
   .info { position: relative; width: 20px; height: 20px; margin: -3px 0; border-radius: 50%; display: inline-grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease); }
   .info::after { content: ''; position: absolute; inset: -2px; } /* a 24px target */
   .info:hover, .info.on { color: var(--text-soft); }
-  .info :global(svg.i) { width: 13px; height: 13px; }
+  .info :global(svg.i) { width: 14px; height: 14px; }
   .bubble {
-    position: fixed; z-index: 60; width: max-content; max-width: 260px; padding: 8px 11px; border-radius: var(--r-md);
+    position: fixed; z-index: 60; width: max-content; max-width: 260px; padding: 8px 12px; border-radius: var(--r-md);
     background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-pop);
     color: var(--text); font-size: var(--fs-sm); line-height: 1.45; font-weight: 400; text-align: left; white-space: normal;
     transform: translate(-50%, 4px); transform-origin: 50% 100%; opacity: 0; visibility: hidden; pointer-events: none;

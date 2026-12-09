@@ -116,7 +116,7 @@
   .row { display: flex; gap: 12px; overflow-x: auto; padding: 4px 18px 8px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; scroll-padding: 0 18px; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
 
-  .tile { flex: none; width: 228px; scroll-snap-align: start; text-align: left; display: grid; align-content: start; gap: 9px; padding: 0; border-radius: var(--r-xl); transition: transform 0.15s var(--ease); }
+  .tile { flex: none; width: 228px; scroll-snap-align: start; text-align: left; display: grid; align-content: start; gap: 8px; padding: 0; border-radius: var(--r-xl); transition: transform 0.15s var(--ease); }
   .tile:active { transform: scale(0.98); }
   .tile:focus-visible { outline: none; }
   .cover { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r-xl); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.25s var(--ease); }
@@ -127,7 +127,7 @@
   .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); background: var(--ph-glow), var(--raised); }
   .ph :global(svg.i) { width: 24px; height: 24px; }
   /* hovering (or keyboard focus) fades the workflow's description in over its cover */
-  .about { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 11px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
+  .about { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 12px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
   .about-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; line-clamp: 7; overflow: hidden; text-wrap: pretty; transform: translateY(4px); transition: transform 0.3s var(--ease); }
   .tile:hover .about, .tile:focus-visible .about { opacity: 1; }
   .tile:hover .about-text, .tile:focus-visible .about-text { transform: none; }

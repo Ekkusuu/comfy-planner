@@ -504,7 +504,7 @@
 <style>
   .tools { display: grid; gap: 10px; }
   .toolbar :global(.search-box) { max-width: 420px; }
-  .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .day-name { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
   .grid { display: flex; flex-wrap: wrap; gap: 8px; }

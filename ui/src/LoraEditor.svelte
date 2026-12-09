@@ -267,11 +267,11 @@
           <span class="lb"><label for="l-what">What it does</label></span>
           <textarea id="l-what" class="textarea" rows="2" bind:value={draft.what_it_does} use:grow></textarea>
           <span class="lb"><label for="l-kind">Kind</label></span>
-          <select id="l-kind" class="select" style="max-width:220px" bind:value={draft.kind}>
+          <select id="l-kind" class="select field-short" bind:value={draft.kind}>
             {#each live.config.lora_kinds as k}<option value={k}>{kindLabel(k)}</option>{/each}
           </select>
           <span class="lb"><label for="l-family">Family</label><InfoTip text="The base model it was trained for. It only works with workflows of the same family." /></span>
-          <select id="l-family" class="select" style="max-width:220px" bind:value={draft.family}>
+          <select id="l-family" class="select field-short" bind:value={draft.family}>
             {#each live.config.card_families as f}<option value={f}>{f}</option>{/each}
           </select>
           <span class="lb"><label for="l-trig">Trigger words</label><InfoTip text="Words that must be in the prompt for the LoRA to take effect. The planner adds them automatically." /></span>

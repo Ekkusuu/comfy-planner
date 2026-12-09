@@ -162,7 +162,7 @@
   {:else}
     <div class="reveal" class:open={importing && lists.length}>
       <div>
-        <div class="composer" style="gap:8px">
+        <div class="composer tight">
           <h3>Import a wildcard folder</h3>
           {@render form(false)}
         </div>
@@ -278,7 +278,7 @@
   .switch[aria-checked='mixed']::after { transform: translateX(7px); background: var(--mint); opacity: 0.7; }
   .wc-preview { padding: 2px 16px 12px 38px; }
   .wc-entries { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: var(--fs-sm); scrollbar-width: thin; }
-  .wc-entries span { padding: 2px 7px; border-radius: var(--r-sm); background: var(--raised); color: var(--text-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-entries span { padding: 2px 8px; border-radius: var(--r-sm); background: var(--raised); color: var(--text-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wc-form { display: flex; gap: 10px; width: 100%; }
   .wc-form .field { flex: 1; }
   .wc-empty-form { width: min(560px, 100%); display: grid; gap: 8px; }

@@ -167,7 +167,7 @@
   .dd h4 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-soft); }
   .dd-sub { font-size: var(--fs-sm); line-height: 1.5; }
   .dd-files { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
-  .dd-files li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; min-width: 0; }
+  .dd-files li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-width: 0; }
   .dd-files li + li { border-top: 1px solid var(--line); }
   .dd-what { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
   .dd-path { overflow-wrap: anywhere; }
@@ -180,7 +180,7 @@
   .dd-warn { padding: 10px 12px; border: 1px solid var(--amber-line); border-radius: var(--r-md); background: var(--amber-dim); }
   .dd-warn p { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-md); line-height: 1.5; color: var(--amber); }
   .dd-warn p :global(svg.i), .dd-block :global(svg.i), .dd-err :global(svg.i) { flex: none; margin-top: 2px; }
-  .dd-tick { display: flex; align-items: center; gap: 9px; font-size: var(--fs-md); cursor: pointer; }
+  .dd-tick { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); cursor: pointer; }
   .dd-block, .dd-err { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--red-line); border-radius: var(--r-md); background: var(--red-dim); color: var(--red); font-size: var(--fs-md); line-height: 1.5; }
   .dd-foot { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
   .dd-total { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }

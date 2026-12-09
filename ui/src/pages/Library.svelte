@@ -182,7 +182,7 @@
 
     <div class="reveal" class:open={importing}>
       <div>
-        <div class="composer" style="gap:6px" tabindex="-1" bind:this={importPanel} aria-label="Import a workflow" role="group">
+        <div class="composer tight" tabindex="-1" bind:this={importPanel} aria-label="Import a workflow" role="group">
           <h3>Saved in ComfyUI</h3>
           {#if down}
             <div class="off">
@@ -202,7 +202,7 @@
                 {@const have = importedFor(item.path)}
                 <li>
                   <span class="nm" title={item.name}>{displayName(item.name).label}</span>
-                  {#if have}<span class="muted" style="font-size:var(--fs-sm)">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
+                  {#if have}<span class="muted sm">{have.runnable ? 'Imported' : 'Imported, not runnable'}</span>{/if}
                   <button class="btn sm" disabled={busyPath !== null || down} onclick={() => doImport(item)}>
                     {#if busyPath === item.path}<span class="spin" style="display:grid"><Icon name="loader" /></span>Importing{:else}{have ? 'Re-import' : 'Import'}{/if}
                   </button>
@@ -235,7 +235,7 @@
           <div class="wf-cell">
             <button class="wf" class:open={open === w.id} data-wf={w.id} onclick={() => openSheet(w.id)} aria-haspopup="dialog">
               <span class="cover">
-                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
+                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy} quiet={chip.tone === 'ok'}>{chip.text}</CoverBadge>
                 {#if w.cover_image_id !== null && !broken[w.cover_image_id]}
                   <img src={api.thumbUrl(w.cover_image_id)} alt="" loading="lazy" decoding="async" onerror={() => (broken[w.cover_image_id] = true)} />
                 {:else}
@@ -304,14 +304,14 @@
   .off { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
   .off p { flex: 1; min-width: 240px; font-size: var(--fs-sm); }
   .imports { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
-  .imports li { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .imports li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .imports li:first-child { border-top: 0; }
   .imports .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .wfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
   .wf-cell { position: relative; min-width: 0; display: grid; }
   .wf-del { position: absolute; top: 6px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
-  .wf-del :global(svg.i) { width: 13px; height: 13px; }
+  .wf-del :global(svg.i) { width: 14px; height: 14px; }
   .wf-cell:hover .wf-del, .wf-del:focus-visible { opacity: 1; }
   .wf-cell:hover :global(.cover-badge), .wf-cell:has(.wf-del:focus-visible) :global(.cover-badge) { opacity: 0; } /* the badge and the delete button share the corner */
   .wf-del:hover, .wf-del:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
@@ -325,10 +325,10 @@
   .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); animation: fadein 0.45s var(--ease) backwards; }
   .wf:hover .cover img { transform: scale(1.03); }
   .cover::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 var(--line); pointer-events: none; }
-  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--faint); font-size: var(--fs-sm); background: var(--ph-glow); }
+  .ph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); background: var(--ph-glow); }
   .ph :global(svg.i) { width: 22px; height: 22px; }
   /* the name and, under it, the variant that tells workflows apart: in full, on as many lines as it needs */
-  .meta { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 12px 14px 13px; min-width: 0; }
+  .meta { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 12px 14px; min-width: 0; }
   .wf-name { display: grid; gap: 2px; align-content: start; min-width: 0; }
   .wf-title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
   .wf-variant { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; overflow-wrap: anywhere; }

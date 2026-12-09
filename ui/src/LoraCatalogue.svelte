@@ -300,7 +300,7 @@
             >
               <span class="lc-cover">
                 <LoraCover entry={l} />
-                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy}>{chip.text}</CoverBadge>
+                <CoverBadge at="tr" tone={chip.tone} busy={chip.busy} quiet={chip.tone === 'ok'}>{chip.text}</CoverBadge>
                 {#if l.card?.what_it_does || tags.length}
                   <span class="lc-about" aria-hidden="true">
                     <span class="lc-about-text" id="lc-d-{i}">{l.card?.what_it_does || ''}</span>
@@ -374,7 +374,7 @@
   }
   .lc-active { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
   .lc-showing { color: var(--muted); font-size: var(--fs-sm); margin-right: 2px; }
-  .lc-chip { height: 24px; padding: 0 6px 0 9px; border-radius: var(--r-md); background: var(--raised); border: 1px solid transparent; color: var(--text-soft); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 5px; max-width: 100%; transition: border-color 0.2s var(--ease), color 0.2s var(--ease); }
+  .lc-chip { height: 24px; padding: 0 6px 0 8px; border-radius: var(--r-md); background: var(--raised); border: 1px solid transparent; color: var(--text-soft); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 5px; max-width: 100%; transition: border-color 0.2s var(--ease), color 0.2s var(--ease); }
   .lc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-chip :global(svg.i) { width: 12px; height: 12px; flex: none; color: var(--muted); }
   .lc-chip:hover { border-color: var(--line2); color: var(--text); }
@@ -384,7 +384,7 @@
   .lc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 14px; }
   .lc-cell { position: relative; min-width: 0; }
   .lc-cell.lc-up { z-index: 20; }
-  .lc-tile { width: 100%; text-align: left; display: grid; align-content: start; gap: 9px; padding: 0; border-radius: var(--r-xl); transition: transform 0.15s var(--ease); }
+  .lc-tile { width: 100%; text-align: left; display: grid; align-content: start; gap: 8px; padding: 0; border-radius: var(--r-xl); transition: transform 0.15s var(--ease); }
   .lc-tile:active { transform: scale(0.98); }
   .lc-tile:focus-visible { outline: none; }
   .lc-cover { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--r-xl); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); transition: box-shadow 0.25s var(--ease); }
@@ -392,7 +392,7 @@
   .lc-tile.open .lc-cover, .lc-tile.picked .lc-cover { box-shadow: 0 0 0 2px var(--mint); }
   .lc-tile:focus-visible .lc-cover { box-shadow: 0 0 0 2px var(--mint), 0 0 0 5px var(--mint-dim); }
   /* hovering (or keyboard focus) fades the description in over the cover, as the workflow picker does */
-  .lc-about { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 11px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
+  .lc-about { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 12px; background: var(--veil); opacity: 0; transition: opacity 0.25s var(--ease); pointer-events: none; }
   .lc-about-text { font-size: var(--fs-sm); line-height: 1.45; color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; text-wrap: pretty; overflow-wrap: anywhere; }
   .lc-about-tags { font-size: var(--fs-xs); color: var(--mint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-tile:hover .lc-about, .lc-tile:focus-visible .lc-about { opacity: 1; }
@@ -405,11 +405,11 @@
 
   .lc-tagbtn { position: absolute; top: 6px; right: 6px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); font-size: var(--fs-xs); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
   .lc-delbtn { position: absolute; top: 38px; right: 6px; z-index: 3; width: 26px; height: 26px; border-radius: var(--r-pill); display: grid; place-items: center; background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); opacity: 0; transition: opacity 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease); }
-  .lc-delbtn :global(svg.i) { width: 13px; height: 13px; }
+  .lc-delbtn :global(svg.i) { width: 14px; height: 14px; }
   .lc-cell:hover .lc-delbtn, .lc-delbtn:focus-visible { opacity: 1; }
   .lc-delbtn:hover, .lc-delbtn:focus-visible { border-color: var(--red-line); color: var(--red); background: var(--red-dim); }
   @media (hover: none) { .lc-delbtn { opacity: 1; } }
-  .lc-tagbtn :global(svg.i) { width: 13px; height: 13px; }
+  .lc-tagbtn :global(svg.i) { width: 14px; height: 14px; }
   .lc-tagbtn.has { color: var(--mint); }
   .lc-cell:hover .lc-tagbtn, .lc-tagbtn:focus-visible, .lc-tagbtn[aria-expanded='true'] { opacity: 1; }
   .lc-tagbtn:hover { border-color: var(--mint-line); color: var(--text); }

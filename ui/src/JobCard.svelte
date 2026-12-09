@@ -308,7 +308,7 @@
               <dd>
                 <div class="row">
                   {#if canReplan}
-                    <span style="flex:1;min-width:200px;max-width:380px">
+                    <span class="pick-wf">
                       <select class="select" aria-label="Workflow" value={job.workflow_id ?? ''} onchange={(e) => chooseWorkflow(e.currentTarget.value)}>
                         {#each choices as x}<option value={x.id} title={x.title}>{displayName(x.title).label}</option>{/each}
                       </select>
@@ -343,7 +343,7 @@
                 <dt>Scheduler</dt>
                 <dd>
                   <div class="row">
-                    <span style="width:200px">
+                    <span class="pick-sm">
                       {#if opt.schedulers.length}
                         <select class="select" aria-label="Scheduler" value={val('scheduler')} onchange={(e) => setField('scheduler', e.currentTarget.value)}>
                           {#each opt.schedulers.includes(val('scheduler')) ? opt.schedulers : [val('scheduler'), ...opt.schedulers] as o}<option value={o}>{o}</option>{/each}
@@ -380,8 +380,8 @@
                   <div class="row">
                     <button class="switch" role="switch" aria-checked={!!val('hires')} aria-label="Hires pass" onclick={() => setField('hires', !val('hires'))}></button>
                     {#if val('hires')}
-                      <label class="row muted" style="gap:6px">Steps <input class="field num mini" type="number" min="1" max="200" value={val('hires_steps') ?? ''} onchange={(e) => inlineNum('hires_steps', e, 1, 200, true)} /></label>
-                      <label class="row muted" style="gap:6px">Denoise <input class="field num mini" type="number" min="0" max="1" step="0.05" value={val('hires_denoise') ?? ''} onchange={(e) => inlineNum('hires_denoise', e, 0, 1, false)} /></label>
+                      <label class="row tight muted">Steps <input class="field num mini" type="number" min="1" max="200" value={val('hires_steps') ?? ''} onchange={(e) => inlineNum('hires_steps', e, 1, 200, true)} /></label>
+                      <label class="row tight muted">Denoise <input class="field num mini" type="number" min="0" max="1" step="0.05" value={val('hires_denoise') ?? ''} onchange={(e) => inlineNum('hires_denoise', e, 0, 1, false)} /></label>
                     {:else}
                       <span class="muted">Off</span>
                     {/if}
@@ -393,7 +393,7 @@
 
               <dt>Negative<InfoTip text="What to keep out of the image. It starts from the workflow's own negative, minus any tags you removed in Settings." /></dt>
               <dd>
-                <div class="row" style="align-items:flex-start">
+                <div class="row top">
                   <textarea class="textarea" rows="2" aria-label="Negative prompt" value={negDraft ?? val('negative') ?? ''} use:autogrow oninput={(e) => (negDraft = e.currentTarget.value)} onblur={commitNegative} placeholder="Nothing to avoid"></textarea>
                   {@render lockBtn(['negative'], 'negative prompt')}
                 </div>

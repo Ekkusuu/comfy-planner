@@ -4,12 +4,17 @@
   import Icon from './Icon.svelte'
 
   // at: the corner (tl, tr, bl). tone: ok | draft. busy: a spinner before the text. round: a bare icon in a circle.
-  let { at = 'tl', tone = '', busy = false, round = false, children } = $props()
+  // quiet: nothing on the picture, the words only for a screen reader (a state that needs no attention, such as an approved card).
+  let { at = 'tl', tone = '', busy = false, round = false, quiet = false, children } = $props()
 </script>
 
-<span class="cover-badge {at} {tone}" class:round>
-  {#if busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}{@render children()}
-</span>
+{#if quiet}
+  <span class="sr">{@render children()}</span>
+{:else}
+  <span class="cover-badge {at} {tone}" class:round>
+    {#if busy}<span class="spin" style="display:grid"><Icon name="loader" /></span>{/if}{@render children()}
+  </span>
+{/if}
 
 <style>
   .cover-badge { position: absolute; z-index: 1; height: 22px; padding: 0 8px; border-radius: var(--r-sm); background: var(--overlay); border: 1px solid var(--line2); color: var(--text-soft); font-size: var(--fs-xs); font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: opacity 0.2s var(--ease); }

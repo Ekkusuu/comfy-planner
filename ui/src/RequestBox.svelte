@@ -333,7 +333,7 @@
   .tiles :global(.nav) { top: 2px; right: -6px; }
   .wf-head { display: flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding-right: 64px; }
   .ask { font-size: var(--fs-md); font-weight: 500; color: var(--text-soft); margin-right: 2px; }
-  .sel { display: inline-flex; align-items: center; gap: 9px; min-width: 0; height: 36px; margin-left: -4px; padding: 0 8px 0 4px; border-radius: var(--r-lg); color: var(--text); transition: background 0.2s var(--ease); }
+  .sel { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 36px; margin-left: -4px; padding: 0 8px 0 4px; border-radius: var(--r-lg); color: var(--text); transition: background 0.2s var(--ease); }
   .sel:hover { background: var(--raised); }
   .sel:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
   .mini { width: 32px; height: 26px; border-radius: var(--r-sm); overflow: hidden; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); display: grid; place-items: center; flex: none; color: var(--faint); }

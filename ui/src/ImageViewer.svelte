@@ -255,7 +255,7 @@
       </div>
       <aside class="recipe">
         <div class="rh">
-          <div style="min-width:0;flex:1">
+          <div class="grow">
             <h2 title={r.workflow_title}>{made.name}</h2>
             {#if made.variant}<p class="variant">{made.variant}</p>{/if}
             <p class="muted">{when(cur.finished_at)} · Job {cur.job_id}, image {cur.idx}</p>

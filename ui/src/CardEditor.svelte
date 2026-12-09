@@ -205,7 +205,7 @@
           <span class="lb"><label for="c-best">Best for</label></span>
           <input id="c-best" class="field" bind:value={draft.best_for} />
           <span class="lb"><label for="c-family">Family</label><InfoTip text="The kind of base model the workflow uses. A LoRA only works with workflows of the same family." /></span>
-          <select id="c-family" class="select" style="max-width:220px" bind:value={draft.family}>
+          <select id="c-family" class="select field-short" bind:value={draft.family}>
             {#each live.config.card_families as f}<option value={f}>{f}</option>{/each}
           </select>
         </div>
@@ -215,7 +215,7 @@
         <h4 class="hx">Prompt style</h4>
         <div class="cf-grid">
           <span class="lb">Kind</span>
-          <div class="seg" role="radiogroup" aria-label="Prompt kind" style="justify-self:start">
+          <div class="seg start" role="radiogroup" aria-label="Prompt kind">
             {#each [['tags', 'Tags'], ['sentences', 'Sentences'], ['mixed', 'Mixed']] as [k, label]}
               <button role="radio" aria-checked={draft.prompt_style.kind === k} onclick={() => (draft.prompt_style.kind = k)}>{label}</button>
             {/each}
@@ -330,7 +330,7 @@
   .slots-wrap { overflow-x: auto; margin-top: 8px; }
   .slots { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .slots th { text-align: left; font-weight: 500; color: var(--muted); font-size: var(--fs-xs); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
-  .slots td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .slots td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   .slots tr:last-child td { border-bottom: 0; }
   .slots td:first-child { white-space: nowrap; color: var(--text-soft); }
   .slots td.def { color: var(--muted); overflow-wrap: anywhere; }
