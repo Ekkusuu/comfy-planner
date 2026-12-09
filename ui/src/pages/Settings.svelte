@@ -1,12 +1,14 @@
 <script>
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { api } from '../api.js'
   import { copyText } from '../clipboard.js'
-  import { live, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
+  import { live, route, toast, toastError, toastLoadError, unsaved } from '../store.svelte.js'
+  import { llm } from '../llm.svelte.js'
   import Icon from '../Icon.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
   import SettingRow from '../SettingRow.svelte'
   import SaveBar from '../SaveBar.svelte'
+  import LlmProfiles from '../LlmProfiles.svelte'
   import TagInput from '../TagInput.svelte'
   import UpdateState from '../UpdateState.svelte'
 
@@ -20,7 +22,7 @@
   ]
 
   // ----- the section list: beside the settings from 1200px, a row above them below that -----
-  const SECTIONS = [['comfy', 'ComfyUI'], ['jobs', 'Jobs'], ['llm', 'Local LLM'], ['cards', 'Cards'], ['wildcards', 'Wildcards'], ['agents', 'AI agents'], ['startup', 'Startup'], ['about', 'About']]
+  const SECTIONS = [['comfy', 'ComfyUI'], ['jobs', 'Jobs'], ['llm', 'Language model'], ['cards', 'Cards'], ['wildcards', 'Wildcards'], ['agents', 'AI agents'], ['startup', 'Startup'], ['about', 'About']]
   let current = $state('comfy')
   let picked = '' // the section last chosen from the list: it stays marked when the page can't scroll it to the top
   const part = (id) => document.getElementById(`set-${id}`)
@@ -70,6 +72,13 @@
   // on arrival, and again once an app that was out of reach answers
   $effect(() => {
     if (!live.offline) untrack(() => d || fetchConfig())
+  })
+  // an address like #/settings?part=llm goes straight to that part
+  let opened = false
+  $effect(() => {
+    if (!d || opened || !SECTIONS.some(([id]) => id === route.query.part)) return
+    opened = true
+    tick().then(() => show(route.query.part))
   })
   // The changes outlive the page: leaving Settings and coming back shows them still waiting (the rail marks them).
   $effect(() => {
@@ -142,6 +151,7 @@
   const modelNames = $derived(d ? Object.keys(d.llm_models) : [])
   const chosen = $derived(server?.llm_models.find((m) => m.name === d?.llm_model))
   const noModel = $derived(!!server && !chosen?.found) // the planner has no model file to start
+  const needModel = $derived(noModel && llm.active === 'local') // and it is the local model that plans: a hosted profile needs none
   let addModel = $state(false)
   let opening = $state(false)
   async function openModels() {
@@ -240,8 +250,11 @@
     </section>
 
     <section class="stack" id="set-llm">
-      <div class="gh"><h2 tabindex="-1">Local LLM</h2><p>The model that plans your jobs and writes cards. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
-      {#if noModel}
+      <div class="gh"><h2 tabindex="-1">Language model</h2><p>The model that plans your jobs and writes cards. Run it on this PC, or use a hosted provider or a subscription. The one marked In use answers; switching applies at once.</p></div>
+      <LlmProfiles />
+
+      <div class="gh sub"><h3>Local model</h3><p>The built-in profile. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
+      {#if needModel}
         <div class="banner setup" role="status">
           <Icon name="alert" />
           <div class="tx">
@@ -265,7 +278,7 @@
         </SettingRow>
       </div>
 
-      {#if !noModel}
+      {#if !needModel}
         <div>
           <button class="disclose" aria-expanded={addModel} onclick={() => (addModel = !addModel)}><Icon name="chevright" />Add another model</button>
           <div class="details" class:open={addModel}>
@@ -468,6 +481,8 @@
   }
   .aside { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); }
   .gh { display: grid; gap: 3px; }
+  .gh.sub { margin-top: 12px; }
+  .gh h3 { font-size: var(--fs-md); font-weight: 600; }
   .gh h2 { justify-self: start; font-size: var(--fs-lg); font-weight: 600; } /* its focus ring (from the section list) fits the words */
   .gh p { color: var(--muted); font-size: var(--fs-sm); max-width: 64ch; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); }
