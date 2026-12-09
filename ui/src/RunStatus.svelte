@@ -2,6 +2,7 @@
   // What the running row on the Queue page says beside its picture: a labelled bar for the image being made and one for the
   // whole job or batch, the time spent and an estimate of the time left, the prompt in the making, and the finished images.
   // Everything comes from the job list, the progress events and the running job itself (loaded again as its images change).
+  import Icon from './Icon.svelte'
   import { api } from './api.js'
   import { live, comfyUp, toastLoadError, imageTotals } from './store.svelte.js'
   import { clamped } from './motion.js'
