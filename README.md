@@ -13,8 +13,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 <a href="assets/screenshots/queue.png"><img src="assets/screenshots/queue.png" alt="The Queue page: a running batch with its preview and progress bars, and the waiting jobs" width="49%"></a><br>
 <a href="assets/screenshots/gallery.png"><img src="assets/screenshots/gallery.png" alt="The Gallery page: a grid of images and folders grouped by day" width="32.4%"></a>
 <a href="assets/screenshots/viewer.png"><img src="assets/screenshots/viewer.png" alt="The image viewer: a picture beside its request, prompt, LoRAs and settings" width="32.4%"></a>
-<a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" alt="The Library page: a grid of LoRAs with their covers" width="32.4%"></a><br>
-<sub>The workflows, LoRAs, prompts and pictures shown are placeholders.</sub>
+<a href="assets/screenshots/library.png"><img src="assets/screenshots/library.png" alt="The Library page: a grid of LoRAs with their covers" width="32.4%"></a>
 </p>
 
 **[Download the latest version](https://github.com/Ekkusuu/comfy-planner/releases/latest)** · **[Report a problem](https://github.com/Ekkusuu/comfy-planner/issues)**
