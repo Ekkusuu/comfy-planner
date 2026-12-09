@@ -1,7 +1,10 @@
 """Settings loaded from config/app.toml."""
+import logging
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from app.llm import profiles as llm_profiles
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config" / "app.toml"
@@ -98,6 +101,9 @@ class Config:
     llm_keep_loaded_seconds: float = 120.0         # how long the LLM stays loaded after planning, in case another plan follows (0 = stop at once)
     llm_extra_args: list[str] = field(default_factory=list)
     allow_draft_cards: bool = False                # the planner may use cards you haven't approved
+    # LLM profiles (see [llm] active and [[llm.profiles]] in app.toml): the built-in "local" profile is the llama.cpp setup above
+    llm_active: str = "local"                      # id of the profile that answers
+    llm_profiles: list = field(default_factory=list)       # the other profiles (app.llm.profiles.Profile); never hold a secret
     # search by meaning (see [embeddings] in app.toml). A small model on the CPU, never on the GPU.
     embeddings_enabled: bool = True                # off: keyword search (BM25) only, exactly as before
     embeddings_model: Path = ROOT / "models" / "embeddings" / "embeddinggemma-300m" / "embeddinggemma-300M-Q8_0.gguf"
@@ -141,6 +147,22 @@ class Config:
     @property
     def llm_url(self) -> str:
         return f"http://{self.llm_host}:{self.llm_port}"
+
+    @property
+    def profiles(self) -> list:
+        """Every profile: the built-in local one first, then the ones from app.toml."""
+        return [llm_profiles.local_profile(self), *self.llm_profiles]
+
+    @property
+    def active_profile(self):
+        """The profile that answers now (the local one if the chosen id no longer exists)."""
+        return next((p for p in self.profiles if p.id == self.llm_active), self.profiles[0])
+
+    @property
+    def llm_label(self) -> str:
+        """What logs and 'built with' fields name: the local model's name as before, or 'Profile name · model'."""
+        p = self.active_profile
+        return self.llm_model if p.is_local else p.label
 
     @property
     def llm_model_path(self) -> Path:
@@ -214,6 +236,10 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     cfg.llm_keep_loaded_seconds = llm.get("keep_loaded_seconds", cfg.llm_keep_loaded_seconds)
     cfg.llm_extra_args = list(llm.get("extra_args", []))
     cfg.allow_draft_cards = cards.get("allow_draft_cards", cfg.allow_draft_cards)
+    cfg.llm_active = str(llm.get("active", cfg.llm_active)).strip() or "local"
+    cfg.llm_profiles, problems = llm_profiles.load_all(llm.get("profiles", []))      # a broken entry is skipped, the rest keep working
+    for problem in problems:
+        logging.getLogger("app").warning("app.toml: %s", problem)
     emb = raw.get("embeddings", {})
     cfg.embeddings_enabled = emb.get("enabled", cfg.embeddings_enabled)
     cfg.embeddings_model = _path(emb.get("model"), cfg.embeddings_model)

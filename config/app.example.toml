@@ -32,6 +32,7 @@ strip_from_default_negative = []
 [llm]
 binary = "tools/llama.cpp/b11960/llama-server.exe"
 model = "gemma"                # which entry of [llm.models] to use ("gemma" or "qwen")
+active = "local"               # which LLM profile answers: "local" (this llama.cpp setup) or the id of a [[llm.profiles]] entry below
 host = "127.0.0.1"
 port = 8090
 ctx_size = 8192
@@ -49,6 +50,24 @@ extra_args = []                # anything else to pass to llama-server
 # Paths to GGUF model files (relative to the project folder or absolute). Replace these placeholders with your own files.
 gemma = "models/llm/gemma-12b-instruct-q4_0.gguf"
 qwen = "models/llm/qwen-9b-instruct-q6_k.gguf"
+
+# LLM profiles: which model answers. "local" is the built-in profile above (llama.cpp on this PC) and stays the default. The Settings page
+# adds, edits and switches the others; this section is what it writes. A profile holds no secret: an API key is stored encrypted by the
+# app (Windows DPAPI, under data/credentials) or read from the Windows user environment variable named in api_key_env, and a subscription
+# login is stored encrypted too. With a profile other than "local" active, what planning and card drafts send (your requests, workflow
+# notes, model descriptions) goes to that provider, and the local LLM is never started.
+#
+# [[llm.profiles]]
+# id = "my-profile"           # lowercase letters, digits and dashes
+# name = "OpenCode Go"        # shown in the app, in logs and in the "built with" fields
+# provider = "opencode-go"    # opencode-go | opencode-zen | deepseek | openrouter | openai | gemini | custom (API key),
+#                             # chatgpt | chatgpt-codex | gemini-login (subscription login)
+# model = "kimi-k2"
+# thinking = "off"            # off | low | medium | high (a level the model can't do is replaced by the nearest one it can)
+# temperature = 0.2           # optional; leave out to use the provider's own
+# max_tokens = 3000           # optional; leave out for no limit (the ChatGPT logins never send one)
+# api_key_env = "OPENCODE_API_KEY"   # optional: the user environment variable that holds the key
+# base_url = "https://example.com/v1"   # custom only: any server that speaks the OpenAI chat format (https, or http on this PC)
 
 [cards]
 # false: the planner uses approved cards only. true: it also uses drafts the LLM wrote that you haven't checked.
