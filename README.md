@@ -25,15 +25,15 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - **Plan from a sentence:** a request is split into jobs, each with its LoRAs, settings, a scene plan and one prompt per image, every choice with a one-line reason.
 - **You stay in charge:** you choose the workflow, never the model. Any value you change is locked, and a re-plan redoes everything else.
 - **Job queue:** live progress and previews; reorder, pause, cancel and retry.
-- **Cards for workflows and LoRAs:** a short description the local model drafts and you approve, so the planner knows what each one is good for. LoRA details and preview pictures come from Civitai by file hash.
+- **Cards for workflows and LoRAs:** a short description the language model drafts and you approve, so the planner knows what each one is good for. LoRA details and preview pictures come from Civitai by file hash.
 - **Gallery:** every image keeps its full recipe and can be reused as a new job.
 - **Image editing:** upload pictures and run them through an image-edit workflow.
 - **Word lists and tag library:** your wildcard lists and a Danbooru tag library give the planner ideas and catch invalid tags; an optional small embeddings model adds search by meaning.
-- **Local or hosted language model:** plan with the model on your PC, or with a hosted provider through an API key or a subscription sign-in. Providers are connected under **Settings**, **Language model**, and the model is chosen there or from the Plan page. With a hosted model the requests, workflow notes and card text are sent to that provider, which the app says wherever it applies; images are still made locally.
-- **One graphics card for both:** the language model and ComfyUI take turns. The queue pauses between two images while planning runs, then continues.
+- **Local or hosted language model:** plan with a model on your PC, or connect OpenAI, Google Gemini, OpenCode, DeepSeek, OpenRouter or your own server with an API key or a subscription sign-in, and switch between them in one click (see [Language models](#language-models)).
+- **One graphics card for both:** the local language model and ComfyUI take turns. The queue pauses between two images while planning runs, then continues.
 - **Guided first start:** finds ComfyUI on your PC and downloads llama.cpp, the embeddings model and the tag library, each checked against a pinned SHA-256.
 - **Settings page** for everything in the config file, applied without a restart.
-- **MCP server:** AI agents can plan, generate and manage the queue through a local endpoint.
+- **MCP server:** AI agents can plan, generate, manage the queue and switch between your connected models through a local endpoint.
 - **Tray app:** the app opens in its own window and keeps running in the tray.
 - **Updates:** checks GitHub for a new version on request (or at every start, if you turn it on) and installs it from inside the app once you say so. Your settings and data are kept.
 
@@ -42,12 +42,31 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - Windows 10 or 11, 64-bit
 - An NVIDIA graphics card
 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the models your workflows use
-- A language model: a GGUF file for the local model, or an account with a hosted provider
+- A language model: a GGUF file for the local model, or an account with a hosted provider (an API key or a subscription)
+
+## Language models
+
+Planning, cards and tweaks are done by a language model. It can run on your PC or at a provider you connect.
+
+| Provider | How to connect |
+|---|---|
+| Local (llama.cpp) | Built in: a GGUF file on your PC, chosen during setup or under **Settings** |
+| OpenAI | Sign in with a ChatGPT Plus or Pro subscription, or an API key |
+| Google Gemini | Sign in with Google (Gemini subscription), or an API key |
+| OpenCode Go, OpenCode Zen, DeepSeek, OpenRouter | API key |
+| Custom | Any OpenAI-compatible address, with an optional key |
+
+- **Connecting:** under **Settings**, **Language model**, press **Connect** on a provider and pick how: paste an API key (or name an environment variable that holds it), or sign in in your browser. A key is checked by fetching the provider's model list before it is saved.
+- **Choosing a model:** the model picker on the Plan page and in Settings lists the models your connected providers offer, grouped by provider. Switching applies at once.
+- **Thinking:** when a model can reason before it answers, a thinking level appears next to it, in that provider's own terms (for example low, medium or high). Which models support it comes from the provider, or from the public [models.dev](https://models.dev) catalogue.
+- **Keys and sign-ins** are stored encrypted for your Windows account and are only ever sent to that provider. They never appear in the config file, the logs or the interface.
+- **Privacy:** with a hosted model, your requests, workflow notes and card text are sent to that provider, and the app says so wherever it applies. Images are still made locally by ComfyUI.
+- **Graphics card:** a hosted model leaves the card to ComfyUI, so the queue does not pause while planning.
 
 ## How to use
 
 1. Download `ComfyPlanner-Setup-<version>.exe` from [Releases](https://github.com/Ekkusuu/comfy-planner/releases/latest) and run it. No administrator rights needed.
-2. Start **Comfy Planner**. The first time, a short setup finds ComfyUI, downloads what the app needs (about 1 GB) and asks for your local language model. To use a hosted provider or a subscription instead, press **Connect** on a provider under **Settings**, **Language model**, enter an API key or sign in, then choose its model.
+2. Start **Comfy Planner**. The first time, a short setup finds ComfyUI, downloads what the app needs (about 1 GB) and asks for your local language model. To plan with a hosted provider, connect it afterwards under **Settings**, **Language model** (see below).
 3. In the **Library**, import a workflow from ComfyUI and approve its card. Rescan your LoRAs and approve theirs too.
 4. On **Plan**, choose the workflow, describe what you want and press **Plan**. Review the jobs, then run them.
 
