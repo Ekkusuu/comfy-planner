@@ -65,6 +65,11 @@
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.6);
 
+  /* the only circles: a state dot, a switch knob, a step number */
+  --dot: 6px;
+  --knob: 14px;
+  --step: 24px;
+
   --rail: 52px;
 }
 

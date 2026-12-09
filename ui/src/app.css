@@ -43,7 +43,7 @@ h1, h2, h3, p { margin: 0; }
 }
 /* jobs running or waiting: a dot on the icon rail, the count next to the label when the rail is wide */
 .qcount { position: absolute; top: 7px; right: 7px; display: flex; align-items: center; }
-.qcount .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+.qcount .dot { width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--mint); }
 .qcount .num { display: none; }
 .unsaved { position: absolute; top: 7px; right: 7px; display: flex; } /* the same dot, on Settings while changes wait */
 .rail .grow { flex: 1; }
@@ -62,6 +62,8 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- page ---------- */
 .page { min-width: 0; padding: 28px 24px 64px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); align-content: start; max-width: 1280px; width: 100%; }
+/* two widths: the working pages are wide, reading and forms (Settings, How it works, Setup) are narrow */
+.page.narrow { max-width: 860px; }
 @media (min-width: 1000px) {
   .page { padding: 32px 32px 72px; column-gap: 32px; }
   .offline { padding-inline: 32px; }
@@ -70,16 +72,26 @@ h1, h2, h3, p { margin: 0; }
   .page.with-side > .col { grid-column: 1; grid-row: 2; }
   .page.with-side > .side { grid-column: 2; grid-row: 2; position: sticky; top: 32px; align-self: start; }
 }
-.head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+/* every page head is 32px tall with its title at the same height: title, then the page's actions, then ComfyUI's status at the right */
+.head { display: flex; align-items: center; gap: 16px; min-height: 32px; }
 .head h1 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
 /* a page or section head that stays at the top while the page scrolls (under the "can't reach" banner, when that is there) */
 .sticks { position: sticky; top: var(--stick-top, 0px); z-index: 28; flex-wrap: wrap; row-gap: 8px; margin: -14px -4px; padding: 14px 4px; background: var(--bg); }
 /* what the focus scrolls to stops below a sticky head, not behind it */
 .sticks ~ * :focus-visible, .job { scroll-margin-top: calc(var(--stick-top, 0px) + 72px); }
 .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); }
-.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); flex: none; }
+.dot { width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px var(--mint-dim); flex: none; }
 .dot.off { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-dim); }
 .dot.wait { background: var(--faint); box-shadow: 0 0 0 3px var(--line); }
+/* a state: a dot and a short word. The dot's colour is the meaning (mint ready or yours, amber needs you, grey waiting) */
+.state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+.state.warn { color: var(--amber); }
+.state.err { color: var(--red); }
+.dot.bad { background: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
+/* a numbered step (How it works, Setup): neutral, a mint check once it is done */
+.step-num { width: var(--step); height: var(--step); border-radius: 50%; background: var(--raised); border: 1px solid var(--line2); color: var(--text-soft); display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 600; flex: none; transition: background 0.3s var(--ease), border-color 0.3s var(--ease), color 0.3s var(--ease); }
+.step-num.done { background: var(--mint-dim); border-color: var(--mint-line); color: var(--mint); }
+.step-num svg.i { width: 13px; height: 13px; }
 .section-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 32px; }
 .section-head h2 { font-size: var(--fs-lg); font-weight: 600; }
 .section-head .n { color: var(--muted); font-size: var(--fs-sm); }
@@ -108,11 +120,12 @@ h1, h2, h3, p { margin: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .field, .select, .textarea {
-  background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r-md); color: var(--text); font: inherit; padding: 0 10px; height: 32px; min-width: 0; outline: none;
+  background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r-md); color: var(--text); font: inherit; font-size: var(--fs-md); padding: 0 10px; height: 32px; min-width: 0; outline: none;
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 .field:focus, .select:focus, .textarea:focus { border-color: var(--mint-line); box-shadow: 0 0 0 3px var(--mint-dim); }
-.field.num { font-family: var(--mono); font-size: var(--fs-sm); width: 100%; }
+.field.mono { font-family: var(--mono); } /* only for a path, an address or a key */
+.field.num { width: 110px; } /* a size or a limit; .mini is a count */
 .field.num.mini { width: 84px; }
 .select { appearance: none; padding-right: 28px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E96' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; cursor: pointer; width: 100%; }
 .textarea { display: block; width: 100%; height: auto; padding: 8px 10px; line-height: 1.55; resize: none; }
@@ -120,14 +133,22 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .lbl-row { display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
 .lbl-row > span:first-child { font-weight: 500; }
 
-.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-lg); background: var(--bg); border: 1px solid var(--line); }
+.seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-lg); background: var(--bg); border: 1px solid var(--line); font-size: var(--fs-sm); }
 .seg button, .seg a { height: 26px; padding: 0 11px; border-radius: calc(var(--r-lg) - 2px); color: var(--muted); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background 0.2s var(--ease), color 0.2s var(--ease); }
 .seg button:hover, .seg a:hover { color: var(--text); }
 .seg button[aria-pressed='true'], .seg button[aria-checked='true'], .seg a[aria-current] { background: var(--raised); color: var(--text); }
 .seg .n { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* the large size, for a page's own sections (Library): a step up from the small toggles so the current one reads at a glance. It is
+   6px taller than the head and takes the difference back as margin, so the head and its title stay where they are. Neutral, not mint. */
+.seg.lg { padding: 3px; gap: 3px; margin-block: -3px; background: var(--surface); border-color: var(--line2); }
+.seg.lg button, .seg.lg a { height: 30px; padding: 0 14px; font-size: var(--fs-md); border-radius: calc(var(--r-lg) - 3px); }
+.seg.lg button:hover:not([aria-pressed='true']), .seg.lg a:hover:not([aria-current]) { background: var(--hover); }
+.seg.lg button[aria-pressed='true'], .seg.lg a[aria-current] { background: var(--float); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line2); }
+.seg.lg [aria-current] .n { color: var(--text-soft); }
+.seg.lg a:focus-visible, .seg.lg button:focus-visible { outline-offset: 1px; }
 
 .switch { width: 34px; height: 20px; border-radius: var(--r-pill); background: var(--raised); border: 1px solid var(--line2); position: relative; transition: background 0.25s var(--ease), border-color 0.25s var(--ease); flex: none; }
-.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.3s var(--ease), background 0.25s var(--ease); }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: var(--knob); height: var(--knob); border-radius: 50%; background: var(--muted); transition: transform 0.3s var(--ease), background 0.25s var(--ease); }
 .switch[aria-checked='true'] { background: var(--mint-dim); border-color: var(--mint-line); }
 .switch[aria-checked='true']::after { transform: translateX(14px); background: var(--mint); }
 
@@ -226,13 +247,22 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .job-scene-rating { font-family: var(--mono); font-size: var(--fs-xs); padding: 2px 6px; border-radius: var(--r-sm); border: 1px solid var(--line2); color: var(--text-soft); background: var(--raised); }
 .job-scene-hint { color: var(--faint); font-size: var(--fs-xs); }
 
-/* details disclosure */
-.more { display: flex; align-items: center; gap: 6px; height: 36px; color: var(--muted); font-size: var(--fs-sm); transition: color 0.2s var(--ease); }
+/* the one disclosure: a chevron first, 14px, turning a quarter when open, then a 12.5px muted label, 32px high. A button
+   (aria-expanded) or a <details> summary takes it. */
+.disclose { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 32px; color: var(--muted); font-size: var(--fs-sm); font-weight: 400; text-align: left; transition: color 0.2s var(--ease); }
+.disclose:hover { color: var(--text); }
+.disclose > svg.i, summary.disclose::before { width: 14px; height: 14px; flex: none; transition: transform 0.35s var(--ease); }
+.disclose[aria-expanded='true'] > svg.i, details[open] > summary.disclose::before { transform: rotate(90deg); }
+summary.disclose { cursor: pointer; list-style: none; }
+summary.disclose::-webkit-details-marker { display: none; }
+summary.disclose::before { content: ''; background: currentColor; -webkit-mask: var(--chev) center / 14px no-repeat; mask: var(--chev) center / 14px no-repeat; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
+summary.disclose:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+/* a chevron inside a title or row that opens something (a batch, a folder of lists): the same chevron, turning the same way */
+.turn { display: inline-grid; flex: none; transition: transform 0.35s var(--ease); }
+.turn.open { transform: rotate(90deg); }
+.turn svg.i { width: 14px; height: 14px; }
 .why-toggle { margin-top: 6px; }
 .why-toggle + .job-scene { padding-top: 0; }
-.more:hover { color: var(--text); }
-.more svg.i { width: 14px; height: 14px; transition: transform 0.35s var(--ease); }
-.open > .more svg.i, .more[aria-expanded='true'] svg.i { transform: rotate(180deg); }
 .details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.45s var(--ease); }
 .details.open { grid-template-rows: 1fr; }
 .details > div { overflow: hidden; min-height: 0; }
@@ -241,7 +271,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .dl dt { color: var(--muted); padding-top: 5px; display: flex; align-items: center; gap: 6px; }
 .dl dd { margin: 0; min-width: 0; }
 .dl .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
-.dl .textarea { font-size: var(--fs-sm); color: var(--text-soft); flex: 1; }
+.dl .textarea { color: var(--text-soft); flex: 1; }
 .lock-mini { width: 22px; height: 22px; border-radius: var(--r-sm); display: inline-grid; place-items: center; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); flex: none; }
 .lock-mini svg.i { width: 12px; height: 12px; }
 .lock-mini:hover { color: var(--text); background: var(--raised); }
@@ -260,7 +290,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .why.flag, .why.flag svg.i { color: var(--amber); }
 .job .topbar { position: absolute; top: -1px; left: 18px; right: 18px; height: 2px; margin: 0; background: transparent; }
 .job .working { color: var(--mint); font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 8px; }
-.job .working::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); animation: beat 1.6s var(--ease) infinite; }
+.job .working::before { content: ''; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--mint); animation: beat 1.6s var(--ease) infinite; }
 @keyframes beat { 0% { box-shadow: 0 0 0 0 var(--mint-pulse); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
 .job .chip.ghost.static { background: transparent; color: var(--muted); padding: 0 8px; cursor: default; }
 .job .sk { display: grid; gap: 8px; margin: 14px 0 16px; }
@@ -276,7 +306,7 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .need .msg { display: inline-flex; align-items: center; gap: 8px; color: var(--amber); font-size: var(--fs-md); margin-right: 4px; }
 .need .msg b { color: var(--text); font-weight: 500; margin-right: 2px; }
 .need .msg.soft { color: var(--text-soft); }
-.need .msg.soft svg.i { color: var(--amber); }
+.need .msg.soft svg.i { color: var(--muted); } /* one amber line at most: the rest are quiet */
 .pick { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: var(--r-md); border: 1px dashed var(--line2); font-size: var(--fs-sm); transition: border-color 0.2s var(--ease), background 0.2s var(--ease), color 0.2s var(--ease); }
 .pick:hover { border-style: solid; border-color: var(--mint-line); background: var(--mint-dim); }
 .pick[aria-checked='true'] { border-style: solid; border-color: var(--mint-line); background: var(--mint-dim); }
@@ -365,6 +395,8 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .q .grip:active { cursor: grabbing; }
 .prog { height: 3px; border-radius: var(--r-pill); background: var(--raised); overflow: hidden; margin-top: 7px; }
 .prog i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--mint); transition: width 0.8s var(--ease); }
+.prog.err i { background: var(--red); } /* a batch that ended with failures */
+.prog.idle i { background: var(--faint); } /* one that was stopped */
 .prog.indet i { width: 35% !important; animation: slide 1.4s var(--ease) infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 .group { display: grid; gap: 4px; }
@@ -414,8 +446,6 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .empty h3 { font-size: var(--fs-lg); font-weight: 600; }
 .empty p { color: var(--muted); max-width: 44ch; }
 .empty.compact { padding: 22px 18px; border-radius: var(--r-xl); gap: 8px; }
-.empty .how { color: var(--muted); font-size: var(--fs-sm); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; transition: color 0.2s var(--ease), text-decoration-color 0.2s var(--ease); }
-.empty .how:hover { color: var(--text); text-decoration-color: var(--text-soft); }
 .skeleton { border-radius: var(--r-2xl); background: linear-gradient(90deg, var(--surface), var(--raised), var(--surface)); background-size: 200% 100%; animation: shimmer 1.6s linear infinite; height: 120px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -461,18 +491,13 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.35; }
 .cf-sec > h4 { margin: 0; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
 .cf-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px 16px; align-items: start; }
 .cf-grid > label, .cf-grid > .lb { color: var(--muted); font-size: var(--fs-sm); padding-top: 6px; }
-.cf-grid > .lb { display: flex; align-items: flex-start; gap: 6px; }
+.cf-grid > .lb { display: block; } /* the info button follows the label's last word, however it wraps */
+.cf-grid > .lb .wrap { margin-left: 6px; }
 .hx { display: flex; align-items: center; gap: 6px; }
 .cf .field, .cf .textarea { width: 100%; }
-.cf .field.num { width: 92px; }
-.cf .textarea.mono, .cf .field.mono { font-family: var(--mono); font-size: var(--fs-sm); }
+.cf .textarea.mono { font-family: var(--mono); }
 .cf .textarea { min-height: 34px; }
-.fold { border-top: 1px solid var(--line); padding-top: 10px; }
-.fold summary { cursor: pointer; font-size: var(--fs-md); color: var(--text-soft); list-style: none; display: flex; align-items: center; gap: 6px; height: 24px; }
-.fold summary::-webkit-details-marker { display: none; }
-.fold summary::before { content: ''; width: 6px; height: 6px; border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(-45deg); transition: transform 0.3s var(--ease); margin-right: 4px; }
-.fold[open] summary::before { transform: rotate(45deg); }
-.fold summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.fold { border-top: 1px solid var(--line); padding-top: 4px; } /* a <details> whose summary is a .disclose */
 /* the save bar (SaveBar.svelte): at the foot of a page or a side sheet while changes wait */
 .savebar { position: sticky; bottom: 20px; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 10px 10px 16px; border-radius: var(--r-xl); background: var(--float); border: 1px solid var(--line2); box-shadow: var(--shadow-overlay); animation: fadein 0.35s var(--ease) backwards; }
 .savebar .msg { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-soft); font-size: var(--fs-md); }

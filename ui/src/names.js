@@ -6,6 +6,8 @@ const FILE = /\.(safetensors|ckpt|pt)$/i
 const OPENS_WITH_FILE = /^\S*(\.(safetensors|ckpt|pt|gguf|txt|json)\b|_)/i
 
 /** A reason or a note written as a sentence: a capital first letter, unless it opens with a file name, which keeps its own. */
+/** A LoRA's kind as it reads on screen (the card keeps the lower-case word). */
+export const kindLabel = (kind) => (kind ? kind[0].toUpperCase() + kind.slice(1) : '')
 export const sentence = (text) => (!text || OPENS_WITH_FILE.test(text) ? text : text[0].toUpperCase() + text.slice(1))
 
 /** A workflow title or a LoRA file name as a person reads it: { name, variant, label }.

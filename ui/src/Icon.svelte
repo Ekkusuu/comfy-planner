@@ -1,8 +1,8 @@
 <script>
   // One icon set: 24px grid, 1.6 stroke (see svg.i in app.css).
   let { name, size } = $props()
-  // drawn filled rather than as a line: the spark's points and the "more" dots are too fine for a stroke at button size
-  const solid = new Set(['spark', 'starred', 'more'])
+  // drawn filled rather than as a line: the spark's points, the "more" dots and the stop square are too fine or too heavy for a stroke at button size
+  const solid = new Set(['spark', 'starred', 'more', 'stop'])
   const paths = {
     spark: 'M10.5 5Q11.8 12.2 19 13.5Q11.8 14.8 10.5 22Q9.2 14.8 2 13.5Q9.2 12.2 10.5 5ZM18.5 2Q18.9 5.1 22 5.5Q18.9 5.9 18.5 9Q18.1 5.9 15 5.5Q18.1 5.1 18.5 2Z', // filled, see `solid`
     plan: 'M4 6h16M4 12h10M4 18h7',
@@ -16,7 +16,8 @@
     minus: 'M5 12h14',
     play: 'M7 4l13 8-13 8z',
     pause: 'M9 5v14M15 5v14',
-    stop: 'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z',
+    stop: 'M8.5 6h7A2.5 2.5 0 0 1 18 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 15.5v-7A2.5 2.5 0 0 1 8.5 6z', // filled, see `solid`
+    select: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8.5 12.5l2.5 2.5 4.5-5',
     x: 'M6 6l12 12M18 6 6 18',
     check: 'M5 12.5l4.5 4.5L19 7.5',
     chevron: 'M6 9l6 6 6-6',
