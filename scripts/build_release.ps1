@@ -45,7 +45,7 @@ $uvUrl = "https://github.com/astral-sh/uv/releases/download/$uvVersion/$uvZipNam
 # ui\ is left out because the built ui\dist is added below; launcher\icon.ico is the tray icon the exe loads.
 $excluded = @(
     '^tests/', '^\.github/', '^\.impeccable/', '^\.gitignore$',
-    '^DESIGN\.md$', '^start\.ps1$', '^assets/',
+    '^DESIGN\.md$', '^start\.ps1$', '^assets/', '^docs/',
     '^installer/', '^scripts/build_release\.ps1$',
     '^launcher/(?!icon\.ico$)',
     '^ui/'

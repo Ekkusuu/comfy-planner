@@ -8,28 +8,7 @@ Open an [issue](https://github.com/Ekkusuu/comfy-planner/issues) with what you d
 
 ## Building from source
 
-Needs Windows, Python 3.12 with [uv](https://github.com/astral-sh/uv), Node.js and PowerShell.
-
-```powershell
-git clone https://github.com/Ekkusuu/comfy-planner
-cd comfy-planner
-copy config\app.example.toml config\app.toml
-.\start.ps1                      # installs dependencies, builds the UI, serves http://127.0.0.1:8765
-launcher\build.ps1               # builds Comfy Planner.exe and comfy-planner-mcp.exe
-scripts\build_release.ps1        # builds the setup (needs Inno Setup 6)
-uv run pytest -q                 # runs the tests
-```
-
-`config/app.example.toml` documents every setting. Releases are built by GitHub Actions when a `v<version>` tag is pushed.
-
-## Where things are
-
-- `app/`: the FastAPI backend (planning, queue, library, language model providers, MCP server).
-- `ui/src/`: the Svelte interface. `DESIGN.md` describes its visual rules.
-- `config/`: the example settings, the prompts and the JSON schemas the language model answers in.
-- `launcher/`: the Windows launcher, the MCP bridge and the scripts that draw the icons (`make_icons.py`, `make_wordmark.py`).
-- `installer/`: the Inno Setup script.
-- `tests/`: the test suite.
+See [Development](docs/development.md) for [building from source](docs/development.md#building-from-source), running the tests and [where things are](docs/development.md#where-things-are).
 
 ## Pull requests
 

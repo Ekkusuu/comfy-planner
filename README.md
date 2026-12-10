@@ -59,42 +59,19 @@ for all the images use @InkWash === a knight at a mountain pass --- an empty cab
 
 `---` splits it into parts planned separately, text before `===` is a rule for every part, and `@` picks a LoRA. The **How it works** page in the app explains the rest.
 
-To update, press **Update now** when the app offers a new version (or after **Check for updates** under **Settings**, **About**). The app downloads the setup, checks it against the release's SHA-256, waits for running jobs and plans if you ask it to, installs and starts again. You can also run the new setup over the old install yourself. Either way your settings and data are kept.
+To update, press **Update now** when the app offers a new version. Your settings and data are kept. See [Updates](docs/troubleshooting.md#updates).
 
-## Use it from an AI agent
+## Documentation
 
-Agents can plan, generate and manage the queue through MCP. Add `comfy-planner-mcp.exe`, which sits next to `Comfy Planner.exe`, as a local (stdio) MCP server. The agent starts it, it starts Comfy Planner in the background if the app is not running (no window, tray icon only), and it passes the agent's calls on to the app. The default install folder is `%LOCALAPPDATA%\Programs\Comfy Planner`; use the full path, for example `C:\Users\<you>\AppData\Local\Programs\Comfy Planner\comfy-planner-mcp.exe`.
+All pages are listed in [docs/](docs/README.md). The most useful ones:
 
-```json
-{
-  "mcpServers": {
-    "comfy-planner": { "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\Comfy Planner\\comfy-planner-mcp.exe" }
-  }
-}
-```
-
-In opencode (`opencode.json`):
-
-```json
-{
-  "mcp": {
-    "comfy-planner": {
-      "type": "local",
-      "command": ["C:\\Users\\<you>\\AppData\\Local\\Programs\\Comfy Planner\\comfy-planner-mcp.exe"]
-    }
-  }
-}
-```
-
-If the app is not running, the first call waits until it is up, about 10 seconds. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout. The bridge writes its log to `data\logs\mcp-bridge.log`. Closing the agent does not stop the app. **Update now** closes the bridge by itself, so start the agent's MCP server again afterwards. Before running a setup yourself, close the agent, because it keeps the exe open.
-
-If the app is already running, an agent that supports remote servers can also connect to `http://127.0.0.1:8765/mcp` (`"type": "http"`, or `"type": "remote"` in opencode), but then it fails when the app is not running.
-
-## Known issues
-
-- Windows may show a SmartScreen warning the first time you run the setup, because it is not code-signed yet. Choose **More info**, then **Run anyway**.
-- **Start ComfyUI** works with ComfyUI Desktop, comfy-cli and installs that have their own `.venv`. With other installs, such as the portable build, start ComfyUI yourself.
-- The first start of a new install takes a few minutes while the app creates its Python environment, and needs an internet connection.
+- [Getting started](docs/getting-started.md): install and first-run setup.
+- [Planning](docs/planning.md): requests, jobs, locks and wildcards.
+- [Library](docs/library.md): workflows, cards and LoRAs.
+- [Language models](docs/language-models.md): local and hosted models.
+- [Use it from an AI agent](docs/ai-agents.md): the MCP server and its tools.
+- [Troubleshooting](docs/troubleshooting.md): [known issues](docs/troubleshooting.md#known-issues), logs and common problems.
+- [Architecture](docs/architecture.md) and [development](docs/development.md): how it works and how to build it.
 
 ## Problems and feedback
 

@@ -24,7 +24,6 @@ scratch/
 # Local-only files and settings: never commit
 private/
 config/app.toml
-docs/
 design/
 .ruff_cache/
 *.db
