@@ -21,7 +21,7 @@ from app.config import Config
 from app.db import Database, dumps, now
 from app.events import EventBus
 from app.fields import make_field, make_issue
-from app.gpu import GpuLease
+from app.gpu import GpuLease, GpuWaitStopped
 from app.llm.server import LlmServerError
 from app.planning import content_safety, locks
 from app.planning import offers as offering
@@ -213,7 +213,7 @@ class PlanRunner:
         done = 0
         try:
             self._begin(self._line[0][0])       # the plan at the front waits for the GPU, which counts as its time
-            async with self.lease.session(self._stage):
+            async with self.lease.session(self._stage, lambda: self._line[0][0] in self._cancelled):
                 while self._line:
                     plan_id, run = self._line[0]
                     if done:        # the first plan began before the lease was taken
@@ -227,6 +227,10 @@ class PlanRunner:
                         break
         except asyncio.CancelledError:
             raise
+        except GpuWaitStopped:      # the plan at the front was cancelled while it waited: nothing was loaded
+            await self._work(*self._line[0])        # runs nothing for a cancelled plan, only records it
+            self._line.popleft()
+            self._announce_line()
         except Exception as e:
             if done:
                 log.warning("leaving the GPU failed after the plans were done: %s", e)       # nothing is left to fail
@@ -239,9 +243,9 @@ class PlanRunner:
         """The plan leaves the line: from here on its time counts."""
         self._set(plan_id, started_at=now())
 
-    def _stage(self, name: str):
-        """The lease reports waiting / loading for the plan at the front of the line."""
-        self._set(self._line[0][0], name, STAGE_TEXT[name])
+    def _stage(self, name: str, reason: str | None = None):
+        """The lease reports waiting / loading for the plan at the front of the line, with its own reason when it isn't the usual one."""
+        self._set(self._line[0][0], name, reason or STAGE_TEXT[name])
 
     # ---------- the run ----------
 

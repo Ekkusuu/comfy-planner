@@ -21,7 +21,7 @@
 ## From request to ComfyUI job
 
 1. The interface sends the request and the chosen workflow to `POST /api/plan`. A plan record is returned at once.
-2. The plan waits its turn. A local model gets the graphics card: the queue pauses between two images and `llama-server` starts.
+2. The plan waits its turn. A local model gets the graphics card: the queue pauses between two images and `llama-server` starts. Planning also waits for jobs started in ComfyUI itself.
 3. The model splits the request into jobs, using the workflow card.
 4. For each job it chooses LoRAs and wildcard lists, plans the scene, writes the prompts and chooses settings. Every answer is checked by code.
 5. The job is stored as **ready**, with one recipe per image, or as a **draft** that says what is wrong.

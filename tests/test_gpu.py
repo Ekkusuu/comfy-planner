@@ -153,6 +153,11 @@ class FakeFreeComfy:
     def __init__(self, rec, down=False):
         self.rec, self.down = rec, down
 
+    async def queue_state(self):
+        if self.down:
+            raise ComfyUnreachable("down")
+        return [], []
+
     async def free(self):
         self.rec.calls.append("comfy.free")
         if self.down:

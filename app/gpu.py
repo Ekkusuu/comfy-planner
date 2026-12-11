@@ -4,15 +4,23 @@ import logging
 import shutil
 from contextlib import asynccontextmanager
 
-from app.comfy.client import ComfyError
+import httpx
+
+from app.comfy.client import ComfyError, ComfyUnreachable
 from app.llm.server import LlmServerError
 
 log = logging.getLogger("gpu")
+COMFY_POLL_SECONDS = 2.0         # how often ComfyUI's queue is asked while the lease waits for it, and while the LLM holds the GPU
+OUTSIDE_JOB_WAIT = "Waiting for ComfyUI to finish a job started outside the app"
+
+
+class GpuWaitStopped(Exception):
+    """The holder gave up while the lease was still waiting for the GPU."""
 
 
 class GpuLease:
-    """`async with lease:` waits for the queue to finish its current image, unloads ComfyUI's models, starts the
-    LLM server, and on exit stops the server (confirming the process is gone) and lets the queue continue.
+    """`async with lease:` waits for the queue to finish its current image and for ComfyUI's own queue to be empty, unloads ComfyUI's
+    models, starts the LLM server, and on exit stops the server (confirming the process is gone) and lets the queue continue.
 
     With `[llm] keep_loaded_seconds` above 0 the server is instead left loaded after a clean exit, so a plan that follows soon
     skips the model load. The queue is released then, but it never generates while the LLM holds the GPU: before each image the
@@ -27,6 +35,7 @@ class GpuLease:
         self._lock = asyncio.Lock()      # only one holder at a time
         self._kept_until: float | None = None    # loop time when a kept-loaded server is stopped; None = none is kept
         self._watcher: asyncio.Task | None = None
+        self._outside_watch: asyncio.Task | None = None    # logs a job started outside the app while the LLM holds the GPU
         self._stop_on_leave = False      # set by a holder whose LLM server failed: that server must not be kept
         self._remote = False             # the holder uses a remote provider: it took neither the queue nor the GPU
 
@@ -56,10 +65,12 @@ class GpuLease:
     async def __aenter__(self):
         return await self.enter()
 
-    async def enter(self, progress=None):
-        """Take the GPU. `progress(stage)` is called with "waiting" (for the queue to reach an image boundary) and
-        "loading" (unloading ComfyUI's models and starting the LLM)."""
-        say = progress or (lambda stage: None)
+    async def enter(self, progress=None, stopped=None):
+        """Take the GPU. `progress(stage)` is called with "waiting" (for the queue to reach an image boundary and ComfyUI to be idle)
+        and "loading" (unloading ComfyUI's models and starting the LLM). While the wait is for a job started outside the app it is
+        called as `progress("waiting", reason)`. When `stopped()` turns true during the wait, GpuWaitStopped is raised and
+        nothing is loaded."""
+        say = progress or (lambda stage, reason=None: None)
         await self._lock.acquire()
         self._remote = self.remote
         if self._remote:
@@ -75,10 +86,11 @@ class GpuLease:
         self._kept_until, self._stop_on_leave = None, False     # taken back: the idle stop finds nothing to do
         try:
             say("waiting")
-            await self.worker.hold()
+            await self._wait_for_gpu(say, stopped or (lambda: False))
             say("loading")
             await self._free_comfy()
             await self.server.start()
+            self._outside_watch = asyncio.create_task(self._watch_outside())
         except BaseException:
             await self._leave()
             raise
@@ -88,15 +100,74 @@ class GpuLease:
         await self._leave(keep=exc_type is None)
 
     @asynccontextmanager
-    async def session(self, progress=None):
-        """`async with lease.session(progress):` like `async with lease:`, with stage reports (see enter)."""
-        await self.enter(progress)
+    async def session(self, progress=None, stopped=None):
+        """`async with lease.session(progress):` like `async with lease:`, with stage reports and a way out of the wait (see enter)."""
+        await self.enter(progress, stopped)
         clean = False
         try:
             yield self
             clean = True
         finally:
             await self._leave(keep=clean)
+
+    async def _wait_for_gpu(self, say, stopped):
+        """Pause the queue, then wait until its current image is done and ComfyUI's own queue is empty: a job sent from ComfyUI's
+        window or by another tool uses the GPU just the same."""
+        holding = asyncio.ensure_future(self.worker.hold())
+        asking = reason = None
+        try:
+            await asyncio.sleep(0)      # lets hold() pause the queue, and finish at once when no image is running
+            while True:
+                asking = asyncio.ensure_future(self._comfy_jobs())
+                while not asking.done() and not stopped():      # a slow answer must not delay a cancel
+                    await asyncio.wait({asking}, timeout=COMFY_POLL_SECONDS)
+                if stopped():
+                    raise GpuWaitStopped("Cancelled while waiting for the graphics card")
+                jobs = asking.result()
+                if holding.done():
+                    holding.result()
+                    if jobs == []:
+                        return
+                if jobs is not None:        # no answer: the reason last given still stands
+                    outside = any(sender != self.comfy.client_id for _, sender in jobs)
+                    now = OUTSIDE_JOB_WAIT if outside else None
+                    if now != reason:
+                        reason = now
+                        if outside:
+                            log.info("waiting for a ComfyUI job started outside the app")
+                            say("waiting", now)
+                        else:
+                            say("waiting")
+                    if outside and getattr(self.server, "running", False):      # kept loaded from before: that job needs the VRAM
+                        await self._stop_kept("ComfyUI is busy")
+                if holding.done():
+                    await asyncio.sleep(COMFY_POLL_SECONDS)
+                else:
+                    await asyncio.wait({holding}, timeout=COMFY_POLL_SECONDS)
+        finally:
+            holding.cancel()        # no effect once done; the caller releases the queue
+            if asking is not None:
+                asking.cancel()
+
+    async def _comfy_jobs(self) -> list | None:
+        """The jobs running or pending in ComfyUI. [] when it is idle or off (nothing to share the GPU with), None when it is
+        there but can't say just now. The client's own timeouts decide how long an answer may take."""
+        try:
+            running, pending = await self.comfy.queue_state()
+        except ComfyUnreachable as e:       # the client reports a late or broken answer this way too: that one is not "off"
+            return None if isinstance(e.__cause__, (httpx.ReadTimeout, httpx.RemoteProtocolError)) else []
+        except (ComfyError, httpx.HTTPError, ValueError):
+            return None
+        return running + pending
+
+    async def _watch_outside(self):
+        """The queue sends nothing while the lease is held, so a job in ComfyUI then is someone else's. It can't be stopped from
+        here; the log says why planning may be slow."""
+        while True:
+            await asyncio.sleep(COMFY_POLL_SECONDS)
+            if await self._comfy_jobs():
+                log.warning("ComfyUI started a job outside the app while the LLM holds the GPU; planning may be slow")
+                return
 
     async def _free_comfy(self):
         try:
@@ -111,6 +182,9 @@ class GpuLease:
             self._remote = False
             self._lock.release()
             return
+        if self._outside_watch is not None:
+            self._outside_watch.cancel()
+            self._outside_watch = None
         keep = (keep and not self._stop_on_leave and self.keep_seconds > 0 and self.server.running
                 and not self.worker.has_work())
         stopped = False

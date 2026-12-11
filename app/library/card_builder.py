@@ -272,8 +272,8 @@ class CardBuilder:
     async def _run(self):
         """Take the GPU once, build every queued card, give the GPU back."""
         try:
-            def stage(name: str):
-                text = {"waiting": "Waiting for the current image to finish", "loading": "Loading the LLM"}[name]
+            def stage(name: str, reason: str | None = None):
+                text = reason or {"waiting": "Waiting for the current image to finish", "loading": "Loading the LLM"}[name]
                 for r in self.pending:
                     self._set(r.kind, r.key, name, text)
             async with self.lease.session(stage):

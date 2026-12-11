@@ -151,9 +151,13 @@ class ComfyClient:
         body = {"delete": prompt_ids} if prompt_ids else {"clear": True}
         await self._json("POST", "/queue", json=body)
 
-    async def pending_ids(self) -> list[str]:
+    async def queue_state(self) -> tuple[list[tuple[str, str | None]], list[tuple[str, str | None]]]:
+        """ComfyUI's own queue as (running, pending), whoever filled it: (prompt_id, client_id of the sender) for each job."""
         data = await self._json("GET", "/queue")
-        return [item[1] for item in data.get("queue_pending", [])]
+
+        def jobs(key):      # an item is [number, prompt_id, graph, extra_data, ...]
+            return [(item[1], (item[3] if len(item) > 3 else {}).get("client_id")) for item in data.get(key, [])]
+        return jobs("queue_running"), jobs("queue_pending")
 
     async def free(self, unload_models: bool = True):
         await self._json("POST", "/free", json={"unload_models": unload_models, "free_memory": True})
