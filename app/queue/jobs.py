@@ -328,6 +328,32 @@ class JobStore:
         self.db.execute("UPDATE jobs SET cleared_at = ? WHERE id = ?", (now(), job_id))
         return self.get_job(job_id, images=False)
 
+    def remove_job(self, job_id: int) -> str:
+        """Take a job away in whatever state it is, in one step with nothing awaited, so the worker and the planner see it
+        either as it was or gone. Returns what happened:
+        "deleted": it never made an image (a card, planning, or waiting in the queue), so the job is gone;
+        "hidden": it is off the Plan and Queue pages and keeps its row, because its images are in the Gallery or it has finished;
+        "stopped": the same for a running job, whose image the caller still has to interrupt (QueueWorker.interrupt_job);
+        "gone": it was removed before. A number that never was a job raises KeyError."""
+        job = self.db.row("SELECT status, cleared_at FROM jobs WHERE id = ?", (job_id,))
+        if job is None:
+            last = self.db.row("SELECT seq FROM sqlite_sequence WHERE name = 'jobs'")
+            if not last or not 0 < job_id <= last["seq"]:
+                raise KeyError(job_id)
+            return "gone"
+        status = job["status"]
+        finished = status in ("done", "failed", "cancelled")
+        made = self.db.row("SELECT 1 AS x FROM images WHERE job_id = ? AND file_path IS NOT NULL LIMIT 1", (job_id,))
+        if not finished and status != "running" and not made:
+            self.db.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+            return "deleted"
+        if finished and job["cleared_at"]:
+            return "gone"
+        if not finished:        # running, or queued again with images from an earlier run
+            self.cancel_job(job_id)
+        self.db.execute("UPDATE jobs SET cleared_at = ? WHERE id = ?", (now(), job_id))
+        return "stopped" if status == "running" else "hidden"
+
     def retry_job(self, job_id: int, mode: str = "failed") -> dict:
         """Put images back to pending and the job back in the queue. mode: 'failed' (failed+cancelled only) or 'all'."""
         job = self.get_job(job_id, images=False)
@@ -556,9 +582,13 @@ class JobStore:
         """True when a job is queued or running (so an image may start at any moment)."""
         return self.db.row("SELECT 1 AS x FROM jobs WHERE status IN ('queued', 'running') LIMIT 1") is not None
 
-    def start_job(self, job_id: int):
-        self.db.execute("UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, ?) WHERE id = ? AND status = 'queued'",
-                        (now(), job_id))
+    def start_job(self, job_id: int) -> bool:
+        """The worker takes a queued job up. False when it isn't queued any more (cancelled or removed meanwhile)."""
+        return self.db.execute("UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, ?) WHERE id = ? AND status = 'queued'",
+                               (now(), job_id)).rowcount > 0
+
+    def is_running(self, job_id: int) -> bool:
+        return self.db.row("SELECT 1 AS x FROM jobs WHERE id = ? AND status = 'running'", (job_id,)) is not None
 
     def requeue_job(self, job_id: int):
         """Back to queued (ComfyUI went away); keeps its place."""

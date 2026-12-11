@@ -10,6 +10,10 @@ Plans run one at a time, in the order they were submitted: the line. One task ta
 line with the LLM staying loaded; plans submitted meanwhile join it, and the lease is given back only when the line is empty.
 Only the first plan of the line is worked on (and reports waiting / loading / planning); the others stay `queued` and
 carry a `queue_position` (1 is next up). A plan still in the line can be removed at once and never touches the GPU.
+
+"Stop planning" (`cancel`) lets the step the LLM is on finish and keeps what was planned. Removing (`abort` a run,
+`drop_jobs` some of its cards) acts at once: the lease, each run and each job are tasks of their own, so the LLM call
+under way can be cancelled without cancelling the line; the lease is left the normal way.
 """
 import asyncio
 import logging
@@ -38,6 +42,8 @@ from app.queue.jobs import JobError, JobStore, why_not
 log = logging.getLogger("planning")
 STAGE_TEXT = {"waiting": "Waiting for the current image to finish", "loading": "Loading the LLM"}
 STEP_TEXT = {"loras": "choosing LoRAs", "wildcards": "choosing wildcard lists", "scene": "planning the scene", "prompts": "writing prompts", "settings": "choosing settings"}
+FINISHED = ("done", "failed", "cancelled")
+ABORTED = object()      # what `_abortable` returns for work that a removal cancelled
 
 
 class PlanRunner:
@@ -46,6 +52,10 @@ class PlanRunner:
         self._line: deque[tuple[int, object]] = deque()     # (plan id, run) in the order submitted; the first one is being worked on
         self._drain_task: asyncio.Task | None = None        # the task that works through the line
         self._cancelled: set[int] = set()       # plans the user cancelled: they stop before their next job
+        self._removed: set[int] = set()         # plans removed while at the front of the line: nothing more is written to them
+        self._thinned: set[int] = set()         # plans in the line that had cards removed
+        self._tasks: dict[str, tuple[int, asyncio.Task]] = {}     # what can be aborted now: "session" / "run": (plan id, task), "job": (job id, task)
+        self._entering = False                  # the session is still waiting for the GPU or loading the LLM
         self._preparing: set[asyncio.Task] = set()     # the start-up work begun when a plan is created (see _prepare)
 
     @property
@@ -92,6 +102,66 @@ class PlanRunner:
         self._set(plan_id, message="Cancelling after the current step")
         return self.get(plan_id)
 
+    def abort(self, plan_id: int) -> list[asyncio.Task]:
+        """Stop a run now, in the middle of whatever it is doing (it is being removed). The record says so at once; a finished
+        run is left alone. Returns the tasks that were cancelled, for the caller to wait for."""
+        if self.get(plan_id)["status"] in FINISHED:
+            return []
+        place = self._place(plan_id)
+        if place:       # waiting in the line
+            del self._line[place]
+        self._set(plan_id, "cancelled", "Removed", error_kind="removed")
+        stopping = []
+        if place:
+            self._announce_line()
+        elif place == 0:        # at the front: its tasks end first, then the line moves on
+            self._removed.add(plan_id)
+            if "run" in self._tasks and self._tasks["run"][0] == plan_id:
+                stopping.append(self._tasks["run"][1])
+            elif self._entering and len(self._line) == 1 and "session" in self._tasks:
+                stopping.append(self._tasks["session"][1])      # nobody else wants the GPU: stop waiting for it or loading
+                self._entering = False
+            for task in stopping:
+                task.cancel()
+        self._fail_open_jobs(plan_id, "Planning was cancelled before this job.")
+        return stopping
+
+    def drop_jobs(self, job_ids: set[int]) -> list[asyncio.Task]:
+        """These cards are being removed: the one being planned has its LLM call cancelled, the runs forget them, and a
+        re-plan or tweak with no card left stops. Other cards of the same run go on. Returns the cancelled tasks."""
+        stopping = []
+        if "job" in self._tasks and self._tasks["job"][0] in job_ids:
+            stopping.append(self._tasks["job"][1])
+            stopping[0].cancel()
+        for plan_id, _ in list(self._line):
+            plan = self.get(plan_id)
+            if plan["status"] in FINISHED or not job_ids & set(plan["job_ids"]):
+                continue
+            left = [i for i in plan["job_ids"] if i not in job_ids]
+            self._thinned.add(plan_id)
+            self._set(plan_id, job_ids=left)
+            if not left and plan["kind"] != "plan":     # a new request may still be making more cards
+                stopping += self.abort(plan_id)
+        return stopping
+
+    def _gone(self, job_id: int) -> bool:
+        return self.db.row("SELECT 1 AS x FROM jobs WHERE id = ?", (job_id,)) is None
+
+    async def _abortable(self, slot: str, key: int, coro):
+        """Run `coro` as a task that `abort` or `drop_jobs` can cancel alone. Returns its result, or ABORTED when it was.
+        Cancelling the caller (the app is closing) cancels it too."""
+        task = asyncio.ensure_future(coro)
+        self._tasks[slot] = (key, task)
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            raise
+        finally:
+            self._tasks.pop(slot, None)
+        return ABORTED if task.cancelled() else task.result()
+
     def _stopped(self, plan: dict) -> bool:
         return plan["id"] in self._cancelled
 
@@ -133,6 +203,8 @@ class PlanRunner:
             self.events.publish({"type": "plan", "plan": self.get(plan_id)})
 
     def _set(self, plan_id: int, status: str | None = None, message: str | None = None, **cols):
+        if plan_id in self._removed:
+            return
         updates = {k: v for k, v in {"status": status, "message": message, **cols}.items() if v is not None}
         for key in ("job_ids", "timings"):
             if key in updates:
@@ -198,7 +270,7 @@ class PlanRunner:
         """Work through the line until it is empty. The jobs of every plan that was waiting or running when the app stops are freed."""
         try:
             while self._line:
-                await self._session()
+                await self._abortable("session", self._line[0][0], self._session())
         except asyncio.CancelledError:
             for plan_id, _ in self._line:
                 self._fail_open_jobs(plan_id, "The app stopped before planning finished.")
@@ -211,15 +283,21 @@ class PlanRunner:
         Every session finishes at least one plan, so the line always gets shorter: if the lease can't be taken (the LLM won't start), the plan
         at the front fails with that message and the others get their turn."""
         done = 0
+        while self._line and self._line[0][0] in self._removed:      # removed before the GPU was asked for
+            self._drop_front()
+        if not self._line:
+            return
         try:
             self._begin(self._line[0][0])       # the plan at the front waits for the GPU, which counts as its time
+            self._entering = True
             async with self.lease.session(self._stage):
+                self._entering = False
                 while self._line:
                     plan_id, run = self._line[0]
                     if done:        # the first plan began before the lease was taken
                         self._begin(plan_id)
                     restart = await self._work(plan_id, run)
-                    self._line.popleft()
+                    self._drop_front()
                     done += 1
                     self._announce_line()
                     if restart:
@@ -231,9 +309,17 @@ class PlanRunner:
             if done:
                 log.warning("leaving the GPU failed after the plans were done: %s", e)       # nothing is left to fail
                 return
-            plan_id, _ = self._line.popleft()
+            plan_id, _ = self._line[0]
             self._fail(plan_id, e, [])
+            self._drop_front()
             self._announce_line()
+        finally:
+            self._entering = False
+
+    def _drop_front(self):
+        plan_id, _ = self._line.popleft()
+        self._removed.discard(plan_id)
+        self._thinned.discard(plan_id)
 
     def _begin(self, plan_id: int):
         """The plan leaves the line: from here on its time counts."""
@@ -250,15 +336,13 @@ class PlanRunner:
         LLM server itself failed, so the session should start it again for the plans that follow."""
         plan = {"id": plan_id, "timings": [], "started": time.monotonic(), "failed": 0}
         try:
-            if not self._stopped(plan):
-                try:
-                    self.ctx.oi = await self.comfy.object_info()
-                except ComfyError:
-                    self.ctx.oi = None      # ComfyUI is down: sampler / LoRA lists come from the cards only
-                self._set(plan_id, "planning", "Reading the request")
-                await self.ctx.load_tag_data()      # normally done long before (_prepare); this waits for it, or reads again after an idle unload
-                await run(plan)
-            if plan_id in self._cancelled:
+            if plan_id in self._removed:
+                return False
+            if not self._stopped(plan) and await self._abortable("run", plan_id, self._run_plan(plan, run)) is ABORTED:
+                return False
+            if plan_id in self._thinned and not self.get(plan_id)["job_ids"]:      # every card it made was removed
+                self._set(plan_id, "cancelled", "Removed", error_kind="removed", timings=plan["timings"])
+            elif plan_id in self._cancelled:
                 self._fail_open_jobs(plan_id, "Planning was cancelled before this job.")
                 self._set(plan_id, "cancelled", self._summary(plan_id, "Cancelled"), timings=plan["timings"])
             else:
@@ -273,6 +357,15 @@ class PlanRunner:
         finally:
             self._cancelled.discard(plan_id)
         return False
+
+    async def _run_plan(self, plan: dict, run):
+        try:
+            self.ctx.oi = await self.comfy.object_info()
+        except ComfyError:
+            self.ctx.oi = None      # ComfyUI is down: sampler / LoRA lists come from the cards only
+        self._set(plan["id"], "planning", "Reading the request")
+        await self.ctx.load_tag_data()      # normally done long before (_prepare); this waits for it, or reads again after an idle unload
+        await run(plan)
 
     def _fail(self, plan_id: int, e: Exception, timings: list):
         """Record that a plan failed, with the reason in plain words, and free its jobs."""
@@ -345,7 +438,7 @@ class PlanRunner:
                     made.append((row, child))
                     images += child["count"]
                     self._job_event(row)
-                self._set(plan["id"], job_ids=[r["id"] for r, _ in made])
+                self._set(plan["id"], job_ids=[r["id"] for r, _ in made if not self._gone(r["id"])])
         if left_out:
             broken.append((" --- ".join(left_out), f"Left out: one request can add up to {self.config.max_images_per_request} images, and the parts before "
                                                   f"these already reach it ({len(left_out)} {'part' if len(left_out) == 1 else 'parts'})."))
@@ -456,12 +549,16 @@ class PlanRunner:
         for n, job_id in enumerate(job_ids, 1):
             if self._stopped(plan):
                 break
+            if self._gone(job_id):
+                continue
             job = self.store.get_job(job_id, images=False)
             wf = self.ctx.library.get(job["workflow_id"]) if job["workflow_id"] else None
             await self._plan_one(plan, job_id, wf, job["fields"], job["issues"], job["meta"], n, len(job_ids))
 
     async def _plan_one(self, plan: dict, job_id: int, wf: dict | None, fields: dict, issues: list[dict], meta: dict, n: int, total: int):
         """Plan one job (steps 2-4) and store the result; a job without a usable workflow or card just gets its issues."""
+        if self._gone(job_id):
+            return
         label = f"Job {n} of {total}" if total > 1 else ""
         job = {**self.store.get_job(job_id, images=False), "fields": fields, "issues": issues, "meta": meta}
         card = self.ctx.workflow_card(wf["id"]) if wf else None
@@ -473,16 +570,22 @@ class PlanRunner:
             self._job_event(self.store.finish_planning(job_id, wf, fields, issues, meta, self.ctx.oi))
             return
         try:
-            result = await plan_job(self.ctx, job, wf, card, lambda step: self._set(plan["id"], "planning", f"{label}: {STEP_TEXT[step]}" if label else STEP_TEXT[step].capitalize()),
-                                    plan.setdefault("state", offering.PlanState()))
+            result = await self._abortable("job", job_id, plan_job(
+                self.ctx, job, wf, card, lambda step: self._set(plan["id"], "planning", f"{label}: {STEP_TEXT[step]}" if label else STEP_TEXT[step].capitalize()),
+                plan.setdefault("state", offering.PlanState())))
         except LlmServerError:
-            self._job_event(self.store.fail_planning(job_id, "Planning failed: the LLM server stopped answering"))
+            if not self._gone(job_id):
+                self._job_event(self.store.fail_planning(job_id, "Planning failed: the LLM server stopped answering"))
             raise
         except Exception as e:      # this job fails, the rest of the batch goes on
+            if self._gone(job_id):
+                return
             log.exception("planning job %s failed", job_id)
             plan["failed"] += 1
             self._job_event(self.store.fail_planning(job_id, f"Planning failed: {type(e).__name__}"))
             return
+        if result is ABORTED or self._gone(job_id):
+            return      # removed while it was planned
         plan["timings"].extend({"job_id": job_id, **t} for t in result["timings"])
         done = self.store.finish_planning(job_id, wf, result["fields"], result["issues"], result.get("meta", meta), self.ctx.oi)
         self._job_event(done)

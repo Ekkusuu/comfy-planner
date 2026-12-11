@@ -101,7 +101,7 @@ async def test_tool_list_has_expected_tools_and_no_delete(mcp_env):
         names = [t.name for t in tools]
         assert len(names) == len(set(names))
         banned = ("delete", "remove", "import", "download", "trash", "clear")
-        assert not [n for n in names if any(b in n for b in banned)], names
+        assert not [n for n in names if any(b in n for b in banned) and n != "remove_job"], names      # a job record only, never a file
         wanted = {"upload_image", "get_settings", "update_settings", "list_cards", "get_card",
                   "update_card", "build_card", "approve_card", "accept_card", "reject_card",
                   "generate_images", "plan_images", "wait_for_results", "get_plan", "cancel_plan"}
@@ -109,6 +109,7 @@ async def test_tool_list_has_expected_tools_and_no_delete(mcp_env):
         by = {t.name: t for t in tools}
         assert by["update_settings"].annotations.destructive_hint is True
         assert by["update_card"].annotations.destructive_hint is True
+        assert by["remove_job"].annotations.destructive_hint is True
         assert by["get_settings"].annotations.read_only_hint
     finally:
         await api.close()
@@ -347,4 +348,4 @@ def test_foreign_host_header_is_refused_at_mcp(mcp_env):
     assert r.status_code == 421, (r.status_code, r.text[:120])
     r = client.post("/mcp", json=body, headers={**base, "Host": f"127.0.0.1:{port}"})
     assert r.status_code == 200, (r.status_code, r.text[:120])
-    assert len(r.json()["result"]["tools"]) == 35
+    assert len(r.json()["result"]["tools"]) == 36

@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS plans (
     status TEXT NOT NULL,               -- queued|waiting|loading|planning|done|failed|cancelled
     message TEXT NOT NULL DEFAULT '',
     error TEXT,
-    error_kind TEXT,                    -- 'server': the language model program or its file is the problem (Settings is the fix)
+    error_kind TEXT,                    -- 'server': the language model program or its file is the problem (Settings is the fix);
+                                        -- 'removed': the user removed the run, so there is nothing to report
     job_ids TEXT NOT NULL DEFAULT '[]', -- JSON
     timings TEXT NOT NULL DEFAULT '[]', -- JSON [{job_id, step, seconds}]
     model TEXT NOT NULL DEFAULT '',

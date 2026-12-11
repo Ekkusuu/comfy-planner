@@ -15,6 +15,7 @@ from app.thumbs import BadImage, make_thumbs
 log = logging.getLogger("worker")
 POLL_SECONDS = 2.0
 PREVIEW_SIGNAL_SECONDS = 0.4   # at most about 2 to 3 "new preview" signals a second per job
+STOP_WAIT_SECONDS = 10.0       # how long a removal waits for the worker to let go of the image it interrupted
 
 
 class QueueWorker:
@@ -31,6 +32,10 @@ class QueueWorker:
         self._released = asyncio.Event()         # set while the GPU lease isn't holding the queue
         self._released.set()
         self._run_task: asyncio.Task | None = None   # the comfy.run() call of the current image
+        self._image_over: asyncio.Event | None = None    # set when the worker is done with the current image
+        self._interrupts = 0                     # interrupts on their way to ComfyUI
+        self._uninterrupted = asyncio.Event()    # set while there is none: an interrupt must not hit the next image
+        self._uninterrupted.set()
         self._cancelled_jobs: set[int] = set()
         self._preview: tuple[int, int, bytes] | None = None   # (job_id, number, bytes): newest step preview of the image running now
         self._preview_signalled = 0.0
@@ -128,18 +133,20 @@ class QueueWorker:
 
     async def run_job(self, job: dict):
         self._cancelled_jobs.discard(job["id"])
-        self.store.start_job(job["id"])
+        if not self.store.start_job(job["id"]):
+            return   # cancelled or removed while we were checking ComfyUI
         self._emit("job", job_id=job["id"], status="running")
         wf = self.library.get(job["workflow_id"])
         api_graph = self.library.get_graph(job["workflow_id"])
         listed = await self._lora_names() if any(i["recipe"].get("loras") for i in job["images"]) else []
         for image in job["images"]:
-            fresh = self.store.get_job(job["id"], images=False)
-            if fresh["status"] != "running":
+            if not self.store.is_running(job["id"]):
                 break   # cancelled while running
             if image["status"] != "pending":
                 continue
             await self._gpu_ready()
+            if not self.store.is_running(job["id"]):
+                break   # cancelled while waiting for the GPU
             if not await self._run_image(job, image, wf, api_graph, listed):
                 self.store.requeue_job(job["id"])   # ComfyUI went away: try again later
                 self._emit("job", job_id=job["id"], status="queued")
@@ -148,12 +155,13 @@ class QueueWorker:
         self._emit("job", job_id=job["id"], status=final["status"])
 
     async def _gpu_ready(self):
-        """Wait until the GPU lease isn't holding the queue (it may hold it between images) and no LLM is left loaded on the GPU.
-        Nothing here may yield between the last check and the start of the image, so a lease taken meanwhile is noticed and waited for."""
+        """Wait until the GPU lease isn't holding the queue (it may hold it between images), no LLM is left loaded on the GPU and no
+        interrupt is on its way to ComfyUI. Nothing here may yield between the last check and the start of the image, so a lease taken meanwhile is noticed and waited for."""
         while True:
             await self._released.wait()
             if self.before_image:
                 await self.before_image()
+            await self._uninterrupted.wait()
             if self._released.is_set():
                 return
 
@@ -170,6 +178,7 @@ class QueueWorker:
         store, job_id = self.store, job["id"]
         recipe = image["recipe"]
         self._idle.clear()
+        self._image_over = asyncio.Event()
         store.set_image(image["id"], "running")
         self.current = {"job_id": job_id, "image_id": image["id"], "idx": image["idx"], "prompt_id": None}
         self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="running")
@@ -187,6 +196,9 @@ class QueueWorker:
             store.set_image(image["id"], "done", file_path=path, recipe=recipe, prompt_id=(self.current or {}).get("prompt_id"))
             self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="done", file=path)
         except ComfyUnreachable:
+            if not store.is_running(job_id):         # cancelled meanwhile: nothing to try again
+                self._image_cancelled(job_id, image)
+                return True
             store.set_image(image["id"], "pending")
             self.unreachable = f"ComfyUI isn't reachable at {self.config.comfy_url}. Start it, and the queue continues."
             self._emit("queue")
@@ -198,10 +210,14 @@ class QueueWorker:
                 raise   # the app is shutting down
             self._image_cancelled(job_id, image)
         except (ComfyError, GraphError) as e:
+            if job_id in self._cancelled_jobs:      # the interrupt came back as an error
+                self._image_cancelled(job_id, image)
+                return True
             store.set_image(image["id"], "failed", error=str(e))
             self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="failed", error=str(e))
         finally:
             self.current = self._run_task = self._preview = None
+            self._image_over.set()
             self._idle.set()
         return True
 
@@ -254,17 +270,36 @@ class QueueWorker:
 
     async def cancel_job(self, job_id: int) -> dict:
         """Cancel a job; if it's the running one also interrupt ComfyUI and drop its pending prompt."""
-        was_running = self.store.get_job(job_id, images=False)["status"] == "running"
         job = self.store.cancel_job(job_id)
-        if was_running and self.current and self.current["job_id"] == job_id:
-            try:
-                if self.current.get("prompt_id"):
-                    await self.comfy.delete_queued([self.current["prompt_id"]])
-                await self.comfy.interrupt()
-            except ComfyError:
-                log.warning("could not interrupt ComfyUI", exc_info=True)
-            self._cancelled_jobs.add(job_id)
-            if self._run_task:
-                self._run_task.cancel()   # don't wait for a prompt we just removed from ComfyUI's queue
+        await self.interrupt_job(job_id)
         self._emit("job", job_id=job_id, status="cancelled")
         return job
+
+    async def interrupt_job(self, job_id: int, wait: bool = False):
+        """Stop the image of this job in ComfyUI, if it is the one being made; the job's state is the caller's to set (first,
+        so no further image of it starts). `wait`: return only once the worker is done with that image, or after STOP_WAIT_SECONDS."""
+        current, run_task, over = self.current, self._run_task, self._image_over
+        if not current or current["job_id"] != job_id:
+            return
+        self._cancelled_jobs.add(job_id)
+        self._interrupts += 1
+        self._uninterrupted.clear()      # the next image waits: ComfyUI's interrupt stops whatever it is making
+        try:
+            if run_task and not run_task.done():
+                if current.get("prompt_id"):
+                    await self.comfy.delete_queued([current["prompt_id"]])
+                if not run_task.done():
+                    await self.comfy.interrupt()
+        except ComfyError:
+            log.warning("could not interrupt ComfyUI", exc_info=True)
+        finally:
+            if run_task:
+                run_task.cancel()   # don't wait for a prompt we just removed from ComfyUI's queue
+            self._interrupts -= 1
+            if not self._interrupts:
+                self._uninterrupted.set()
+        if wait:
+            try:
+                await asyncio.wait_for(over.wait(), STOP_WAIT_SECONDS)
+            except asyncio.TimeoutError:
+                log.warning("job %s: the interrupted image has not ended after %.0f s", job_id, STOP_WAIT_SECONDS)

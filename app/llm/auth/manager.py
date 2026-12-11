@@ -76,6 +76,11 @@ class LoginManager:
         return await self._refresh(provider, stale=stale or "", force=True)
 
     async def _refresh(self, provider: str, stale: str | None, force: bool = False) -> Credentials:
+        """Shielded: a planning call that is cancelled (its job was removed) must not cut a refresh in half, which would lose
+        a refresh token the provider has already replaced."""
+        return await asyncio.shield(self._refresh_locked(provider, stale, force))
+
+    async def _refresh_locked(self, provider: str, stale: str | None, force: bool) -> Credentials:
         async with self._lock(provider):      # single flight: whoever comes next finds the fresh token below
             creds = self._load(provider)
             if creds is None:
