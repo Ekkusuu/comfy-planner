@@ -16,7 +16,7 @@
     'comfy_url', 'comfy_install_dir', 'comfy_cli',
     'max_images_per_job', 'max_images_per_request', 'max_loras', 'hires_default', 'safety_negative', 'strip_from_default_negative',
     'llm_model', 'llm_models', 'llm_ctx_size', 'llm_binary', 'llm_gpu_layers', 'llm_enable_thinking',
-    'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args', 'llm_log_text',
+    'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args', 'llm_log_text', 'planning_parallel', 'planning_parallel_max',
     'allow_draft_cards', 'check_updates_at_start',
     'wildcards_enabled', 'wildcards_llm_picks_lists', 'wildcards_ideas_per_prompt', 'wildcards_entries_per_list', 'embeddings_enabled',
   ]
@@ -253,6 +253,16 @@
       <div class="gh"><h2 tabindex="-1">Language model</h2><p>The model that plans your jobs and writes cards. Run it on this PC, or connect a hosted provider with an API key or a subscription sign-in, then choose its model. Choosing applies at once.</p></div>
       <LlmProviders />
       <div class="card">
+        <SettingRow label="Plan jobs in parallel" id="s-par" changed={isNew('planning_parallel')} error={err('planning_parallel')}
+          hint="Several jobs of a plan at once. Hosted models always; the local model only when the graphics card has room.">
+          <button class="switch" id="s-par" role="switch" aria-checked={d.planning_parallel} aria-label="Plan jobs in parallel" onclick={() => (d.planning_parallel = !d.planning_parallel)}></button>
+        </SettingRow>
+        {#if d.planning_parallel || err('planning_parallel_max')}
+          <SettingRow label="At most" id="s-parmax" changed={isNew('planning_parallel_max')} error={err('planning_parallel_max')}
+            hint="Jobs at once, 2 to 8.">
+            <input class="field num" id="s-parmax" type="number" min="2" max="8" step="1" bind:value={d.planning_parallel_max} />
+          </SettingRow>
+        {/if}
         <SettingRow label="Keep the text of language model calls in the log" id="s-llmlog" changed={isNew('llm_log_text')} error={err('llm_log_text')}
           hint="For troubleshooting. Saved only on this PC.">
           <button class="switch" id="s-llmlog" role="switch" aria-checked={d.llm_log_text} aria-label="Keep the text of language model calls in the log" onclick={() => (d.llm_log_text = !d.llm_log_text)}></button>

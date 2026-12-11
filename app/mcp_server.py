@@ -79,7 +79,8 @@ PROGRAM_SETTINGS = {
 }
 SECRET_NAME = re.compile(r"token|secret|password|passwd|api[_-]?key|credential", re.I)   # a setting with such a name is never shown or changed
 HIDDEN_VALUES = ("llm_extra_args",)     # may hold an option such as --api-key, so the value is not shown
-LLM_START_SETTINGS = ("llm_model", "llm_models", "llm_ctx_size", "llm_gpu_layers", "llm_enable_thinking")   # read when the LLM starts
+LLM_START_SETTINGS = ("llm_model", "llm_models", "llm_ctx_size", "llm_gpu_layers", "llm_enable_thinking",
+                      "planning_parallel", "planning_parallel_max")   # read when the LLM starts
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)

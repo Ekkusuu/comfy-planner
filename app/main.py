@@ -375,6 +375,7 @@ def register_routes(app: FastAPI):
                 "llm_gpu_layers": c.llm_gpu_layers, "llm_enable_thinking": c.llm_enable_thinking,
                 "llm_start_timeout": c.llm_start_timeout, "llm_stop_timeout": c.llm_stop_timeout,
                 "llm_keep_loaded_seconds": c.llm_keep_loaded_seconds,
+                "planning_parallel": c.planning_parallel, "planning_parallel_max": c.planning_parallel_max,
                 "llm_active": c.active.vendor, "llm_active_model": c.active.model, "llm_active_thinking": c.active.thinking,
                 "llm_connections": llm_views.connections_summary(c, st.llm_runtime), "llm_sends_data_off_pc": c.active.sends_off_pc,
                 "llm_extra_args": c.llm_extra_args, "llm_log_text": c.llm_log_text, "allow_draft_cards": c.allow_draft_cards,

@@ -15,9 +15,11 @@ KINDS = ("login", "quota", "refused", "model", "network", "server", "config")
 
 
 class LlmError(Exception):
-    def __init__(self, kind: str, message: str):
+    def __init__(self, kind: str, message: str, rate_limited: bool = False, retry_after: float | None = None):
+        """`rate_limited`: too much at once, so the same request may work shortly; `retry_after` is the seconds the provider asked for."""
         assert kind in KINDS, kind
         self.kind = kind
+        self.rate_limited, self.retry_after = rate_limited, retry_after
         self.message = redact(message)       # whatever ends up in a message, a log or an API answer has no secrets in it
         super().__init__(self.message)
 
@@ -32,13 +34,17 @@ def http_error(provider: str, status: int, text: str, headers=None, signed_in: b
         return LlmError("login", f"{provider} didn't accept the API key (HTTP {status}). Check the key in Settings." + _tail(detail))
     if status == 402 or "insufficient_quota" in low or "insufficient credit" in low or "out of credit" in low:
         return LlmError("quota", f"{provider}: no credit or allowance left (HTTP {status})." + _tail(detail))
+    wait = (headers or {}).get("retry-after")
+    seconds = float(wait) if wait and str(wait).isdigit() else None
     if status == 429:
-        wait = (headers or {}).get("retry-after")
-        return LlmError("quota", f"{provider}: rate limit or quota reached" + (f"; try again in {wait} s" if wait and str(wait).isdigit() else "; try again in a moment") + "." + _tail(detail))
+        spent = "usage limit" in low or "usage_limit" in low       # a plan's allowance, not a pace: waiting a moment won't help
+        return LlmError("quota", f"{provider}: rate limit or quota reached" + (f"; try again in {wait} s" if seconds is not None else "; try again in a moment") + "." + _tail(detail),
+                        rate_limited=not spent, retry_after=seconds)
     if status == 404 or (status == 400 and _is_model_problem(low)):
         return LlmError("model", f"{provider} doesn't know this model, or this account can't use it (HTTP {status})." + _tail(detail))
-    if status >= 500:
-        return LlmError("server", f"{provider} had a problem (HTTP {status}). Try again later." + _tail(detail))
+    if status >= 500:       # 529, or an overloaded answer in words, is a rate limit by another name
+        busy = status == 529 or "rate limit" in low or "too many requests" in low
+        return LlmError("server", f"{provider} had a problem (HTTP {status}). Try again later." + _tail(detail), rate_limited=busy, retry_after=seconds)
     return LlmError("server", f"{provider} refused the request (HTTP {status})." + _tail(detail))
 
 

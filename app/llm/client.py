@@ -5,16 +5,19 @@ for JSON that fits the schema (llama-server for the built-in Local, a connected 
 app/llm/runtime.py), validates it with pydantic, retries once with the error message, and otherwise returns a
 "needs attention" result instead of guessing.
 """
+import copy
 import json
 import logging
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.config import ROOT, Config
+from app.llm import throttle
 from app.llm.errors import LlmError
 from app.llm.providers.base import ChatReply, ChatRequest, token_counts
 from app.logs import log_llm_call
@@ -207,7 +210,13 @@ class LlmClient:
         c = self.config
         active = c.active
         if not active.is_local:
-            return await self.runtime.backend(active.connection, active.model).complete(ChatRequest(task, messages, schema, active.model, active.thinking))
+            request = ChatRequest(task, messages, schema, active.model, active.thinking)
+
+            async def complete():
+                backend = self.runtime.backend(active.connection, active.model)
+                with _own_adaptation(backend):
+                    return await backend.complete(request)
+            return await throttle.send(complete)
         body = {"model": "local", "messages": messages,
                 "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": schema}},
                 "chat_template_kwargs": {"enable_thinking": c.llm_enable_thinking}}
@@ -217,6 +226,23 @@ class LlmClient:
         choice = data["choices"][0]
         return ChatReply(choice["message"].get("content") or "", choice.get("finish_reason") or "",
                          token_counts(data.get("usage"), "prompt_tokens", "completion_tokens"))
+
+
+@contextmanager
+def _own_adaptation(backend):
+    """The call works on a copy of what is known about the provider and adds what it learned when it ends. Calls made at the same time
+    and refused for the same reason would otherwise each take a step down the shared JSON ladder, one more than needed."""
+    shared = getattr(backend, "adapt", None)
+    if shared is None:
+        yield
+        return
+    mine = backend.adapt = copy.copy(shared)
+    mine.dropped = set(shared.dropped)
+    try:
+        yield
+    finally:
+        shared.level = max(shared.level, mine.level)
+        shared.dropped |= mine.dropped
 
 
 def _strip_fence(text: str) -> str:

@@ -120,6 +120,7 @@
     </ol>
     <p class="msg">{lines[0]}</p>
     {#if lines[1]}<p class="sub">{lines[1]}</p>{/if}
+    {#if plan.status === 'planning' && plan.one_at_a_time}<p class="sub">One job at a time: {plan.one_at_a_time}</p>{/if}
   {/if}
 </section>
 

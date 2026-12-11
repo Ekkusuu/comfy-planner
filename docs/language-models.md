@@ -15,6 +15,8 @@ A language model plans jobs and writes cards. Images are always made by your Com
 
 The server is started when planning or card building needs it, and stopped before images are made. If no image is waiting, it stays loaded for a short time so the next plan starts sooner.
 
+To plan several jobs at the same time, see [planning](planning.md#several-jobs-at-once).
+
 **Settings**, **Language model**, **Local model** holds the model, **Context size** and **Add another model**. **Advanced model settings** holds the `llama-server` path, **Layers on the GPU**, the wait times and extra options.
 
 ## Connecting a provider

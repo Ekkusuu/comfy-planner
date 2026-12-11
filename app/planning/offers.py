@@ -31,6 +31,7 @@ and what it "used" was whatever happened to match. Now:
     look tag (a colour scheme, `purple lighting`) is offered for any slot (`look`).
   * What counts as "used" is what is really in the scene plan, checked in code (`record`).
 """
+import asyncio
 import random
 import re
 from collections import Counter
@@ -67,6 +68,11 @@ class PlanState:
     used: dict[str, Counter] = field(default_factory=dict)
     scenes: list[dict] = field(default_factory=list)
     loras: Counter = field(default_factory=Counter)         # LoRAs the planner added on its own to earlier images of the run, and how often
+    # Parallel planning: jobs run at once, so each sees what the jobs finished before its step left here. One thing must not be read
+    # by two at once - how often a LoRA the planner may add as it sees fit is already used - so those jobs pick in turn (planner.py).
+    parallel: bool = False
+    picked: int = 0                                          # images whose LoRAs are picked
+    lora_turn: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def mark(self, slot: str, text: str):
         self.used.setdefault(slot, Counter())[normal(text)] += 1

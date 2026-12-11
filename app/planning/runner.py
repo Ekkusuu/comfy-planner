@@ -11,6 +11,10 @@ line with the LLM staying loaded; plans submitted meanwhile join it, and the lea
 Only the first plan of the line is worked on (and reports waiting / loading / planning); the others stay `queued` and
 carry a `queue_position` (1 is next up). A plan still in the line can be removed at once and never touches the GPU.
 
+Inside one plan the jobs are planned one after another, or several at once (Settings, `planning_parallel`; see `_plan_each`).
+Making the jobs (reading the request, writing ideas) is always one call at a time, and every job's card exists before any of
+them is planned, so their order is the request's whatever order they finish in.
+
 "Stop planning" (`cancel`) lets the step the LLM is on finish and keeps what was planned. Removing (`abort` a run,
 `drop_jobs` some of its cards) acts at once: the lease, each run and each job are tasks of their own, so the LLM call
 under way can be cancelled without cancelling the line; the lease is left the normal way.
@@ -19,6 +23,7 @@ import asyncio
 import logging
 import time
 from collections import deque
+from functools import partial
 
 from app.comfy.client import ComfyError
 from app.config import Config
@@ -27,6 +32,7 @@ from app.events import EventBus
 from app.fields import make_field, make_issue
 from app.gpu import GpuLease, GpuWaitStopped
 from app.llm.server import LlmServerError
+from app.llm.throttle import Throttle
 from app.planning import content_safety, locks
 from app.planning import offers as offering
 from app.planning.briefs import brief_jobs, expands, write_briefs
@@ -43,6 +49,7 @@ log = logging.getLogger("planning")
 STAGE_TEXT = {"waiting": "Waiting for the current image to finish", "loading": "Loading the LLM"}
 STEP_TEXT = {"loras": "choosing LoRAs", "wildcards": "choosing wildcard lists", "scene": "planning the scene", "prompts": "writing prompts", "settings": "choosing settings"}
 FINISHED = ("done", "failed", "cancelled")
+RATE_LIMITED = "the provider's rate limit"
 ABORTED = object()      # what `_abortable` returns for work that a removal cancelled
 
 
@@ -54,7 +61,8 @@ class PlanRunner:
         self._cancelled: set[int] = set()       # plans the user cancelled: they stop before their next job
         self._removed: set[int] = set()         # plans removed while at the front of the line: nothing more is written to them
         self._thinned: set[int] = set()         # plans in the line that had cards removed
-        self._tasks: dict[str, tuple[int, asyncio.Task]] = {}     # what can be aborted now: "session" / "run": (plan id, task), "job": (job id, task)
+        self._tasks: dict[str, tuple[int, asyncio.Task]] = {}     # what can be aborted now: "session" / "run": (plan id, task), "job:<id>": (job id, task)
+        self._alone: dict[int, str] = {}        # why a plan's jobs are planned one at a time although parallel planning is on
         self._entering = False                  # the session is still waiting for the GPU or loading the LLM
         self._preparing: set[asyncio.Task] = set()     # the start-up work begun when a plan is created (see _prepare)
 
@@ -127,12 +135,11 @@ class PlanRunner:
         return stopping
 
     def drop_jobs(self, job_ids: set[int]) -> list[asyncio.Task]:
-        """These cards are being removed: the one being planned has its LLM call cancelled, the runs forget them, and a
+        """These cards are being removed: the ones being planned have their LLM calls cancelled, the runs forget them, and a
         re-plan or tweak with no card left stops. Other cards of the same run go on. Returns the cancelled tasks."""
-        stopping = []
-        if "job" in self._tasks and self._tasks["job"][0] in job_ids:
-            stopping.append(self._tasks["job"][1])
-            stopping[0].cancel()
+        stopping = [task for slot, (job_id, task) in self._tasks.items() if slot.startswith("job") and job_id in job_ids]
+        for task in stopping:
+            task.cancel()
         for plan_id, _ in list(self._line):
             plan = self.get(plan_id)
             if plan["status"] in FINISHED or not job_ids & set(plan["job_ids"]):
@@ -182,6 +189,7 @@ class PlanRunner:
             raise KeyError(plan_id)
         plan["seconds"] = round(sum(t["seconds"] for t in plan["timings"]), 1)
         plan["queue_position"] = self._place(plan_id) or None      # 1 = next up; None for the plan being worked on and for finished ones
+        plan["one_at_a_time"] = self._alone.get(plan_id, "")       # why, when parallel planning is on and this plan's jobs go one by one
         marks = ",".join("?" * len(plan["job_ids"]))
         found = {j["id"]: j for j in self.db.rows(f"SELECT id, status, description FROM jobs WHERE id IN ({marks})", tuple(plan["job_ids"]))}
         plan["jobs"] = [found[i] for i in plan["job_ids"] if i in found]
@@ -325,6 +333,7 @@ class PlanRunner:
         plan_id, _ = self._line.popleft()
         self._removed.discard(plan_id)
         self._thinned.discard(plan_id)
+        self._alone.pop(plan_id, None)
 
     def _begin(self, plan_id: int):
         """The plan leaves the line: from here on its time counts."""
@@ -459,11 +468,9 @@ class PlanRunner:
         if images < 2:      # a request that gives one image is not a batch
             self.store.clear_batch(plan["id"])
         self._set(plan["id"], job_ids=[r["id"] for r in self.db.rows("SELECT id FROM jobs WHERE plan_id = ? ORDER BY id", (plan["id"],))])
-        for n, (row, item) in enumerate(made, 1):
-            if self._stopped(plan):
-                break
-            fields = {"input_images": make_field(input_images, "locked", "the image you gave")} if input_images else {}
-            await self._plan_one(plan, row["id"], wf, fields, item["issues"], item["meta"], n, len(made))
+        given = lambda: {"input_images": make_field(input_images, "locked", "the image you gave")} if input_images else {}
+        await self._plan_each(plan, [partial(self._plan_one, plan, row["id"], wf, given(), item["issues"], item["meta"], n, len(made))
+                                     for n, (row, item) in enumerate(made, 1)])
 
     async def _expand(self, plan: dict, item: dict, card, label: str, meant, room: int) -> list[dict]:
         """The jobs a planned job becomes. A plain job is itself. A job for "N images per <kind> LoRA" becomes jobs for each LoRA of the group (as
@@ -551,14 +558,67 @@ class PlanRunner:
         return {**item, "description": briefs[0], "issues": [*item["issues"], *found], "meta": {**item["meta"], **({"subjects": who} if who else {})}}
 
     async def _replan(self, plan: dict, job_ids: list[int]):
-        for n, job_id in enumerate(job_ids, 1):
-            if self._stopped(plan):
-                break
+        async def again(n: int, job_id: int):
             if self._gone(job_id):
-                continue
+                return
             job = self.store.get_job(job_id, images=False)
             wf = self.ctx.library.get(job["workflow_id"]) if job["workflow_id"] else None
             await self._plan_one(plan, job_id, wf, job["fields"], job["issues"], job["meta"], n, len(job_ids))
+        await self._plan_each(plan, [partial(again, n, job_id) for n, job_id in enumerate(job_ids, 1)])
+
+    def _at_once(self) -> tuple[int, str]:
+        """(how many jobs of a plan may be planned at once, why only one although parallel planning is on). A hosted model takes as
+        many as Settings allow; the local one as many as its llama-server got slots for (app/llm/server.py)."""
+        if not self.config.planning_parallel:
+            return 1, ""
+        if self.lease.holding_remote:
+            return self.config.planning_parallel_max, ""
+        slots = min(getattr(self.lease.server, "slots", 1), self.config.planning_parallel_max)
+        return slots, getattr(self.lease.server, "one_at_a_time", "") if slots < 2 else ""
+
+    async def _plan_each(self, plan: dict, jobs: list):
+        """Plan the jobs of a run (`jobs`: functions that each give the coroutine for one), started in their order. One after another,
+        or several at once; "Stop planning" starts no more and lets those under way finish, removing the run cancels all of them.
+        A job reads what the run knows so far (offers.PlanState: scenes and wildcard entries used) when it gets to that step, so with
+        several at once it leans away from the jobs finished by then, not from the ones planned alongside it."""
+        width, alone = self._at_once()
+        if width < 2 or len(jobs) < 2:
+            if alone and len(jobs) > 1:
+                self._alone[plan["id"]] = alone
+            for job in jobs:
+                if self._stopped(plan):
+                    break
+                await job()
+            return
+
+        def lowered(limit: int):        # a hosted provider's rate limit
+            if limit < 2:
+                self._alone[plan["id"]] = RATE_LIMITED
+        throttle = Throttle(width, lowered)
+        plan.setdefault("state", offering.PlanState()).parallel = True
+        plan["finished_jobs"], total = 0, len(jobs)
+
+        def report():
+            message = None if self._stopped(plan) else f"Planning {total} jobs, {plan['finished_jobs']} done"
+            self._set(plan["id"], "planning", message, timings=plan["timings"])
+        report()
+        waiting, running = deque(jobs), set()
+        with throttle.active():
+            try:
+                while True:
+                    while waiting and len(running) < throttle.limit and not self._stopped(plan):
+                        running.add(asyncio.create_task(waiting.popleft()()))
+                    if not running:
+                        break
+                    ended, running = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                    if errors := [e for task in ended if not task.cancelled() and (e := task.exception())]:
+                        raise errors[0]         # the LLM server failed: the others are cancelled below
+                    plan["finished_jobs"] += len(ended)
+                    report()
+            finally:
+                for task in running:
+                    task.cancel()
+                await asyncio.gather(*running, return_exceptions=True)
 
     async def _plan_one(self, plan: dict, job_id: int, wf: dict | None, fields: dict, issues: list[dict], meta: dict, n: int, total: int):
         """Plan one job (steps 2-4) and store the result; a job without a usable workflow or card just gets its issues."""
@@ -574,10 +634,13 @@ class PlanRunner:
         if wf is None or not wf["runnable"]:
             self._job_event(self.store.finish_planning(job_id, wf, fields, issues, meta, self.ctx.oi))
             return
+        together = "finished_jobs" in plan      # several at once: the run counts the finished jobs instead of naming one job's step
+
+        def say(step: str):
+            if not together:
+                self._set(plan["id"], "planning", f"{label}: {STEP_TEXT[step]}" if label else STEP_TEXT[step].capitalize())
         try:
-            result = await self._abortable("job", job_id, plan_job(
-                self.ctx, job, wf, card, lambda step: self._set(plan["id"], "planning", f"{label}: {STEP_TEXT[step]}" if label else STEP_TEXT[step].capitalize()),
-                plan.setdefault("state", offering.PlanState())))
+            result = await self._abortable(f"job:{job_id}", job_id, plan_job(self.ctx, job, wf, card, say, plan.setdefault("state", offering.PlanState())))
         except LlmServerError:
             if not self._gone(job_id):
                 self._job_event(self.store.fail_planning(job_id, "Planning failed: the LLM server stopped answering"))
@@ -594,7 +657,8 @@ class PlanRunner:
         plan["timings"].extend({"job_id": job_id, **t} for t in result["timings"])
         done = self.store.finish_planning(job_id, wf, result["fields"], result["issues"], result.get("meta", meta), self.ctx.oi)
         self._job_event(done)
-        self._set(plan["id"], "planning", f"{label}: done" if label else "Job planned", timings=plan["timings"])
+        if not together:
+            self._set(plan["id"], "planning", f"{label}: done" if label else "Job planned", timings=plan["timings"])
 
     async def _tweak(self, plan: dict, job_id: int, instruction: str):
         job = self.store.get_job(job_id, images=False)

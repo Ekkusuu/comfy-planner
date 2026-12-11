@@ -99,6 +99,8 @@ class Config:
     llm_keep_loaded_seconds: float = 120.0         # how long the LLM stays loaded after planning, in case another plan follows (0 = stop at once)
     llm_extra_args: list[str] = field(default_factory=list)
     llm_log_text: bool = False                  # keep the text of requests and replies in data/logs/llm-calls.log
+    planning_parallel: bool = False             # plan several jobs of one plan at once (the local model only when the graphics card has room)
+    planning_parallel_max: int = 4              # ... at most this many (2-8)
     allow_draft_cards: bool = False                # the planner may use cards you haven't approved
     # Hosted language models (see [llm] active and [[llm.connections]] in app.toml): the built-in Local is the llama.cpp setup above
     llm_active: str = "local"                      # the connected provider that answers: "local" or a vendor id
@@ -236,6 +238,8 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     cfg.llm_keep_loaded_seconds = llm.get("keep_loaded_seconds", cfg.llm_keep_loaded_seconds)
     cfg.llm_extra_args = list(llm.get("extra_args", []))
     cfg.llm_log_text = llm.get("log_text") is True
+    cfg.planning_parallel = llm.get("planning_parallel") is True
+    cfg.planning_parallel_max = min(8, max(2, int(llm.get("planning_parallel_max", cfg.planning_parallel_max))))
     cfg.allow_draft_cards = cards.get("allow_draft_cards", cfg.allow_draft_cards)
     cfg.llm_active = str(llm.get("active", cfg.llm_active)).strip() or "local"
     cfg.llm_active_model = str(llm.get("active_model", cfg.llm_active_model)).strip()

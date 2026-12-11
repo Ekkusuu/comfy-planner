@@ -3,6 +3,7 @@ prompts and settings around its locked fields. Plain Python; every LLM call goes
 import logging
 import re
 import time
+from contextlib import nullcontext
 
 from app.fields import clamp_number, make_issue
 from app.library.card_models import WorkflowCard
@@ -235,9 +236,15 @@ async def plan_job(ctx: PlanContext, job: dict, wf: dict, card: WorkflowCard, pr
         issues.extend(found)
         return new
 
-    fields = locks.merge(fields, await step("loras", lambda: pick_loras(ctx, jv, wf, card, fixed)))
-    lora_value = (fields.get("loras") or {}).get("value") or []
-    state.loras.update(i["name"] for i in lora_value if not i.get("named"))
+    # "add LoRAs as you see fit" spreads them over the images by what the earlier ones got: with several jobs at once, those pick in turn
+    in_turn = state.parallel and intent.get("extras") == "as_fit"
+    async with state.lora_turn if in_turn else nullcontext():
+        if in_turn:
+            jv["lora_uses"], jv["images_so_far"] = dict(state.loras), state.picked
+        fields = locks.merge(fields, await step("loras", lambda: pick_loras(ctx, jv, wf, card, fixed)))
+        lora_value = (fields.get("loras") or {}).get("value") or []
+        state.loras.update(i["name"] for i in lora_value if not i.get("named"))
+        state.picked += 1
     jv["look"] = look_for(ctx, [i["name"] for i in lora_value], intent.get("vary"))      # set when a LoRA of this job sets the picture's look
     if jv["look"] is not None:
         log.info("a LoRA of this job sets the look: no light or colour is offered, planned or kept")

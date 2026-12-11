@@ -56,6 +56,15 @@ Code checks every answer before it is used. For example, LoRAs must be ones Comf
 
 The planner reads cards, not workflow files. It also sees prompts of your favourite images for the same workflow, as examples of what you like.
 
+## Several jobs at once
+
+By default the jobs of a request are planned one after another. **Settings**, **Language model**, **Plan jobs in parallel** plans several at the same time; **At most** sets how many (2 to 8). Reading the request and writing ideas for many images still happen one step at a time, and the jobs keep their order.
+
+- **A hosted model** takes as many as you allow. When the provider answers with a rate limit, the app waits, asks again and plans fewer at once for the rest of that request.
+- **The local model** runs several only if the graphics card has room. Each extra job needs its own context memory (`llama-server` slot, sized by **Context size**), and 1.5 GB must stay free once the model runs. The app estimates this from the model file, checks again once the model is loaded, and otherwise plans one at a time. The plan then says why. It needs an NVIDIA card, whose free memory the app can read. Extra options that set `--parallel` or `--ctx-size` turn this off.
+
+Jobs planned side by side do not see each other, so their scenes may resemble one another a little more than when planned in turn. When you let the planner add LoRAs as it sees fit, those are still chosen one job at a time, so they stay spread over the images.
+
 ## What you control
 
 - **The workflow.** The language model never chooses it. Changing the workflow of a job plans that job again.

@@ -1,13 +1,13 @@
 """GpuLease: one phase at a time owns the GPU. Planning and card building hold it while the LLM is loaded."""
 import asyncio
 import logging
-import shutil
 from contextlib import asynccontextmanager
 
 import httpx
 
 from app.comfy.client import ComfyError, ComfyUnreachable
 from app.llm.server import LlmServerError
+from app.vram import free_vram
 
 log = logging.getLogger("gpu")
 COMFY_POLL_SECONDS = 2.0         # how often ComfyUI's queue is asked while the lease waits for it, and while the LLM holds the GPU
@@ -52,6 +52,11 @@ class GpuLease:
         """True when the model in use is not the local llama-server."""
         active = getattr(self.config, "active", None)      # a stand-in config without connections means local
         return active is not None and not active.is_local
+
+    @property
+    def holding_remote(self) -> bool:
+        """True while the holder of the lease uses a hosted model (no llama-server was started for it)."""
+        return self._remote
 
     @property
     def kept(self) -> bool:
@@ -249,21 +254,3 @@ class GpuLease:
         if self._watcher is not None:
             self._watcher.cancel()
             await asyncio.gather(self._watcher, return_exceptions=True)
-
-
-async def free_vram() -> str:
-    """Free GPU memory from nvidia-smi, for the log (so a leaked LLM process shows up). '?' if unavailable."""
-    exe = shutil.which("nvidia-smi")
-    if not exe:
-        return "?"
-    proc = None
-    try:
-        proc = await asyncio.create_subprocess_exec(exe, "--query-gpu=memory.free", "--format=csv,noheader",
-                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-        out, _ = await asyncio.wait_for(proc.communicate(), 10)
-        return out.decode().strip() or "?"
-    except (OSError, asyncio.TimeoutError):
-        return "?"
-    finally:
-        if proc is not None and proc.returncode is None:   # timed out or cancelled: don't leave it running
-            proc.kill()
