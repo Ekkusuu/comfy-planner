@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import ROOT, Config
 from app.llm.errors import LlmError
-from app.llm.providers.base import ChatRequest
+from app.llm.providers.base import ChatReply, ChatRequest, token_counts
 from app.logs import log_llm_call
 
 log = logging.getLogger("llm")
@@ -150,29 +150,31 @@ class LlmClient:
         for attempt in (1, 2):
             started = time.monotonic()
             try:
-                reply, finish = await self._chat(task, messages, schema)
+                answer = await self._chat(task, messages, schema)
             except httpx.HTTPStatusError as e:
                 error = f"The LLM server returned {e.response.status_code}: {e.response.text[:300]}"
-                self._record(task, attempt, started, "", messages[-1]["content"], "", f"failed: {error}")
+                self._record(task, attempt, started, messages, f"failed (HTTP {e.response.status_code})", f"failed: {error}")
                 return needs_attention(error)
             except httpx.HTTPError as e:
                 error = f"The LLM server didn't answer: {type(e).__name__}"
-                self._record(task, attempt, started, "", messages[-1]["content"], "", f"failed: {error}")
+                self._record(task, attempt, started, messages, f"failed ({type(e).__name__})", f"failed: {error}")
                 return needs_attention(error)
             except LlmError as e:       # a provider's answer: not signed in, quota, refused, unknown model, no network ...
                 error = e.message
-                self._record(task, attempt, started, "", messages[-1]["content"], "", f"failed ({e.kind}): {error}")
+                self._record(task, attempt, started, messages, f"failed ({e.kind})", f"failed ({e.kind}): {error}")
                 return needs_attention(error)
             log.info("%s attempt %d took %.1fs", task, attempt, time.monotonic() - started)
+            reply, finish = answer.text, answer.finish
             try:
                 if finish == "length":
                     raise ValueError("the reply was cut off before it was finished")
                 result = model.model_validate(json.loads(_strip_fence(reply))).model_dump()
-                self._record(task, attempt, started, finish, messages[-1]["content"], reply, "accepted")
+                self._record(task, attempt, started, messages, "accepted", "accepted", answer)
                 return result
             except (ValueError, ValidationError) as e:
                 error = _explain(e)
-                self._record(task, attempt, started, finish, messages[-1]["content"], reply, f"rejected: {error}")
+                why = "cut off" if finish == "length" else "not valid JSON" if isinstance(e, json.JSONDecodeError) else "does not fit the schema"
+                self._record(task, attempt, started, messages, f"rejected ({why})", f"rejected: {error}", answer)
                 log.warning("%s attempt %d invalid: %s", task, attempt, error)
                 messages += [{"role": "assistant", "content": reply},
                              {"role": "user", "content": f"That reply was not valid: {error}\nReply again with corrected JSON only."}]
@@ -180,9 +182,12 @@ class LlmClient:
 
     # ---------- parts ----------
 
-    def _record(self, task: str, attempt: int, started: float, finish: str, request: str, reply: str, outcome: str):
-        """Write the call to data/logs/llm-calls.log (see app/logs.py)."""
-        log_llm_call(task, attempt, self.config.llm_label, time.monotonic() - started, finish, request, reply, outcome)
+    def _record(self, task: str, attempt: int, started: float, messages: list[dict], outcome: str, detail: str, answer: ChatReply | None = None):
+        """Write the call to data/logs/llm-calls.log (see app/logs.py). `outcome` never holds text of the request or the reply;
+        `detail` may, so it is written only when the user keeps the text of calls."""
+        content = (messages[-1]["content"], answer.text if answer else "", detail) if self.config.llm_log_text else None
+        log_llm_call(task, attempt, self.config.llm_label, time.monotonic() - started, answer.finish if answer else "",
+                     answer.tokens if answer else {}, outcome, content)
 
     def _prompt(self, task: str, inputs: dict) -> tuple[str, str]:
         path = PROMPTS_DIR / f"{task}.md"
@@ -198,19 +203,20 @@ class LlmClient:
             raise LlmTaskError(f"Schema file not found: {path}")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    async def _chat(self, task: str, messages: list[dict], schema: dict) -> tuple[str, str]:
+    async def _chat(self, task: str, messages: list[dict], schema: dict) -> ChatReply:
         c = self.config
         active = c.active
         if not active.is_local:
-            reply = await self.runtime.backend(active.connection, active.model).complete(ChatRequest(task, messages, schema, active.model, active.thinking))
-            return reply.text, reply.finish
+            return await self.runtime.backend(active.connection, active.model).complete(ChatRequest(task, messages, schema, active.model, active.thinking))
         body = {"model": "local", "messages": messages,
                 "response_format": {"type": "json_schema", "json_schema": {"name": task, "strict": True, "schema": schema}},
                 "chat_template_kwargs": {"enable_thinking": c.llm_enable_thinking}}
         resp = await self._http.post("/v1/chat/completions", json=body)
         resp.raise_for_status()
-        choice = resp.json()["choices"][0]
-        return choice["message"].get("content") or "", choice.get("finish_reason") or ""
+        data = resp.json()
+        choice = data["choices"][0]
+        return ChatReply(choice["message"].get("content") or "", choice.get("finish_reason") or "",
+                         token_counts(data.get("usage"), "prompt_tokens", "completion_tokens"))
 
 
 def _strip_fence(text: str) -> str:

@@ -1,7 +1,7 @@
 """What every backend shares: the request/reply types, asking for JSON, and where the credentials come from."""
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.llm.errors import LlmError
 from app.llm.connections import Connection
@@ -22,6 +22,13 @@ class ChatRequest:
 class ChatReply:
     text: str
     finish: str = "stop"        # "length" when the reply was cut off
+    tokens: dict = field(default_factory=dict)      # {"in": n, "out": n} as far as the provider says; for the log
+
+
+def token_counts(usage, sent: str, received: str) -> dict:
+    """The token counts of a provider's usage block, whose two keys are named `sent` and `received`."""
+    usage = usage if isinstance(usage, dict) else {}
+    return {name: usage[key] for name, key in (("in", sent), ("out", received)) if isinstance(usage.get(key), int)}
 
 
 def schema_instruction(schema: dict) -> str:

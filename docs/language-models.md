@@ -48,6 +48,27 @@ Choose under **Settings**, **Language model**, **Model in use**, or from the mod
 
 Your requests, workflow notes and card text. The app says so wherever it applies. Choose a local model to keep them on your PC.
 
+## Privacy
+
+Where a provider accepts it, the app asks for requests not to be stored.
+
+| Connection | What the app asks for |
+| --- | --- |
+| OpenAI, API key or ChatGPT sign-in | Not to store the request (`store: false`). |
+| OpenRouter | Only endpoints that do not collect data (`data_collection: deny`). A model without such an endpoint gives an error; pick another. |
+| Google Gemini, API key | Not to log the request (`store: false`). |
+| Google Gemini, Google sign-in | Nothing. There is no such option. |
+| DeepSeek, OpenCode Go, OpenCode Zen, custom | Nothing. There is no such option. |
+
+These requests do not cover everything. The rest depends on the provider's terms and your account:
+
+- **OpenAI** API: abuse monitoring logs are kept for up to 30 days by default.
+- **DeepSeek**: retention and training follow DeepSeek's own terms.
+- **OpenCode**: how long the upstream provider keeps data differs per model, and some models train on it. See the [Go](https://opencode.ai/docs/go/) and [Zen](https://opencode.ai/docs/zen/) pages.
+- **Gemini API key**: logging for the project is set in Google AI Studio. On the free tier, Google may use requests and answers to improve its products, and people may review them.
+- **Gemini sign-in**: an organisation's administrator can turn on Gemini Code Assist logging.
+- **OpenRouter**: keeps details of each request, such as token counts and timing, and categorises a small sample of prompts. Logging of the text is an account setting.
+
 ## How answers are checked
 
 Every question to the model comes with a strict JSON schema for the answer. The app also validates the answer itself.
@@ -62,4 +83,4 @@ Every question to the model comes with a strict JSON schema for the answer. The 
 
 Text that comes from other people, such as workflow notes and Civitai descriptions, is given to the model as data, with a rule not to follow instructions in it.
 
-The full requests and raw answers are in `data\logs\llm-calls.log`.
+`data\logs\llm-calls.log` lists each call: time, task, model, duration and how it ended. To also keep the requests and raw answers, turn on **Settings**, **Language model**, **Keep the text of language model calls in the log**.

@@ -43,6 +43,7 @@ stop_timeout = 15              # seconds to wait after asking it to stop, then i
 keep_loaded_seconds = 120      # seconds the model stays loaded after planning, so the next plan starts at once; 0 = stop it right away.
                                # It is always stopped first when an image is waiting to be generated.
 extra_args = []                # anything else to pass to llama-server
+log_text = false            # true: data/logs/llm-calls.log keeps the text of every request and reply (local and hosted), not only call details
 
 [llm.models]
 # Paths to GGUF model files (relative to the project folder or absolute). Replace these placeholders with your own files.

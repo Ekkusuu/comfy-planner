@@ -2,13 +2,14 @@
 
   planner.log    what the app itself reports: planning steps, LLM attempts and how long they took, the queue worker,
                  card builds, GPU hand-overs, warnings and errors (with tracebacks).
-  llm-calls.log  every LLM call in full: the task, the request the LLM got (inputs filled into the prompt file), its raw
-                 reply exactly as it came back, and whether the app accepted it. Use it when a plan looks wrong.
+  llm-calls.log  one line per LLM call: time, task, attempt, model, duration, token counts when the provider gives them, and
+                 how it ended. With the setting `llm_log_text` on, each call also has the request the LLM got (inputs filled
+                 into the prompt file), its raw reply exactly as it came back and the full outcome. Use that when a plan looks wrong.
 
 Everything written to either file goes through app.llm.secrets.redact: keys and tokens never reach a log.
 
 Both rotate: when a file reaches its size limit it is renamed to .1 (then .2, ...) and a new one starts, so they never
-grow without limit. The LLM calls contain your requests and the cards; nothing in them is sent anywhere.
+grow without limit. The text of LLM calls, when kept, holds your requests and the cards; nothing in a log is sent anywhere.
 """
 import json
 import logging
@@ -69,20 +70,28 @@ def _quiet_polling(record: logging.LogRecord) -> bool:
     return "/api/health" not in record.getMessage()
 
 
-def log_llm_call(task: str, attempt: int, model: str, seconds: float, finish: str, request: str, reply: str, outcome: str):
-    """One block per LLM call: header, the request (the user message; the fixed instructions are in
-    config/prompts/<task>.md), the raw reply, and what the app made of it."""
+def log_llm_call(task: str, attempt: int, model: str, seconds: float, finish: str, tokens: dict, outcome: str,
+                 content: tuple[str, str, str] | None = None):
+    """One line per LLM call. With `content` = (request, reply, detail) it is a block instead: header, the request (the user
+    message; the fixed instructions are in config/prompts/<task>.md), the raw reply, and what the app made of it."""
     if not llm_calls.handlers:
         return
+    header = f"===== {_now()}  {task}  attempt {attempt}  model {model}  {seconds:.1f} s  finish {finish or '?'}"
+    if tokens:
+        header += "  tokens " + " ".join(f"{name} {count}" for name, count in tokens.items())
+    if content is None:
+        llm_calls.info(f"{header}  result: {outcome}")
+        return
+    request, reply, detail = content
     try:
         shown = json.dumps(json.loads(reply), indent=1, ensure_ascii=False)
     except ValueError:
         shown = reply           # not JSON: show it exactly as it came
     llm_calls.info("\n".join([
-        f"===== {_now()}  {task}  attempt {attempt}  model {model}  {seconds:.1f} s  finish {finish or '?'}",
+        header,
         "----- request", request,
         "----- reply (raw)", shown,
-        f"----- result: {outcome}", ""]))
+        f"----- result: {detail}", ""]))
 
 
 def _now() -> str:

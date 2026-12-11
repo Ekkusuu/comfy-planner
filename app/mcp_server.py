@@ -70,6 +70,7 @@ PROGRAM_SETTINGS = {
     "comfy_cli": "it is the command the app runs to start ComfyUI",
     "comfy_install_dir": "the app starts the Python program found in this folder when it starts ComfyUI",
     "comfy_url": "it decides which server receives the prompts and pictures, so moving it elsewhere would send them off this computer",
+    "llm_log_text": "it decides whether the text of every language model request and reply is kept on disk, which only the user decides",
     "check_updates_at_start": "turning it on makes the app contact GitHub every time it starts, which only the user decides",
     "llm_connections": "connecting a provider, its address, API key and sign-in are managed in the app's Settings page; only the model in use can be switched, with switch_language_model",
     "llm_active": "the model in use is switched with switch_language_model, which checks it against the connected provider's own list",

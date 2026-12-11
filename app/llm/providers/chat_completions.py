@@ -4,13 +4,17 @@ Asks for JSON the strongest way the provider allows (catalog `json`): a strict j
 in the prompt, then the prompt alone. When a provider answers 400 about a field (the response format or reasoning) the request is sent
 again without that field or one level weaker, and the change is remembered for that model. No temperature and no output limit are sent:
 the provider's own defaults apply.
+
+Nothing is to be kept at the provider: OpenAI is sent `store: false` (left out again if refused, like the fields above), and
+OpenRouter is told to use only endpoints that collect no data, which is never left out.
 """
+import re
 
 from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
 from app.llm.connections import Connection
 from app.llm.providers import thinking
-from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, strict_schema, strip_thinking, with_instruction
+from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, strict_schema, strip_thinking, token_counts, with_instruction
 
 MAX_ATTEMPTS = 5
 
@@ -37,6 +41,10 @@ class ChatCompletionsBackend:
             body["response_format"] = {"type": "json_object"}
         if "reasoning" not in self.adapt.dropped:
             body.update(thinking.chat_params(self.conn.provider, req.thinking))
+        if self.spec.id == "openai" and "store" not in self.adapt.dropped:
+            body["store"] = False
+        if self.spec.id == "openrouter":
+            body["provider"] = {"data_collection": "deny"}
         return body
 
     def headers(self) -> dict:
@@ -63,6 +71,8 @@ class ChatCompletionsBackend:
                 resp = await self._post(body)
             if resp.status_code < 400:
                 return self.parse(resp)
+            if self.spec.id == "openrouter" and _no_private_endpoint(resp.text):     # before _adapt: "restrictions" reads as "strict"
+                raise LlmError("model", f"{self.conn.label}: this model has no endpoint that keeps no data. Pick another model.")
             if resp.status_code in (400, 422) and self._adapt(resp.text, body):
                 continue
             break
@@ -72,6 +82,9 @@ class ChatCompletionsBackend:
         """Change what the provider just refused. True if something was changed, so the request is worth sending again."""
         low = text.lower()
         a = self.adapt
+        if "store" in body and re.search(r"\bstore\b", low):
+            a.dropped.add("store")
+            return True
         # The wording differs per server, e.g. OpenCode Go: "'required' is required to be supplied and to be an array including every key
         # in properties" (a strict schema there must list every field as required).
         if any(w in low for w in ("response_format", "json_schema", "json_object", "structured output", "schema", "'required'",
@@ -86,7 +99,8 @@ class ChatCompletionsBackend:
 
     def parse(self, resp) -> ChatReply:
         try:
-            choice = resp.json()["choices"][0]
+            data = resp.json()
+            choice = data["choices"][0]
         except (ValueError, KeyError, IndexError, TypeError):
             raise LlmError("server", f"{self.conn.label} sent an answer the app can't read.") from None
         message = choice.get("message") or {}
@@ -96,7 +110,14 @@ class ChatCompletionsBackend:
         if isinstance(content, list):
             content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
         finish = "length" if choice.get("finish_reason") == "length" else "stop"
-        return ChatReply(drop_nulls(strip_thinking(content)), finish)
+        return ChatReply(drop_nulls(strip_thinking(content)), finish, token_counts(data.get("usage"), "prompt_tokens", "completion_tokens"))
+
+
+def _no_private_endpoint(text: str) -> bool:
+    """OpenRouter's answer when no endpoint of the model passes `data_collection: deny`: "No endpoints ... data policy" (404), or
+    the documented 503 "no available model provider that meets your routing requirements"."""
+    low = text.lower()
+    return "data policy" in low or "routing requirements" in low
 
 
 def model_ids(data: dict, provider_id: str) -> list[dict]:

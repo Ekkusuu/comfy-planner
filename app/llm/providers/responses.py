@@ -12,7 +12,7 @@ from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
 from app.llm.connections import Connection
 from app.llm.providers import thinking
-from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, split_system, strict_schema, with_instruction
+from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, drop_nulls, split_system, strict_schema, token_counts, with_instruction
 
 
 class ResponsesBackend:
@@ -92,9 +92,11 @@ class ResponsesBackend:
     # ---------- the answer: server-sent events ----------
 
     async def read(self, resp) -> ChatReply:
-        text, args, finish, refusal = [], None, "stop", False
+        text, args, finish, refusal, tokens = [], None, "stop", False, {}
         async for event in events(resp):
             kind = event.get("type", "")
+            if kind in ("response.completed", "response.incomplete"):
+                tokens = token_counts((event.get("response") or {}).get("usage"), "input_tokens", "output_tokens")
             if kind == "response.output_text.delta":
                 text.append(event.get("delta", ""))
             elif kind == "response.function_call_arguments.done":
@@ -119,7 +121,7 @@ class ResponsesBackend:
                 raise self.stream_error(event)
         if refusal and not (args or "".join(text)):
             raise LlmError("refused", f"{self.conn.label} declined to answer this request.")
-        return ChatReply(drop_nulls(args if args else "".join(text)), finish)
+        return ChatReply(drop_nulls(args if args else "".join(text)), finish, tokens)
 
     def stream_error(self, event: dict) -> LlmError:
         err = (event.get("response") or {}).get("error") or event.get("error") or event

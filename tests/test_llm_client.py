@@ -128,6 +128,7 @@ def test_real_prompt_and_schema_files_match_their_models():
 async def test_every_call_is_written_to_the_llm_log_with_the_raw_reply(config, task, tmp_path):
     from app.logs import LLM_LOG, close_logging, setup_logging
     setup_logging(tmp_path / "logs")
+    config.llm_log_text = True
     try:
         transport, _ = fake_server('{"name": "a"}', '{"name": "a", "family": "Anima"}')
         await LlmClient(config, transport).call("demo", {"facts": "f", "text": "the request text"})
