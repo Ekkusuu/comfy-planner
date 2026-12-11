@@ -1,7 +1,7 @@
 <script>
   // A batch in the queue: the jobs one request made, as one collapsible row with done/total progress.
-  // Used on Queue (full) and in Plan's side queue. Expanding lists its jobs; the actions apply to the whole batch.
-  // Stopping or removing asks first while an image is being made or more than one is still to come.
+  // Used on Queue (full) and in Plan's side queue. Expanding lists its jobs, each with its own Remove; the row's actions apply to
+  // the whole batch. Remove is there in every state, Stop while it runs; both ask first when an image is being made.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
@@ -11,7 +11,7 @@
   import { api } from './api.js'
   import { live, batchCover, imageTotals, workflowTitle, workflowLabel, jobTitle, clip } from './store.svelte.js'
 
-  let { batch, full = false, stage = false, grip = false, first = false, last = false, oncancel, onretry, onclear, onmove, onopen, class: cls = '', ...rest } = $props()
+  let { batch, full = false, stage = false, grip = false, first = false, last = false, oncancel, onretry, onremove, onremovejob, onmove, onopen, class: cls = '', ...rest } = $props()
 
   let open = $state(stage) // the stage has room beside the picture, so its job list starts open
   const jobs = $derived(batch.jobs)
@@ -22,21 +22,28 @@
   const stopped = $derived(jobs.filter((j) => j.status === 'cancelled').length)
   const totals = $derived(imageTotals(jobs))
 
-  const left = $derived(imageTotals(jobs.filter((j) => j.status === 'queued' || j.status === 'running')))
-  const costly = $derived(running || (waiting && left.total - left.done > 1))
-  let asking = $state(false)
-  let cancelBtn = $state()
-  function pressCancel() {
-    if (costly) asking = true
-    else oncancel(batch)
+  let asking = $state(null) // 'stop' | 'remove' (the batch) or the id of one of its jobs: the question that is open
+  let asker = null // the button that opened it
+  function ask(what, e) {
+    asker = e.currentTarget
+    asking = what
+  }
+  function pressRemove(e) {
+    if (running) ask('remove', e)
+    else onremove(batch)
+  }
+  function pressRemoveJob(job, e) {
+    if (job.status === 'running') ask(job.id, e)
+    else onremovejob(job)
   }
   async function keepIt() {
-    asking = false
+    asking = null
     await tick()
-    cancelBtn?.focus()
+    asker?.focus()
   }
   $effect(() => {
-    if (!costly) asking = false // it finished while the question was open
+    // it finished while the question was open
+    if (typeof asking === 'number' ? jobs.find((j) => j.id === asking)?.status !== 'running' : !running) asking = null
   })
   const partial = $derived.by(() => {
     const j = jobs.find((x) => x.status === 'running')
@@ -110,16 +117,19 @@
     {#if !active && (failed || stopped) && onretry}
       <button class="icon-btn sm" aria-label="Retry the failed images" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(batch) }}><Icon name="retry" /></button>
     {/if}
-    {#if !active && onclear}
-      <button class="icon-btn sm" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(batch) }}><Icon name="x" /></button>
+    {#if running && oncancel}
+      <button class="icon-btn sm danger" aria-label="Stop the rest of the batch" title="Stop the rest of the batch" aria-expanded={asking === 'stop'} onclick={(e) => { e.stopPropagation(); ask('stop', e) }}><Icon name="stop" /></button>
     {/if}
-    {#if active && oncancel}
-      <button class="icon-btn sm danger" bind:this={cancelBtn} aria-label={running ? 'Stop the rest of the batch' : 'Remove the batch from the queue'} title={running ? 'Stop the rest of the batch' : 'Remove the batch from the queue'} aria-expanded={costly ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name={running ? 'stop' : 'x'} /></button>
+    {#if onremove}
+      <button class="icon-btn sm danger" aria-label="Remove batch" title="Remove" aria-expanded={running ? asking === 'remove' : undefined} onclick={(e) => { e.stopPropagation(); pressRemove(e) }}><Icon name="x" /></button>
     {/if}
   </div>
-  {#if asking && costly}
-    <CancelQuestion question={running ? (totals.done ? 'Stop the rest?' : 'Stop this batch?') : 'Remove this batch from the queue?'} keep={running ? 'Keep running' : 'Keep queued'} yes={running ? 'Stop batch' : 'Remove batch'} icon={running ? 'stop' : 'x'}
-      onkeep={keepIt} onyes={() => { asking = false; oncancel(batch) }} />
+  {#if asking === 'stop' && running}
+    <CancelQuestion question={totals.done ? 'Stop the rest?' : 'Stop this batch?'} keep="Keep running" yes="Stop batch"
+      onkeep={keepIt} onyes={() => { asking = null; oncancel(batch) }} />
+  {:else if asking === 'remove' && running}
+    <CancelQuestion question="Stop and remove this batch? Finished images stay in the Gallery." keep="Keep running" yes="Remove" icon="x"
+      onkeep={keepIt} onyes={() => { asking = null; onremove(batch) }} />
   {/if}
   {#if open}
     <ul class="bx-jobs">
@@ -132,7 +142,14 @@
             <span class="bx-jtext" title={jobTitle(job)}>{jobTitle(job)}</span>
           {/if}
           <span class="bx-jstate">{job.count > 1 ? `${job.count} images · ` : ''}{job.status === 'done' && !job.image_counts?.done ? 'Images deleted' : (STATE[job.status] ?? job.status)}</span>
+          {#if onremovejob}
+            <button class="icon-btn sm danger" aria-label="Remove job: {jobTitle(job)}" title="Remove" onclick={(e) => { e.stopPropagation(); pressRemoveJob(job, e) }}><Icon name="x" /></button>
+          {/if}
           {#if job.status === 'failed' && job.error}<div class="bx-why"><ErrorDetails error={job.error} /></div>{/if}
+          {#if asking === job.id}
+            <CancelQuestion question="Stop and remove this job? Finished images stay in the Gallery." keep="Keep running" yes="Remove" icon="x"
+              onkeep={keepIt} onyes={() => { asking = null; onremovejob(job) }} />
+          {/if}
         </li>
       {/each}
     </ul>
@@ -146,7 +163,7 @@
   .bx-line { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bx-line.bx-err { color: var(--red); }
   .bx-jobs { grid-column: 1 / -1; list-style: none; margin: 2px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); display: grid; gap: 1px; max-height: 280px; overflow: auto; }
-  .bx-job { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: var(--r-md); font-size: var(--fs-sm); }
+  .bx-job { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 4px 6px; border-radius: var(--r-md); font-size: var(--fs-sm); }
   .bx-job:hover { background: var(--raised); }
   .bx-why { grid-column: 2 / -1; min-width: 0; }
   .bx-jtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); text-align: left; }

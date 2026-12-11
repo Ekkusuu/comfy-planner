@@ -435,13 +435,13 @@ summary.disclose:focus-visible { outline: 2px solid var(--mint); outline-offset:
 .q.stage .bx-title { align-self: flex-start; align-items: flex-start; white-space: normal; font-size: var(--fs-lg); font-weight: 600; line-height: 1.35; }
 .q.stage .bx-chev { margin-top: 3px; }
 .q.stage .s, .q.stage .bx-line { margin-top: 4px; }
-.q.stage .q-ask { grid-column: 2 / -1; grid-row: 2; margin-top: 14px; }
+.q.stage > .q-ask { grid-column: 2 / -1; grid-row: 2; margin-top: 14px; }
 .q.stage .bx-jobs { grid-column: 2 / -1; grid-row: 3; margin-top: 14px; max-height: 180px; }
 @container (max-width: 620px) {
   .q-full .q.stage { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; row-gap: 12px; }
   /* stacked: a lower picture, so the bars under it are on the first screen */
   .q.stage .stage-pic { grid-column: 1 / -1; grid-row: auto; justify-self: center; --stage-room: calc(100cqw - 26px); --stage-h: clamp(220px, 40vh, 360px); }
-  .q.stage .q-ask, .q.stage .bx-jobs { grid-column: 1 / -1; grid-row: auto; margin-top: 0; }
+  .q.stage > .q-ask, .q.stage .bx-jobs { grid-column: 1 / -1; grid-row: auto; margin-top: 0; }
 }
 
 /* ---------- banners, empty, toasts ---------- */

@@ -43,7 +43,7 @@ The endpoint only answers requests from this computer.
 | --- | --- | --- |
 | State | `get_status`, `start_comfyui`, `list_workflows`, `list_loras` | Check the app and ComfyUI, and see what can be used. |
 | Making images | `upload_image`, `generate_images`, `plan_images`, `wait_for_results`, `get_plan`, `cancel_plan` | `generate_images` plans and queues. `plan_images` only plans. |
-| Jobs | `list_jobs`, `get_job`, `create_job`, `queue_job`, `queue_batch`, `cancel_job`, `retry_job`, `tweak_job`, `replan_job` | Manage jobs. `create_job` does not use the language model. |
+| Jobs | `list_jobs`, `get_job`, `create_job`, `queue_job`, `queue_batch`, `cancel_job`, `remove_job`, `retry_job`, `tweak_job`, `replan_job` | Manage jobs. `create_job` does not use the language model. |
 | Queue | `get_queue`, `pause_queue`, `resume_queue` | Control the queue. |
 | Images | `list_images`, `get_image` | Find and view results. |
 | Settings and models | `get_settings`, `update_settings`, `list_language_models`, `switch_language_model` | Read and change settings, and choose the language model. |
@@ -55,7 +55,7 @@ The tools follow the same rules as the app window.
 
 ## What agents cannot do
 
-- Delete files or records.
+- Delete files, or any record other than a job. `remove_job` takes a job away; its finished images stay in the Gallery.
 - Import workflows or download models.
 - Connect or disconnect language model providers, or read keys.
 - Install updates.

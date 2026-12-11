@@ -1,7 +1,10 @@
 """API routes for batches and gallery folders: the Gallery's top level, a folder, and the actions that apply to
 a whole batch on the Plan and Queue pages."""
+from typing import Literal
+
 from fastapi import Query, Request
 
+from app.queue import removal
 from app.queue.jobs import JobError
 
 
@@ -36,6 +39,12 @@ def register_batch_routes(app):
         result = st.groups.queue(batch_id)
         st.worker.wake()
         return result
+
+    @app.post("/api/batches/{batch_id}/remove")
+    async def remove_batch(request: Request, batch_id: int, part: Literal["plan", "queue"] | None = None):
+        """Remove the batch's jobs in whatever state they are (like /api/jobs/{id}/remove for each). `part` limits it to the
+        cards on Plan ("plan") or the rows on Queue ("queue")."""
+        return await removal.remove_batch(S(request), batch_id, part)
 
     @app.post("/api/batches/{batch_id}/cancel")
     async def cancel_batch(request: Request, batch_id: int):

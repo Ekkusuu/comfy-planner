@@ -164,6 +164,11 @@ class ComfyClient:
     def offline(self) -> bool:
         return self.live.offline
 
+    @property
+    def active_prompt(self) -> str | None:
+        """The id of our prompt that ComfyUI has, or may have by now: set as soon as it is sent."""
+        return self._active
+
     async def system_stats(self, fresh: bool = False) -> dict:
         """ComfyUI's /system_stats. While ComfyUI is only slow, or has just stopped answering, the last answer ({} if there is
         none); ComfyUnreachable once the checks agree that it is gone (app/comfy/liveness.py). A check's result is kept for
@@ -235,6 +240,7 @@ class ComfyClient:
                     looks += 1
                 if not unanswered or looks >= SUBMIT_LOOKS:
                     unanswered, looks = False, 0
+                    self._active = ref      # a cancel while the answer is outstanding names this one
                     resp = await self._request("POST", "/prompt", read=PROMPT_READ_SECONDS, json=body)
                     if resp.status_code >= 400:
                         raise ComfyError(_explain_prompt_error(resp))
@@ -288,10 +294,11 @@ class ComfyClient:
                                 data={"overwrite": "true"})
         return resp["name"]
 
-    async def interrupt(self):
-        """Stop what is running. With a prompt of ours under way only that one is named, so that a repeated or late request
-        can't stop another (a ComfyUI that can't aim stops whatever is running)."""
-        await self._stop("/interrupt", {"prompt_id": self._active} if self._active else None)
+    async def interrupt(self, prompt_id: str | None = None):
+        """Stop what is running. With a prompt given, or one of ours under way, only that one is named, so that a repeated or late
+        request can't stop another (a ComfyUI that can't aim stops whatever is running)."""
+        prompt_id = prompt_id or self._active
+        await self._stop("/interrupt", {"prompt_id": prompt_id} if prompt_id else None)
 
     async def delete_queued(self, prompt_ids: list[str] | None = None):
         """Remove pending prompts from ComfyUI's queue (all of them if no ids are given)."""

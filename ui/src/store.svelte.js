@@ -482,26 +482,37 @@ export const prefill = $state({ recipe: null })
 export const unsaved = $state({ settings: {} }) // settings changed in the form: key -> its value there
 export const cardDrafts = new Map() // 'workflow:<id>' | 'lora:<file>' -> a card as edited
 
-// ---------- deleting a card, with a way back ----------
-export const leaving = $state([]) // ids of cards taken off the screen whose Undo is still up
-/** Take a card away at once, and delete it on the server only when the Undo toast goes. Returns the toast's id.
- *  (An app closed in that moment keeps the card.) */
-export function deleteWithUndo(job) {
-  leaving.push(job.id)
-  const back = () => {
-    const i = leaving.indexOf(job.id)
-    if (i >= 0) leaving.splice(i, 1)
+// ---------- removing ----------
+/** Remove at once (queue rows, and work in progress once confirmed); `call` is one of the api's remove requests. */
+export async function removeNow(call) {
+  try {
+    await call()
+  } catch (e) {
+    toastError(e)
   }
-  return toast('Job deleted', {
+  await refreshJobs()
+}
+
+// cards that haven't run don't ask: they go with a way back
+export const leaving = $state([]) // ids of cards taken off the screen whose Undo is still up
+/** Take cards away at once, and remove them on the server only when the Undo toast goes. `batchId`: they are a batch card.
+ *  Returns the toast's id. (An app closed in that moment keeps them.) */
+export function removeWithUndo(jobs, batchId = null) {
+  const ids = jobs.map((j) => j.id)
+  leaving.push(...ids)
+  const back = () => {
+    for (const id of ids) {
+      const i = leaving.indexOf(id)
+      if (i >= 0) leaving.splice(i, 1)
+    }
+  }
+  // a job queued from elsewhere meanwhile is not a card any more: it stays
+  const stillCard = (id) => live.jobs.some((j) => j.id === id && ['draft', 'ready', 'planning'].includes(j.status))
+  return toast(ids.length === 1 ? 'Job removed' : `${ids.length} jobs removed`, {
     action: { label: 'Undo', run: back },
     onleave: async () => {
-      try {
-        if (live.jobs.some((j) => j.id === job.id)) await api.deleteJob(job.id) // it may be gone already: its batch was removed
-        removeJob(job.id)
-      } catch (e) {
-        toastError(e)
-        await refreshJobs()
-      }
+      if (batchId != null) await removeNow(() => api.removeBatch(batchId, 'plan'))
+      else if (stillCard(ids[0])) await removeNow(() => api.removeJob(ids[0]))
       back()
     },
   })

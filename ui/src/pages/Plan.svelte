@@ -17,7 +17,7 @@
   import LlmSwitcher from '../LlmSwitcher.svelte'
   import LlmNotice from '../LlmNotice.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, toastLoadError, upsertJob, deleteWithUndo, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, toastLoadError, upsertJob, removeWithUndo, removeNow, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
   import { displayName } from '../names.js'
 
@@ -129,13 +129,18 @@
     if (again) arriveAgain(card)
     ;(card.querySelector('.p .t') ?? card.querySelector('.bx-toggle, button:not(:disabled)'))?.focus({ preventScroll: true })
   }
-  /** Delete a card, with a few seconds to take it back. From the keyboard, the focus goes to Undo (the card is gone). */
-  async function remove(job, byKeyboard) {
-    const id = deleteWithUndo(job)
+  /** Remove cards, with a few seconds to take them back. From the keyboard, the focus goes to Undo (they are gone). */
+  async function removeCards(jobs, byKeyboard, batchId = null) {
+    const id = removeWithUndo(jobs, batchId)
     if (!byKeyboard) return
     await tick()
     document.querySelector(`[data-toast="${id}"] .act`)?.focus()
   }
+  const remove = (job, byKeyboard) => removeCards([job], byKeyboard)
+  const removeBatch = (batch, byKeyboard) => removeCards(batch.jobs, byKeyboard, batch.id)
+  // confirmed while the planner was at work: no way back
+  const abortJob = (job) => removeNow(() => api.removeJob(job.id))
+  const abortBatch = (batch) => removeNow(() => api.removeBatch(batch.id, 'plan'))
 
   // ----- "Use as new job" from the gallery -----
   async function fromRecipe(r) {
@@ -200,16 +205,6 @@
     const skipped = skippedBefore + ready.length - queued
     if (queued) toast(`${queued} ${queued === 1 ? 'job' : 'jobs'} queued${skipped ? `, ${skipped} skipped` : ''}`, { action: { label: 'Open queue', run: () => go('queue') } })
   }
-  async function deleteBatch(batch) {
-    try {
-      const r = await api.deleteBatch(batch.id)
-      await refreshJobs()
-      toast(`${r.deleted} ${r.deleted === 1 ? 'job' : 'jobs'} deleted`)
-    } catch (e) {
-      toastError(e)
-      refreshJobs()
-    }
-  }
   async function runOne(job) {
     try {
       upsertJob(await api.queueJob(job.id))
@@ -227,8 +222,8 @@
   const shown = $derived(
     tracked
       .map((id) => live.plans[id])
-      // a plan the user took out of the line before it started leaves nothing to report
-      .filter((p) => p && !(p.status === 'cancelled' && !p.started_at))
+      // a plan the user removed, or took out of the line before it started, leaves nothing to report
+      .filter((p) => p && p.error_kind !== 'removed' && !(p.status === 'cancelled' && !p.started_at))
       .sort((a, b) => a.id - b.id),
   )
   const inLine = (p) => p.status === 'queued' && !!p.queue_position // waiting behind another plan
@@ -337,16 +332,20 @@
   })
   onMount(() => () => fades.forEach(clearTimeout))
 
-  async function cancelSide(job) {
+  async function stopSide(job) {
     try { upsertJob(await api.cancelJob(job.id)) } catch (e) { toastError(e) }
   }
-  async function cancelSideBatch(batch) {
+  async function stopSideBatch(batch) {
     try { await api.cancelBatch(batch.id); await refreshJobs() } catch (e) { toastError(e) }
   }
+  const removeSide = (job) => removeNow(() => api.removeJob(job.id))
+  const removeSideBatch = (batch) => removeNow(() => api.removeBatch(batch.id, 'queue'))
   /** Stop a plan that is being worked on (it ends after its current step), or take one out of the line (it never runs). */
   async function stopPlan(p) {
     try { live.plans[p.id] = await api.cancelPlan(p.id) } catch (e) { toastError(e) }
   }
+  /** Stop a plan at once and remove its jobs. */
+  const removePlan = (p) => removeNow(async () => (live.plans[p.id] = await api.removePlan(p.id)))
   /** The plan still planning a batch's jobs: the one that last planned them (a re-plan has a newer id than the batch's own), or null. */
   function planOf(batch) {
     const ids = [...batch.jobs.filter((j) => j.status === 'planning').map((j) => j.plan_id), batch.id]
@@ -370,7 +369,7 @@
         {@const made = cardsOf(p)}
         <div out:leave role="presentation" onpointerenter={() => hold(p.id)} onfocusin={() => hold(p.id)}
           onpointerleave={(e) => release(p, e.currentTarget)} onfocusout={(e) => { const node = e.currentTarget; setTimeout(() => node.isConnected && release(p, node)) }}>
-          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} jobs={made.length}
+          <PlanStatus plan={p} onclose={() => dismiss(p.id)} oncancel={() => stopPlan(p)} onremove={() => removePlan(p)} jobs={made.length}
             onshow={() => reveal(made[0].id, true)} onretry={p.status === 'failed' ? retryOf(p) : null} />
         </div>
       {/each}
@@ -440,16 +439,16 @@
           {#if card.batch}
             {@const planId = planOf(card)}
             <div class="card-slot" out:leave>
-              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} ondeleteall={deleteBatch}
-                onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+              <BatchCard batch={card} {wfs} oncancelplan={planId != null ? () => stopPlan(live.plans[planId]) : null} onrunall={runBatch} onreplanmany={replan} onremoveall={removeBatch} onabortall={abortBatch}
+                onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onabort={abortJob} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
             </div>
           {:else}
             {@const job = card.job}
             <div class="card-slot" out:leave>
               {#if wfs[job.workflow_id]}
-                <JobCard {job} wf={wfs[job.workflow_id]} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={wfs[job.workflow_id]} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onabort={abortJob} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else if !job.workflow_id}
-                <JobCard {job} wf={null} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
+                <JobCard {job} wf={null} delay={delayOf(job.id, i)} onupdate={upsertJob} onrefresh={refreshJobs} onremove={remove} onabort={abortJob} onduplicate={duplicate} onrun={runOne} onreplan={(j) => replan([j])} />
               {:else}
                 <div class="skeleton"></div>
               {/if}
@@ -475,9 +474,9 @@
       <div class="group">
         {#each sideJobs as entry (entry.key)}
           {#if entry.batch}
-            <BatchRow batch={entry} oncancel={cancelSideBatch} />
+            <BatchRow batch={entry} oncancel={stopSideBatch} onremove={removeSideBatch} onremovejob={removeSide} />
           {:else}
-            <QueueRow job={entry.job} oncancel={cancelSide} />
+            <QueueRow job={entry.job} oncancel={stopSide} onremove={removeSide} />
           {/if}
         {/each}
       </div>

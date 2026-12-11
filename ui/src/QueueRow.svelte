@@ -1,6 +1,7 @@
 <script>
   // One job in the queue: thumbnail, title, state line, progress, actions. Used on Plan (side) and Queue (full).
-  // Stopping a running job asks first (it throws away work); a waiting one is removed from the queue at once (Retry brings it back).
+  // Remove (onremove) is there in every state; Stop (oncancel) only on a running job, which it keeps for Retry. Both ask first while
+  // the job runs, since they throw away work.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import CancelQuestion from './CancelQuestion.svelte'
@@ -10,27 +11,29 @@
   import { api } from './api.js'
   import { live, jobTitle, workflowTitle, workflowLabel } from './store.svelte.js'
 
-  let { job, full = false, stage = false, oncancel, onretry, onclear, onmove, onopen, first = false, last = false, grip = false, class: cls = '', ...rest } = $props()
+  let { job, full = false, stage = false, oncancel, onretry, onremove, onmove, onopen, first = false, last = false, grip = false, class: cls = '', ...rest } = $props()
 
   const counts = $derived(job.image_counts ?? {})
   const done = $derived(counts.done ?? 0)
   const p = $derived(live.progress[job.id])
   const cover = $derived(job.cover_image_id ?? null) // its first finished image
 
-  let asking = $state(false)
-  let cancelBtn = $state()
+  let asking = $state(null) // 'stop' | 'remove': the question that is open
+  let stopBtn = $state()
+  let removeBtn = $state()
   const running = $derived(job.status === 'running')
-  function pressCancel() {
-    if (running) asking = true
-    else oncancel(job)
+  function pressRemove() {
+    if (running) asking = 'remove'
+    else onremove(job)
   }
   async function keepRunning() {
-    asking = false
+    const asked = asking
+    asking = null
     await tick()
-    cancelBtn?.focus()
+    ;(asked === 'stop' ? stopBtn : removeBtn)?.focus()
   }
   $effect(() => {
-    if (!running) asking = false // it finished while the question was open
+    if (!running) asking = null // it finished while the question was open
   })
 
   // Live look at the image being generated: the newest step preview, swapped in only once it has loaded (no flicker).
@@ -104,15 +107,18 @@
     {#if (job.status === 'failed' || job.status === 'cancelled') && onretry}
       <button class="icon-btn sm" aria-label="Retry job" title="Retry" onclick={(e) => { e.stopPropagation(); onretry(job) }}><Icon name="retry" /></button>
     {/if}
-    {#if (job.status === 'done' || job.status === 'failed' || job.status === 'cancelled') && onclear}
-      <button class="icon-btn sm" aria-label="Clear from the queue" title="Clear from the queue" onclick={(e) => { e.stopPropagation(); onclear(job) }}><Icon name="x" /></button>
+    {#if running && oncancel}
+      <button class="icon-btn sm danger" bind:this={stopBtn} aria-label="Stop job" title="Stop job" aria-expanded={asking === 'stop'} onclick={(e) => { e.stopPropagation(); asking = 'stop' }}><Icon name="stop" /></button>
     {/if}
-    {#if (job.status === 'queued' || job.status === 'running') && oncancel}
-      <button class="icon-btn sm danger" bind:this={cancelBtn} aria-label={running ? 'Stop job' : 'Remove from queue'} title={running ? 'Stop job' : 'Remove from queue'} aria-expanded={running ? asking : undefined} onclick={(e) => { e.stopPropagation(); pressCancel() }}><Icon name={running ? 'stop' : 'x'} /></button>
+    {#if onremove}
+      <button class="icon-btn sm danger" bind:this={removeBtn} aria-label="Remove job" title="Remove" aria-expanded={running ? asking === 'remove' : undefined} onclick={(e) => { e.stopPropagation(); pressRemove() }}><Icon name="x" /></button>
     {/if}
   </div>
-  {#if asking && running}
+  {#if asking === 'stop' && running}
     <CancelQuestion question={done ? 'Stop the rest of this job?' : 'Stop this job?'} keep="Keep running" yes="Stop job"
-      onkeep={keepRunning} onyes={() => { asking = false; oncancel(job) }} />
+      onkeep={keepRunning} onyes={() => { asking = null; oncancel(job) }} />
+  {:else if asking === 'remove' && running}
+    <CancelQuestion question="Stop and remove this job? Finished images stay in the Gallery." keep="Keep running" yes="Remove" icon="x"
+      onkeep={keepRunning} onyes={() => { asking = null; onremove(job) }} />
   {/if}
 </div>

@@ -1,11 +1,14 @@
 <script>
   // Live status of a planning run: queued -> waiting -> loading -> planning -> done | failed | cancelled.
   // A failed one says why and offers the next step; a finished one leads to the cards it made.
+  // While it runs: "Stop planning" (oncancel) keeps what was planned, "Remove" (onremove) stops at once and takes its jobs.
+  import { tick as rendered } from 'svelte'
+  import CancelQuestion from './CancelQuestion.svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import { activePlans } from './store.svelte.js'
 
-  let { plan, onclose, oncancel, onretry, onshow, jobs = 0 } = $props() // jobs: how many of its cards are on the page
+  let { plan, onclose, oncancel, onremove, onretry, onshow, jobs = 0 } = $props() // jobs: how many of its cards are on the page
 
   // the wait is for the queue's own image, or for a job someone started in ComfyUI itself (the plan's message says which)
   const outside = $derived(plan.status === 'waiting' && /outside the app/i.test(plan.message || ''))
@@ -23,6 +26,17 @@
   const finished = $derived(done || cancelled)
   const active = $derived(!failed && !finished)
   const stopping = $derived(active && /cancelling/i.test(plan.message || ''))
+
+  let asking = $state(false)
+  let removeBtn = $state()
+  async function keepPlanning() {
+    asking = false
+    await rendered()
+    removeBtn?.focus()
+  }
+  $effect(() => {
+    if (!active) asking = false // it ended while the question was open
+  })
 
   let tick = $state(Date.now())
   $effect(() => {
@@ -89,8 +103,13 @@
       {#if finished && jobs}<button class="btn sm" onclick={onshow}>Show {jobs === 1 ? 'job' : 'jobs'}</button>{/if}
       {#if active && oncancel && plan.status === 'planning'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Stop after the step the LLM is working on. What is planned stays."><Icon name="stop" />{stopping ? 'Stopping' : 'Stop planning'}</button>{/if}
       {#if oncancel && plan.status === 'waiting'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Cancel this plan. The language model is not loaded.">Cancel</button>{/if}
+      {#if active && onremove}<button class="btn sm danger" bind:this={removeBtn} onclick={() => (asking = true)} aria-expanded={asking} title="Stop at once and remove this plan’s jobs"><Icon name="x" />Remove</button>{/if}
       {#if finished}<button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>{/if}
     </div>
+    {#if asking && active}
+      <CancelQuestion question={n ? `Stop planning and remove ${n === 1 ? 'its job' : `its ${n} jobs`}? Finished images stay in the Gallery.` : 'Stop and remove this plan?'}
+        keep="Keep planning" yes="Remove" icon="x" onkeep={keepPlanning} onyes={() => { asking = false; onremove() }} />
+    {/if}
     <ol class="track" aria-label="Planning stages">
       {#each STAGES as [key, label], i}
         <li class:past={i < at || done} class:now={i === at && active} aria-current={i === at ? 'step' : undefined}>

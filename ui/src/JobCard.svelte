@@ -7,14 +7,16 @@
   import PromptList from './PromptList.svelte'
   import WhyLine from './WhyLine.svelte'
   import Menu from './Menu.svelte'
+  import CancelQuestion from './CancelQuestion.svelte'
   import { api } from './api.js'
   import { live, toast, toastError, workflowTitle, workflowLabel, blockingIssues, qualityPrefix, isUnwritten } from './store.svelte.js'
   import { displayName, sentence } from './names.js'
   import { autogrow } from './motion.js'
 
   // onrun(job) queues this job, onreplan(job) plans it again around its locks (both return a promise).
+  // onremove(job, byKeyboard) removes a card with a way back; onabort(job) removes one that is being planned, at once.
   // batchRequest: the request of the batch card this card is open in, which already shows it.
-  let { job, wf, delay = 0, batchRequest = '', onupdate, onrefresh, onremove, onduplicate, onrun, onreplan } = $props()
+  let { job, wf, delay = 0, batchRequest = '', onupdate, onrefresh, onremove, onabort, onduplicate, onrun, onreplan } = $props()
   const enterAfter = untrack(() => delay) // the entrance happens once: a later change of `delay` must not hide the card again
 
   const F = $derived(job.fields ?? {})
@@ -41,10 +43,18 @@
   let detailsOpen = $state(false)
 
   // ----- the head: what the job is of leads; the workflow and the image count sit under it -----
-  const actions = [
-    { label: 'Duplicate', icon: 'copy', run: () => onduplicate(job) },
-    { label: 'Delete', icon: 'trash', danger: true, moves: true, run: (byKeyboard) => onremove(job, byKeyboard) },
-  ]
+  // Remove asks only while the planner is at work on the card, since that stops it
+  let asking = $state(false)
+  let menu = $state()
+  const removal = { label: 'Remove', icon: 'x', danger: true, moves: true, run: (byKeyboard) => (busy ? (asking = true) : onremove(job, byKeyboard)) }
+  const actions = $derived(busy ? [removal] : [{ label: 'Duplicate', icon: 'copy', run: () => onduplicate(job) }, removal])
+  function keepPlanning() {
+    asking = false
+    menu?.focus()
+  }
+  $effect(() => {
+    if (!busy) asking = false // planning ended while the question was open
+  })
   const words = (s) => (s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
   // the request is shown when it says more than the title above it, or than the batch around it
   const asked = $derived([job.description, batchRequest].some((s) => words(s) === words(meta.request)) ? '' : (meta.request ?? ''))
@@ -217,10 +227,14 @@
           <button class="btn sm" onclick={() => onreplan(job)} title="Plan this job again. Everything you locked stays as it is."><Icon name="retry" />Re-plan</button>
         {/if}
         <button class="btn sm" onclick={() => onrun(job)} disabled={!canRun}><Icon name="play" />Run</button>
-        <Menu label="Job actions" items={actions} buttonClass="icon-btn sm" />
       {/if}
+      <Menu bind:this={menu} label="Job actions" items={actions} buttonClass="icon-btn sm" />
     </div>
   </div>
+
+  {#if asking && busy}
+    <CancelQuestion question="Stop planning and remove this job?" keep="Keep planning" yes="Remove" icon="x" onkeep={keepPlanning} onyes={() => { asking = false; onabort(job) }} />
+  {/if}
 
   {#if asked}<p class="asked"><span class="asked-label">You asked</span><span class="asked-text">{asked}</span></p>{/if}
   {#if job.error && job.status === 'draft'}

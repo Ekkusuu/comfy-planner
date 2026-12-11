@@ -8,6 +8,8 @@ has split the request (status "planning") and become "ready" (or "draft" if some
 from fastapi import Request
 from pydantic import BaseModel, Field
 
+from app.queue import removal
+
 
 class PlanRequest(BaseModel):
     request: str
@@ -52,6 +54,12 @@ def register_plan_routes(app):
     async def cancel_plan(request: Request, plan_id: int):
         """Stop a planning run before its next job. What is planned stays; the jobs not reached become drafts you can re-plan."""
         return S(request).planner.cancel(plan_id)
+
+    @app.post("/api/plans/{plan_id}/remove")
+    async def remove_plan(request: Request, plan_id: int):
+        """Stop a planning run at once, in the middle of its step, and remove every job it made or planned (like
+        /api/jobs/{id}/remove for each). To stop and keep what was planned, use /cancel."""
+        return await removal.remove_plan(S(request), plan_id)
 
     @app.post("/api/plan/replan")
     async def replan_many(request: Request, body: ReplanRequest = ReplanRequest()):

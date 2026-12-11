@@ -54,6 +54,7 @@ from app.planning.runner import PlanRunner
 from app.planning.semantic import warm_texts
 from app.queue.groups import Groups
 from app.queue.jobs import ImageBusy, JobError, JobStore
+from app.queue import removal
 from app.queue.worker import QueueWorker
 from app.self_update import Updater, busy_reason
 from app.thumbs import DEFAULT_SIZE, clamp_size, ensure_thumb
@@ -452,6 +453,12 @@ def register_routes(app: FastAPI):
     async def delete_job(request: Request, job_id: int):
         S(request).store.delete_job(job_id)
         return {"deleted": job_id}
+
+    @app.post("/api/jobs/{job_id}/remove")
+    async def remove_job(request: Request, job_id: int):
+        """Remove a job in any state. One that never made an image is deleted; otherwise it leaves the Plan and Queue pages
+        and its images stay in the Gallery. A running or planning one is stopped first. Removing twice is harmless."""
+        return await removal.remove_job(S(request), job_id)
 
     @app.post("/api/jobs/{job_id}/queue")
     async def queue_job(request: Request, job_id: int):

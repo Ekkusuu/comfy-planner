@@ -92,6 +92,7 @@ class FakeComfy:
         self.started = asyncio.Event()
         self.interrupted = False
         self.deleted: list = []
+        self.active_prompt: str | None = None       # the real client's id of a prompt being sent
         self.preview_frames: list[bytes] = []       # handed to on_preview while run() is in progress
 
     async def object_info(self, refresh=False):
@@ -125,7 +126,7 @@ class FakeComfy:
     async def view(self, image):
         return PNG
 
-    async def interrupt(self):
+    async def interrupt(self, prompt_id=None):
         self.interrupted = True
 
     async def delete_queued(self, ids=None):

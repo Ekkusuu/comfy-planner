@@ -1,5 +1,5 @@
 <script>
-  // The question under a queue row before work in progress is stopped, or queued work taken out. The safe answer has the focus; Esc gives it.
+  // The question under a queue row, a card or a plan status before work in progress is stopped or removed. The safe answer has the focus; Esc gives it.
   import Icon from './Icon.svelte'
   import { takeFocus } from './motion.js'
 

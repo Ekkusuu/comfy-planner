@@ -98,11 +98,24 @@ On workflows that read prompt weights, you can ask for one, such as `(red scarf:
 
 - A job that cannot be completed stays as a draft marked **Needs attention** and says why. Other jobs continue.
 - **Stop planning** keeps the finished jobs. The rest become drafts that you can re-plan.
+- **Remove** on a plan that is running stops it at once and removes its jobs.
 - A failed run offers **Retry**. A batch offers **Re-plan failed**.
 
 ## The queue
 
-The queue makes one image at a time. You can reorder, pause, cancel and retry. **Retry** makes only the missing images.
+The queue makes one image at a time. You can reorder, pause, stop, remove and retry. **Retry** makes only the missing images.
+
+**Remove** works on a job, a batch or a plan in any state:
+
+| The job is | Remove |
+|---|---|
+| a draft or ready card | deletes it. The page offers Undo for a few seconds. |
+| queued | takes it out of the queue and deletes it |
+| being planned | stops the planner and deletes it. Other jobs of the plan continue. |
+| being generated | stops it in ComfyUI and takes it off the list |
+| done, failed or cancelled | takes it off the list |
+
+Finished images always stay in the Gallery; an image that is only half made is dropped. Remove asks first when it would stop work in progress. **Stop** ends a running job but keeps it in the list, so that **Retry** can make the rest.
 
 If ComfyUI cannot be reached, the image goes back to waiting and the queue continues when ComfyUI answers.
 
