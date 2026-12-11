@@ -2,6 +2,7 @@
 
 Both send the same request. The login wraps it: POST cloudcode-pa.googleapis.com/v1internal:generateContent with
 {project, model, user_prompt_id, request: <the same request>} and answers {response: <the same answer>}.
+With an API key the request also carries `store: false`, so Google does not keep it in the project's logs.
 JSON: generationConfig.responseMimeType "application/json" plus responseSchema, which makes Google keep to the schema. responseSchema takes
 an OpenAPI subset, so keys it doesn't know are dropped (`openapi_schema`); the whole schema is also in the system prompt, and the
 app's own validation still runs on the answer.
@@ -13,7 +14,7 @@ from app.llm.errors import LlmError, http_error
 from app.llm.net import GuardedHttp
 from app.llm.connections import Connection
 from app.llm.providers import thinking
-from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, split_system, with_instruction
+from app.llm.providers.base import Adaptation, ChatReply, ChatRequest, split_system, token_counts, with_instruction
 from app.version import __version__
 
 MODEL_OK = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -69,7 +70,9 @@ class GeminiBackend:
             headers = {"Authorization": f"Bearer {creds.access}", "User-Agent": user_agent(model), "x-activity-request-id": uuid.uuid4().hex}
         else:
             url = f"{self.spec.base_url}/models/{model}:generateContent"
-            body, headers = inner, await self.auth.headers()
+            # REST reference, GenerateContentRequest.store (https://ai.google.dev/api/generate-content): "Optional. Configures the
+            # logging behavior for a given request. If set, it takes precedence over the project-level logging config."
+            body, headers = {**inner, "store": False}, await self.auth.headers()
         return await self.http.send("POST", url, hosts=self.conn.allowed_hosts, label=self.conn.label, headers=headers, json=body)
 
     async def complete(self, req: ChatRequest) -> ChatReply:
@@ -117,7 +120,8 @@ class GeminiBackend:
             raise LlmError("refused", f"{self.conn.label} declined to answer this request ({reason}).")
         parts = (cand.get("content") or {}).get("parts") or []
         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
-        return ChatReply(text, "length" if reason == "MAX_TOKENS" else "stop")
+        return ChatReply(text, "length" if reason == "MAX_TOKENS" else "stop",
+                         token_counts(data.get("usageMetadata"), "promptTokenCount", "candidatesTokenCount"))
 
 
 def model_ids(data: dict) -> list[dict]:
