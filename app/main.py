@@ -246,10 +246,10 @@ def register_routes(app: FastAPI):
     @app.get("/api/health")
     async def health(request: Request):
         st = S(request)
-        comfy = {"url": st.config.comfy_url, "reachable": False, "version": None, "error": None}
+        comfy = {"url": st.config.comfy_url, "reachable": False, "busy": False, "version": None, "error": None}
         try:
-            stats = await st.comfy.system_stats()
-            comfy.update(reachable=True, version=stats.get("system", {}).get("comfyui_version"))
+            stats = await st.comfy.system_stats()   # answers within a few seconds, and fails only once ComfyUI counts as offline
+            comfy.update(reachable=True, busy=st.comfy.busy, version=stats.get("system", {}).get("comfyui_version"))
         except ComfyError as e:
             comfy["error"] = str(e)
         return {"app": "ok", "version": __version__, "comfy": comfy, "queue": st.worker.state()}

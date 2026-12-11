@@ -53,6 +53,7 @@ To update, press **Update now** when the app offers a new version (or after **Ch
 | Problem | What to check |
 | --- | --- |
 | "ComfyUI isn't reachable" | Start ComfyUI, or press **Start ComfyUI**. Check **Settings**, **ComfyUI**, **Address**. The queue continues once ComfyUI answers. |
+| "ComfyUI busy" | Nothing to do. ComfyUI answers slowly while it loads a model or makes an image; the app waits for it. |
 | A workflow is not offered on **Plan** | It must be **Ready** and have a [usable card](library.md#cards). |
 | A workflow is not **Ready** | Add the missing model file or node in ComfyUI, then **Rescan** in the Library. |
 | A LoRA is never chosen | It needs a usable card, a family that matches the workflow, and to be listed by ComfyUI. |
