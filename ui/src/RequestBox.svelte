@@ -3,11 +3,13 @@
   // Ctrl+Enter plans. The workflow is always the user's choice; the last one is remembered.
   // The unsent text and input images are kept in localStorage, so they survive a tab change and a restart.
   // Typing @ offers the LoRAs the chosen workflow can use; a LoRA named in the text is always used.
+  // Misspelled words are underlined; a click on one offers replacements (SpellCheck.svelte).
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import InfoTip from './InfoTip.svelte'
   import LoraCover from './LoraCover.svelte'
   import LoraRow from './LoraRow.svelte'
+  import SpellCheck from './SpellCheck.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
   import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
@@ -33,7 +35,10 @@
   let text = $state(draft.text)
   let images = $state(draft.images) // names on ComfyUI, from POST /api/comfy/upload
   let uploading = $state(0)
-  let area
+  let area = $state()
+  let speller = $state()
+  let spelling = $state(false) // our spelling check is loaded; the browser's own is then switched off
+  let correction = $state() // the id of the highlighted replacement while that list is open
   let picker = $state()
   let chosen = $state(localStorage.getItem(KEY))
   let open = $state(!localStorage.getItem(KEY)) // the tiles stay open until a workflow is chosen
@@ -179,6 +184,7 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       typed = null
+      speller.close()
       submit()
     } else if (menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault()
@@ -190,6 +196,8 @@
       e.preventDefault()
       e.stopPropagation()
       typed = null
+    } else if (!menu) {
+      speller.key(e)
     }
   }
 
@@ -255,18 +263,24 @@
       use:autogrow
       onkeydown={key}
       oninput={look}
-      onclick={look}
-      onkeyup={(e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) look() }}
-      onblur={() => (typed = null)}
+      onclick={(e) => { look(); speller.click(e, menu) }}
+      onkeyup={(e) => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) look()
+        if (e.key.startsWith('Arrow') || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) speller.moved()
+      }}
+      onfocus={() => speller.wake()}
+      onblur={() => { typed = null; speller.close() }}
+      spellcheck={!spelling}
       rows="2"
       aria-label="Describe what you want"
       aria-haspopup="listbox"
-      aria-controls="rq-at"
-      aria-activedescendant={menu ? `rq-at-${active}` : undefined}
+      aria-controls={correction ? 'rq-sp' : 'rq-at'}
+      aria-activedescendant={menu ? `rq-at-${active}` : correction}
       placeholder={edits ? 'Describe the change, for example: make the coat red and add rain.\nSplit images with ---, share a rule with ===, type @ to pick a LoRA.' : 'Describe what you want, for example: four moody portraits in the rain, and two cozy cabin interiors.\nSplit images with ---, share a rule with ===, type @ to pick a LoRA.'}
     ></textarea>
+    <SpellCheck bind:this={speller} bind:ready={spelling} bind:current={correction} {area} {text} keys={loraKeys} />
     {#if menu}
-      <div class="at-menu" id="rq-at" role="listbox" aria-label="LoRAs">
+      <div class="float-list at-menu" id="rq-at" role="listbox" aria-label="LoRAs">
         {#each rows as l, i (l.key)}
           <button type="button" class="lora-row" class:on={i === active} id="rq-at-{i}" role="option" aria-selected={i === active} tabindex="-1" title={l.key}
             onmousedown={(e) => e.preventDefault()} onmousemove={() => (active = i)} onclick={() => insert(l)}>
@@ -351,7 +365,7 @@
   .skipped a:hover { text-decoration-color: var(--text-soft); }
   .rq-input { position: relative; }
   /* the menu hangs under the textarea and over what follows it (chips, the bar); .rq doesn't clip */
-  .at-menu { position: absolute; z-index: 30; left: -8px; right: -8px; top: calc(100% + 6px); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; display: grid; gap: 1px; background: var(--float); border: 1px solid var(--line2); border-radius: var(--r-xl); box-shadow: var(--shadow-pop); animation: fadein 0.18s var(--ease) backwards; }
+  .at-menu { left: -8px; right: -8px; top: calc(100% + 6px); max-height: 264px; overflow-y: auto; overscroll-behavior: contain; }
   .at-thumb { position: relative; width: 34px; height: 34px; border-radius: var(--r-sm); overflow: hidden; flex: none; background: var(--raised); box-shadow: 0 0 0 1px var(--line2); }
   .named { display: flex; flex-wrap: wrap; gap: 6px; }
   .at-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 3px 4px 3px 3px; border-radius: var(--r-md); background: var(--raised); color: var(--muted); font-size: var(--fs-sm); max-width: 280px; animation: fadein 0.35s var(--ease) backwards; }
@@ -362,7 +376,7 @@
   .at-x { width: 24px; height: 24px; border-radius: var(--r-xs); display: grid; place-items: center; flex: none; color: var(--faint); transition: color 0.2s var(--ease), background 0.2s var(--ease); }
   .at-x:hover { color: var(--text); background: var(--hover); }
   .at-x :global(svg.i) { width: 12px; height: 12px; }
-  textarea { display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: var(--fs-lg); line-height: 1.6; caret-color: var(--mint); }
+  textarea { position: relative; z-index: 1; display: block; width: 100%; min-height: 56px; max-height: 240px; overflow-y: auto; resize: none; background: transparent; border: 0; outline: none; padding: 0; margin: 0; color: var(--text); font: inherit; font-size: var(--fs-lg); line-height: 1.6; caret-color: var(--mint); }
   textarea::placeholder { color: var(--faint); }
   .bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--line); }
   .keys { color: var(--faint); font-family: var(--mono); font-size: var(--fs-xs); margin-right: 2px; }
