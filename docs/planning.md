@@ -36,6 +36,10 @@ for all the images use @InkWash === a knight at a mountain pass --- an empty cab
 
 The planner does not guess a LoRA name it cannot match. To allow other LoRAs next to a picked one, say so in words. To use none, write "no LoRAs".
 
+## Spelling
+
+The request box underlines words it does not know. Click one, or put the caret in it and press Ctrl+., to see up to five replacements, **Add to dictionary** or **Ignore**. Arrow keys move, Enter applies, Esc closes, and Ctrl+Z undoes a replacement. LoRA names and trigger words, wildcard list names, `@` text, wildcard syntax, tags with digits or underscores and words in capitals are never underlined. Added words are kept on this PC; ignored words only until the app restarts.
+
 ## What the planner decides
 
 The language model first splits the request into jobs. Then, for each job, it:
