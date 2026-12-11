@@ -200,7 +200,10 @@ class QueueWorker:
             outputs = await self._run_task
             if not outputs:
                 raise ComfyError("ComfyUI finished but returned no saved image.")
-            path = self._save(job_id, image["idx"], await self.comfy.view(outputs[0]))
+            data = await self.comfy.view(outputs[0])
+            if not store.has_image(image["id"]):
+                return True     # its Gallery folder was deleted while the picture was on its way (removal.stop_folder)
+            path = self._save(job_id, image["idx"], data)
             self._cut_thumbs(image["id"], path)
             store.set_image(image["id"], "done", file_path=path, recipe=recipe, prompt_id=(self.current or {}).get("prompt_id"))
             self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="done", file=path)
@@ -281,6 +284,12 @@ class QueueWorker:
         task = asyncio.ensure_future(asyncio.to_thread(cut))
         self._thumb_tasks.add(task)
         task.add_done_callback(self._thumb_tasks.discard)
+
+    async def finish_thumbs(self):
+        """Wait for the thumbnails being cut now. Before a delete: a picture being read can't be moved, and a thumbnail written
+        late would outlive its image."""
+        if self._thumb_tasks:
+            await asyncio.wait(set(self._thumb_tasks))
 
     # ---------- cancel ----------
 

@@ -13,8 +13,9 @@
   import CoverBadge from '../CoverBadge.svelte'
   import SelectMark from '../SelectMark.svelte'
   import ComfyStatus from '../ComfyStatus.svelte'
+  import CancelQuestion from '../CancelQuestion.svelte'
   import { api } from '../api.js'
-  import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted, restorePlace } from '../store.svelte.js'
+  import { live, route, go, toast, toastError, toastLoadError, jobTitle, imagesDeleted, restorePlace, folderWork } from '../store.svelte.js'
   import { displayName } from '../names.js'
   import { collapse, takeFocus, nearEnd } from '../motion.js'
 
@@ -258,10 +259,17 @@
     bulkBtn?.focus()
   }
   let busy = $state(false)
+  // deleting a folder stops what is still being made for it: the question says so first
+  const keepWork = (work) => (work === 'planning' ? 'Keep planning' : 'Keep running')
+  const pickedWork = $derived.by(() => {
+    const work = foldersPicked.map((f) => folderWork(f.key))
+    return work.includes('running') ? 'running' : work.includes('planning') ? 'planning' : null
+  })
 
   // ----- delete a whole folder (asks first, like the images do) -----
   let folderConfirm = $state(false)
   let folderBtn = $state()
+  const openWork = $derived(groupKey ? folderWork(groupKey) : null)
   async function cancelFolder() {
     folderConfirm = false
     await tick()
@@ -269,12 +277,11 @@
   }
   async function removeFolder() {
     if (!folder || busy) return
-    const gone = folder.images.length
     busy = true
     try {
-      await api.deleteGalleryGroup(groupKey)
+      const { deleted } = await api.deleteGalleryGroup(groupKey)
       imagesDeleted()
-      toast(deletedText(gone))
+      toast(deletedText(deleted)) // more than were on screen, if some finished meanwhile
       go('gallery')
     } catch (e) {
       toastError(e)
@@ -289,6 +296,7 @@
     picked = []
     pickedFolders = []
     bulkConfirm = false
+    folderConfirm = false
   }
   const toggleSelect = () => (selecting ? endSelect() : (selecting = true))
   function toggleTile(im) {
@@ -299,11 +307,11 @@
     pickedFolders = pickedFolders.includes(group.key) ? pickedFolders.filter((k) => k !== group.key) : [...pickedFolders, group.key]
     bulkConfirm = false
   }
-  /** Delete a folder and return the ids of its images (the shared image list has to drop them too). */
+  /** Delete a folder: the ids of the images it showed (the screen drops them at once) and how many were deleted. */
   async function deleteFolder(key) {
     const { images } = await api.galleryGroup(key)
-    await api.deleteGalleryGroup(key)
-    return images.map((i) => i.id)
+    const { deleted } = await api.deleteGalleryGroup(key)
+    return { ids: images.map((i) => i.id), deleted }
   }
   async function removePicked() {
     busy = true
@@ -314,7 +322,8 @@
     ])
     const gone = picked.filter((_, i) => imageResults[i].status === 'fulfilled')
     const goneFolders = folderKeys.filter((_, i) => folderResults[i].status === 'fulfilled')
-    const goneIds = [...gone, ...folderResults.flatMap((x) => (x.status === 'fulfilled' ? x.value : []))]
+    const folders = folderResults.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []))
+    const goneIds = [...gone, ...folders.flatMap((f) => f.ids)]
     const failed = [...imageResults, ...folderResults].find((x) => x.status === 'rejected')
     busy = false
     entries = entries.filter((e) => !(e.type === 'group' && goneFolders.includes(e.key)))
@@ -327,7 +336,7 @@
       bulkConfirm = false
       imagesDeleted() // a folder may have been deleted in part: load what is left
     } else {
-      toast(deletedText(goneIds.length))
+      toast(deletedText(folders.reduce((n, f) => n + f.deleted, gone.length)))
       endSelect()
     }
   }
@@ -348,8 +357,8 @@
     {#if selecting && anyPicked}
       {#if bulkConfirm}
         <span class="bulk">
-          <span class="ask">Delete {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
-          <button class="btn" use:takeFocus onclick={cancelBulk} disabled={busy}>Cancel</button>
+          <span class="ask">{pickedWork ? 'Stop the work in progress and delete' : 'Delete'} {pickedText}? <span class="muted">{binNote(pickedImages)}</span></span>
+          <button class="btn" use:takeFocus onclick={cancelBulk} disabled={busy}>{pickedWork ? keepWork(pickedWork) : 'Cancel'}</button>
           <button class="btn danger armed" onclick={removePicked} disabled={busy}><Icon name="trash" />Delete</button>
         </span>
       {:else}
@@ -404,15 +413,20 @@
         <p class="gfolder-request"><q>{folder.request}</q></p>
       </div>
       <div class="gfolder-acts">
-        {#if folderConfirm}
+        {#if folderConfirm && openWork}
+          <!-- the question is under the panel -->
+        {:else if folderConfirm}
           <span class="ask">Delete {folder.count === 1 ? 'this image' : `these ${folder.count} images`}? <span class="muted">{binNote(folder.count)}</span></span>
           <button class="btn sm" use:takeFocus onclick={cancelFolder} disabled={busy}>Cancel</button>
           <button class="btn sm danger armed" onclick={removeFolder} disabled={busy}><Icon name="trash" />Delete</button>
         {:else if folder.count}
-          
-          <button class="btn sm danger" bind:this={folderBtn} onclick={() => (folderConfirm = true)}><Icon name="trash" />Delete folder</button>
+          <button class="btn sm danger" bind:this={folderBtn} onclick={() => (folderConfirm = true)} disabled={busy}><Icon name="trash" />Delete folder</button>
         {/if}
       </div>
+      {#if folderConfirm && openWork}
+        <CancelQuestion question="Stop the work in progress and delete this folder? {binNote(folder.count)}" keep={keepWork(openWork)}
+          yes="Delete" icon="trash" onkeep={cancelFolder} onyes={() => { folderConfirm = false; removeFolder() }} />
+      {/if}
     </section>
   {:else if job}
     <section class="gfolder" aria-label="Job">
@@ -521,8 +535,9 @@
   .tile.folder { margin: 11px 11px 0 0; box-shadow: 5px -5px 0 -1px var(--raised), 5px -5px 0 0 var(--line2), 10px -10px 0 -2px var(--surface), 10px -10px 0 -1px var(--line); }
   .gshade { position: absolute; inset: 0; background: var(--veil-foot); pointer-events: none; }
   .gtitle { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: var(--text); font-size: var(--fs-md); font-weight: 500; line-height: 1.35; text-align: left; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .gfolder { display: flex; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-2xl); background: var(--surface); }
+  .gfolder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-2xl); background: var(--surface); }
   .gfolder-text { min-width: 0; flex: 1; display: grid; gap: 6px; }
+  .gfolder :global(.q-ask) { flex-basis: 100%; }
   .gfolder-label { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
   .gfolder-request { color: var(--text-soft); font-size: var(--fs-md); line-height: 1.55; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .gfolder-acts { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }

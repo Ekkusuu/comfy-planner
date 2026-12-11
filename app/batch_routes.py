@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import Query, Request
 
 from app.queue import removal
+from app.queue.groups import parse_key
 from app.queue.jobs import JobError
 
 
@@ -27,8 +28,14 @@ def register_batch_routes(app):
 
     @app.delete("/api/gallery/groups/{key}")
     async def delete_gallery_group(request: Request, key: str):
-        """Delete every finished image of a folder (files go to the Recycle Bin). The Gallery asks first; the jobs stay."""
-        return {"deleted": await S(request).groups.delete(key)}
+        """Delete every finished image of a folder (files go to the Recycle Bin). Jobs still being planned, waiting or running
+        for the folder are removed first (like /api/jobs/{id}/remove), so nothing arrives in it afterwards. The Gallery asks
+        first; finished jobs stay."""
+        st = S(request)
+        st.groups.get(key)                      # an unknown folder (404) stops nothing
+        await removal.stop_folder(st, *parse_key(key))
+        await st.worker.finish_thumbs()         # Windows won't move a picture that is still open
+        return {"deleted": await st.groups.delete(key)}
 
     # ---------- a batch as a whole ----------
 
