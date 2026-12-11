@@ -472,6 +472,15 @@ export const imageTotals = (jobs) => ({
   done: jobs.reduce((n, j) => n + (j.image_counts?.done ?? 0), 0),
   total: jobs.reduce((n, j) => n + j.count, 0),
 })
+/** What deleting a Gallery folder ("b<plan id>" or "j<job id>") would stop: 'running' (jobs of it run or wait), 'planning'
+ *  (its jobs or its request are still being planned), or null. */
+export function folderWork(key) {
+  const n = Number(key.slice(1))
+  const batch = key[0] === 'b'
+  const jobs = live.jobs.filter((j) => (batch ? j.batch_id : j.id) === n)
+  if (jobs.some((j) => j.status === 'running' || j.status === 'queued')) return 'running'
+  return jobs.some((j) => j.status === 'planning') || (batch && isActivePlan(live.plans[n])) ? 'planning' : null
+}
 /** A batch's cover: the first finished image of its first job that has one (its image id, or null). */
 export const batchCover = (jobs) => jobs.find((j) => j.cover_image_id)?.cover_image_id ?? null
 
