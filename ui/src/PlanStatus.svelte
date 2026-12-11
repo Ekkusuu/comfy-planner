@@ -7,13 +7,15 @@
 
   let { plan, onclose, oncancel, onretry, onshow, jobs = 0 } = $props() // jobs: how many of its cards are on the page
 
-  const STAGES = [
+  // the wait is for the queue's own image, or for a job someone started in ComfyUI itself (the plan's message says which)
+  const outside = $derived(plan.status === 'waiting' && /outside the app/i.test(plan.message || ''))
+  const STAGES = $derived([
     ['queued', 'Queued'],
-    ['waiting', 'Waiting for the image'],
+    ['waiting', outside ? 'Waiting for ComfyUI' : 'Waiting for the image'],
     ['loading', 'Loading the LLM'],
     ['planning', 'Planning'],
     ['done', 'Done'],
-  ]
+  ])
   const at = $derived(Math.max(0, STAGES.findIndex(([k]) => k === plan.status)))
   const failed = $derived(plan.status === 'failed')
   const cancelled = $derived(plan.status === 'cancelled')
@@ -44,7 +46,7 @@
   const said = $derived(plan.kind === 'tweak' ? '' : (plan.message || '').replace(/^Done\.?\s*/, '').trim())
   const lines = $derived({
     queued: ['Getting ready.', ''],
-    waiting: ['Waiting for the current image to finish.', 'Image generation pauses for planning as soon as it does.'],
+    waiting: [`${plan.message || 'Waiting for the current image to finish'}.`, outside ? 'Planning starts when ComfyUI is idle.' : 'Image generation pauses for planning as soon as it does.'],
     loading: ['Loading the LLM onto the graphics card.', 'Image generation is paused until planning is done.'],
     planning: [plan.message || 'Reading the request', 'Image generation stays paused while the LLM works.'],
     done: [said || (activePlans().length ? 'The LLM stays loaded for the next plan in the line.' : 'The LLM is unloaded and the queue continues.'), ''],
@@ -86,6 +88,7 @@
       {#if clock}<span class="time mono">{elapsed}</span>{/if}
       {#if finished && jobs}<button class="btn sm" onclick={onshow}>Show {jobs === 1 ? 'job' : 'jobs'}</button>{/if}
       {#if active && oncancel && plan.status === 'planning'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Stop after the step the LLM is working on. What is planned stays."><Icon name="stop" />{stopping ? 'Stopping' : 'Stop planning'}</button>{/if}
+      {#if oncancel && plan.status === 'waiting'}<button class="btn sm" onclick={oncancel} disabled={stopping} title="Cancel this plan. The language model is not loaded.">Cancel</button>{/if}
       {#if finished}<button class="icon-btn sm" onclick={onclose} aria-label="Dismiss"><Icon name="x" /></button>{/if}
     </div>
     <ol class="track" aria-label="Planning stages">

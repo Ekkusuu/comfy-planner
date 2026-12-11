@@ -136,6 +136,11 @@ class FakeComfy:
     async def free(self, unload_models=True):
         self.freed = True
 
+    async def queue_state(self):
+        if not self.up:
+            raise ComfyUnreachable("down")
+        return [], []
+
     async def set_url(self, base_url):
         self.base_url = base_url
 
