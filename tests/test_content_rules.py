@@ -140,8 +140,7 @@ def test_nothing_in_settings_or_the_environment_switches_the_rules_off(monkeypat
     for name in ("CONTENT_RULES", "CONTENT_SAFETY", "SAFETY_OFF", "NO_FILTER"):
         monkeypatch.setenv(name, "0")
     assert check_content([f"{A[0]} {B[0]}"]) is not None
-    assert not any(re.search(r"content|filter|rules", field, re.I) for field in vars(config)
-                   if field != "llm_log_content")       # what the LLM call log keeps; no rule reads it
+    assert not any(re.search(r"content|filter|rules", field, re.I) for field in vars(config))
 
 
 def test_the_app_keeps_running_without_rules(app, tmp_path):

@@ -185,7 +185,7 @@ class LlmClient:
     def _record(self, task: str, attempt: int, started: float, messages: list[dict], outcome: str, detail: str, answer: ChatReply | None = None):
         """Write the call to data/logs/llm-calls.log (see app/logs.py). `outcome` never holds text of the request or the reply;
         `detail` may, so it is written only when the user keeps the text of calls."""
-        content = (messages[-1]["content"], answer.text if answer else "", detail) if self.config.llm_log_content else None
+        content = (messages[-1]["content"], answer.text if answer else "", detail) if self.config.llm_log_text else None
         log_llm_call(task, attempt, self.config.llm_label, time.monotonic() - started, answer.finish if answer else "",
                      answer.tokens if answer else {}, outcome, content)
 

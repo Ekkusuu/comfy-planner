@@ -3,7 +3,7 @@
   planner.log    what the app itself reports: planning steps, LLM attempts and how long they took, the queue worker,
                  card builds, GPU hand-overs, warnings and errors (with tracebacks).
   llm-calls.log  one line per LLM call: time, task, attempt, model, duration, token counts when the provider gives them, and
-                 how it ended. With the setting `llm_log_content` on, each call also has the request the LLM got (inputs filled
+                 how it ended. With the setting `llm_log_text` on, each call also has the request the LLM got (inputs filled
                  into the prompt file), its raw reply exactly as it came back and the full outcome. Use that when a plan looks wrong.
 
 Everything written to either file goes through app.llm.secrets.redact: keys and tokens never reach a log.

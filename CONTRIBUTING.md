@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome.
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/Ekkusuu/comfy-planner/issues) with what you did, what you expected and what happened. Attach the logs from `data\logs\`: `planner.log`, and `llm-calls.log` for planning problems. The tray menu has **Open logs folder**. Check the logs for anything private before you attach them; `llm-calls.log` contains your requests and prompts.
+Open an [issue](https://github.com/Ekkusuu/comfy-planner/issues) with what you did, what you expected and what happened. Attach the logs from `data\logs\`: `planner.log`, and `llm-calls.log` for planning problems. The tray menu has **Open logs folder**. For a planning problem, turn on **Keep the text of language model calls in the log** under **Settings**, try again, and attach that `llm-calls.log`. Check the logs for anything private before you attach them; with that setting on, `llm-calls.log` contains your requests and prompts.
 
 ## Building from source
 
