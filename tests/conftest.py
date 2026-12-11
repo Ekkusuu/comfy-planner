@@ -85,6 +85,7 @@ class FakeComfy:
     def __init__(self, oi: dict):
         self.oi = oi
         self.up = True
+        self.busy = False
         self.graphs: list[dict] = []
         self.fail_with: Exception | None = None
         self.gate: asyncio.Event | None = None      # set to make run() wait until released

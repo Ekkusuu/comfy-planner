@@ -154,8 +154,11 @@ class GpuLease:
         there but can't say just now. The client's own timeouts decide how long an answer may take."""
         try:
             running, pending = await self.comfy.queue_state()
-        except ComfyUnreachable as e:       # off only when no connection was made: a late or broken answer comes this way too
-            return [] if e.__cause__ is None or isinstance(e.__cause__, (httpx.ConnectError, httpx.ConnectTimeout)) else None
+        except ComfyUnreachable as e:
+            # off only when no connection was made (a late or broken answer comes this way too) and the client's checks agree that
+            # ComfyUI is gone: one failed connection to a running one doesn't say so (app/comfy/liveness.py)
+            no_connection = e.__cause__ is None or isinstance(e.__cause__, (httpx.ConnectError, httpx.ConnectTimeout))
+            return [] if no_connection and getattr(self.comfy, "offline", True) else None
         except (ComfyError, httpx.HTTPError, ValueError):
             return None
         return running + pending

@@ -4,7 +4,7 @@ import logging
 import time
 from datetime import date
 
-from app.comfy.client import ComfyError, ComfyInterrupted, ComfyUnreachable
+from app.comfy.client import ComfyBusy, ComfyError, ComfyInterrupted, ComfyLost, ComfyUnreachable, backoff
 from app.comfy.graph import GraphError, as_listed, build_graph, negative_text
 from app.config import Config
 from app.events import EventBus
@@ -141,7 +141,7 @@ class QueueWorker:
                 continue
             await self._gpu_ready()
             if not await self._run_image(job, image, wf, api_graph, listed):
-                self.store.requeue_job(job["id"])   # ComfyUI went away: try again later
+                self.store.requeue_job(job["id"])   # ComfyUI went away or forgot the prompt: try again later
                 self._emit("job", job_id=job["id"], status="queued")
                 return
         final = self.store.finish_job(job["id"])
@@ -160,13 +160,22 @@ class QueueWorker:
     async def _lora_names(self) -> list[str]:
         """The LoRA files as ComfyUI lists them ([] when it can't say: running the image then reports why)."""
         try:
-            info = await self.comfy.object_info()
+            info = await self._patient(self.comfy.object_info)
         except ComfyError:
             return []
         return info.get("LoraLoaderModelOnly", {}).get("input", {}).get("required", {}).get("lora_name", [[]])[0]
 
+    async def _patient(self, call):
+        """A call to ComfyUI, tried again while ComfyUI is too busy to answer. Nothing is paused, failed or requeued for that."""
+        for delay in backoff():
+            try:
+                return await call()
+            except ComfyBusy as e:
+                log.info("%s Trying again in %.0f s.", e, delay)
+                await asyncio.sleep(delay)
+
     async def _run_image(self, job: dict, image: dict, wf: dict, api_graph: dict, listed: list[str]) -> bool:
-        """Generate one image. Returns False if ComfyUI is unreachable (image goes back to pending)."""
+        """Generate one image. Returns False if ComfyUI is offline or lost the prompt (image goes back to pending)."""
         store, job_id = self.store, job["id"]
         recipe = image["recipe"]
         self._idle.clear()
@@ -177,8 +186,8 @@ class QueueWorker:
             sent = {**recipe, "loras": as_listed(recipe.get("loras") or [], listed)}     # the stored recipe keeps our names
             graph = build_graph(api_graph, wf["slots"], sent, self.config.safety_negative)
             recipe = {**recipe, "negative_sent": negative_text(wf["slots"], recipe, self.config.safety_negative) if wf["slots"].get("negative") else None}
-            self._run_task = asyncio.ensure_future(self.comfy.run(graph, lambda e: self._on_event(job_id, image, e),
-                                                         lambda data: self._on_preview(job_id, data)))
+            self._run_task = asyncio.ensure_future(self._patient(lambda: self.comfy.run(
+                graph, lambda e: self._on_event(job_id, image, e), lambda data: self._on_preview(job_id, data))))
             outputs = await self._run_task
             if not outputs:
                 raise ComfyError("ComfyUI finished but returned no saved image.")
@@ -191,6 +200,13 @@ class QueueWorker:
             self.unreachable = f"ComfyUI isn't reachable at {self.config.comfy_url}. Start it, and the queue continues."
             self._emit("queue")
             return False
+        except ComfyLost as e:
+            if store.get_job(job_id, images=False)["status"] != "running":
+                self._image_cancelled(job_id, image)   # a cancel took the prompt away
+            else:
+                log.warning("%s It will be made again.", e)
+                store.set_image(image["id"], "pending")
+                return False
         except ComfyInterrupted:
             self._image_cancelled(job_id, image)
         except asyncio.CancelledError:

@@ -10,6 +10,8 @@
   <span class="status">
     {#if !known}
       <span class="dot wait"></span>Checking ComfyUI
+    {:else if comfyUp() && live.health.comfy.busy}
+      <span class="dot wait"></span>ComfyUI busy
     {:else if comfyUp()}
       <span class="dot"></span>ComfyUI ready
     {:else}
