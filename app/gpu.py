@@ -154,8 +154,8 @@ class GpuLease:
         there but can't say just now. The client's own timeouts decide how long an answer may take."""
         try:
             running, pending = await self.comfy.queue_state()
-        except ComfyUnreachable as e:       # the client reports a late or broken answer this way too: that one is not "off"
-            return None if isinstance(e.__cause__, (httpx.ReadTimeout, httpx.RemoteProtocolError)) else []
+        except ComfyUnreachable as e:       # off only when no connection was made: a late or broken answer comes this way too
+            return [] if e.__cause__ is None or isinstance(e.__cause__, (httpx.ConnectError, httpx.ConnectTimeout)) else None
         except (ComfyError, httpx.HTTPError, ValueError):
             return None
         return running + pending
