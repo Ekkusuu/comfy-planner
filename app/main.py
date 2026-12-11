@@ -376,7 +376,7 @@ def register_routes(app: FastAPI):
                 "llm_keep_loaded_seconds": c.llm_keep_loaded_seconds,
                 "llm_active": c.active.vendor, "llm_active_model": c.active.model, "llm_active_thinking": c.active.thinking,
                 "llm_connections": llm_views.connections_summary(c, st.llm_runtime), "llm_sends_data_off_pc": c.active.sends_off_pc,
-                "llm_extra_args": c.llm_extra_args, "allow_draft_cards": c.allow_draft_cards,
+                "llm_extra_args": c.llm_extra_args, "llm_log_content": c.llm_log_content, "allow_draft_cards": c.allow_draft_cards,
                 "wildcards_enabled": c.wildcards_enabled, "wildcards_llm_picks_lists": c.wildcards_llm_picks_lists, "wildcards_ideas_per_prompt": c.wildcards_ideas_per_prompt,
                 "wildcards_entries_per_list": c.wildcards_entries_per_list, "wildcards_max_idea_entries": c.wildcards_max_idea_entries,
                 "civitai_token_found": get_token() is not None,    # only whether it exists, never the value

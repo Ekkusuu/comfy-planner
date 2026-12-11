@@ -98,6 +98,7 @@ class Config:
     llm_stop_timeout: float = 15.0
     llm_keep_loaded_seconds: float = 120.0         # how long the LLM stays loaded after planning, in case another plan follows (0 = stop at once)
     llm_extra_args: list[str] = field(default_factory=list)
+    llm_log_content: bool = False                  # keep the text of requests and replies in data/logs/llm-calls.log
     allow_draft_cards: bool = False                # the planner may use cards you haven't approved
     # Hosted language models (see [llm] active and [[llm.connections]] in app.toml): the built-in Local is the llama.cpp setup above
     llm_active: str = "local"                      # the connected provider that answers: "local" or a vendor id
@@ -234,6 +235,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
     cfg.llm_stop_timeout = llm.get("stop_timeout", cfg.llm_stop_timeout)
     cfg.llm_keep_loaded_seconds = llm.get("keep_loaded_seconds", cfg.llm_keep_loaded_seconds)
     cfg.llm_extra_args = list(llm.get("extra_args", []))
+    cfg.llm_log_content = llm.get("log_content") is True
     cfg.allow_draft_cards = cards.get("allow_draft_cards", cfg.allow_draft_cards)
     cfg.llm_active = str(llm.get("active", cfg.llm_active)).strip() or "local"
     cfg.llm_active_model = str(llm.get("active_model", cfg.llm_active_model)).strip()

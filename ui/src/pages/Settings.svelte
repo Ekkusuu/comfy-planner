@@ -16,7 +16,7 @@
     'comfy_url', 'comfy_install_dir', 'comfy_cli',
     'max_images_per_job', 'max_images_per_request', 'max_loras', 'hires_default', 'safety_negative', 'strip_from_default_negative',
     'llm_model', 'llm_models', 'llm_ctx_size', 'llm_binary', 'llm_gpu_layers', 'llm_enable_thinking',
-    'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args',
+    'llm_start_timeout', 'llm_stop_timeout', 'llm_keep_loaded_seconds', 'llm_extra_args', 'llm_log_content',
     'allow_draft_cards', 'check_updates_at_start',
     'wildcards_enabled', 'wildcards_llm_picks_lists', 'wildcards_ideas_per_prompt', 'wildcards_entries_per_list', 'embeddings_enabled',
   ]
@@ -252,6 +252,12 @@
     <section class="stack" id="set-llm">
       <div class="gh"><h2 tabindex="-1">Language model</h2><p>The model that plans your jobs and writes cards. Run it on this PC, or connect a hosted provider with an API key or a subscription sign-in, then choose its model. Choosing applies at once.</p></div>
       <LlmProviders />
+      <div class="card">
+        <SettingRow label="Keep the text of language model calls in the log" id="s-llmlog" changed={isNew('llm_log_content')} error={err('llm_log_content')}
+          hint="For troubleshooting. Saved only on this PC.">
+          <button class="switch" id="s-llmlog" role="switch" aria-checked={d.llm_log_content} aria-label="Keep the text of language model calls in the log" onclick={() => (d.llm_log_content = !d.llm_log_content)}></button>
+        </SettingRow>
+      </div>
 
       <div class="gh sub"><h3>Local model</h3><p>Built in. It runs only while planning, then makes room for ComfyUI. Changes apply the next time it starts.</p></div>
       {#if needModel}

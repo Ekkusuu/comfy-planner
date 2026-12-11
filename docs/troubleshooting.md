@@ -13,7 +13,7 @@ Logs are in `data\logs\` in the app folder. The tray menu has **Open logs folder
 | File | Contents |
 | --- | --- |
 | `planner.log` | Planning, queue and app messages. |
-| `llm-calls.log` | Every language model request and raw answer. Contains your requests and prompts. |
+| `llm-calls.log` | One line per language model call. With **Keep the text of language model calls in the log** on, also every request and raw answer, which contain your requests and prompts. |
 | `app.log` | Output of the app's server. |
 | `launcher.log` | Starting and stopping the app. |
 | `mcp-bridge.log` | The bridge used by [agents](ai-agents.md). |

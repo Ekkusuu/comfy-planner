@@ -95,6 +95,7 @@ async def test_local_is_unchanged_when_in_use(config, task, tmp_path):
 async def test_llm_calls_log_names_provider_and_model_and_hides_secrets(llm_client, config, tmp_path):
     logs = tmp_path / "logs"
     setup_logging(logs)
+    config.llm_log_content = True
     try:
         llm_client.router.add("POST", "https://opencode.ai/", chat_answer(f'{{"name": "Authorization: Bearer {KEY}", "family": "Anima"}}'))
         await llm_client.call("demo", {"facts": "f", "text": f"my key is {KEY} and x-goog-api-key: AIzaSyA1234567890abcdefghijklmnopqrstu"})
