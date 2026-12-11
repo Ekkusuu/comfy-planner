@@ -594,6 +594,9 @@ class JobStore:
         """Back to queued (ComfyUI went away); keeps its place."""
         self.db.execute("UPDATE jobs SET status = 'queued' WHERE id = ? AND status = 'running'", (job_id,))
 
+    def has_image(self, image_id: int) -> bool:
+        return self.db.row("SELECT 1 AS x FROM images WHERE id = ?", (image_id,)) is not None
+
     def set_image(self, image_id: int, status: str, **cols):
         """Update an image row. cols may include prompt_id, file_path, error, recipe (dict)."""
         if "recipe" in cols:

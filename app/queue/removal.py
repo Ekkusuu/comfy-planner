@@ -1,4 +1,5 @@
 """Remove: one action for a job, a batch or a plan, whatever state it is in (see JobStore.remove_job for what each state gets).
+Deleting a Gallery folder removes the work still going on for it the same way (stop_folder).
 
 Everything that changes state happens first with nothing awaited, so neither the queue worker nor the planner can act on a job
 that is half removed. Only then come the waits: for ComfyUI to be interrupted and for cancelled planning to end. Removing twice
@@ -33,6 +34,20 @@ async def remove_plan(st, plan_id: int) -> dict:
     ids |= {r["id"] for r in st.db.rows("SELECT id FROM jobs WHERE plan_id = ? OR batch_id = ?", (plan_id, plan_id))}
     counts = _counts(await _remove(st, sorted(ids), plan_id))
     return {**st.planner.get(plan_id), **counts}
+
+
+async def stop_folder(st, kind: str, number: int):
+    """A Gallery folder is about to be deleted: remove the work that would still put images into it, so none arrives afterwards.
+    That is the jobs being planned, waiting or running of a batch (kind "b", with the run still planning it) or of one job
+    ("j"). Cards that were never queued and finished jobs stay."""
+    column = "batch_id" if kind == "b" else "id"
+    ids = [r["id"] for r in st.db.rows(f"SELECT id FROM jobs WHERE {column} = ? AND status IN ('planning', 'queued', 'running') "
+                                       "ORDER BY id", (number,))]
+    await _remove(st, ids, number if kind == "b" else None)
+    # A picture ComfyUI had already made can still be on its way (a busy ComfyUI hands it over late, after the wait above or
+    # after an earlier Stop): without its row the worker throws it away.
+    st.db.execute(f"DELETE FROM images WHERE status = 'running' AND job_id IN (SELECT id FROM jobs WHERE {column} = ? "
+                  "AND status = 'cancelled')", (number,))
 
 
 def _counts(outcomes: dict[int, str]) -> dict:

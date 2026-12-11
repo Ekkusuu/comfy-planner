@@ -91,14 +91,17 @@ class Groups:
         """One folder with its finished images in the order they were planned."""
         kind, number = parse_key(key)
         titles = self._titles([key])
-        where, param = ("j.batch_id = ?", number) if kind == "b" else ("i.job_id = ?", number)
-        images = self.db.rows(f"{IMAGE_ROWS} WHERE i.status = 'done' AND {where} ORDER BY i.job_id, i.idx", (param,))
+        images = self._finished(kind, number)
         return {"key": key, "count": len(images), "images": images, **titles[key]}
+
+    def _finished(self, kind: str, number: int) -> list[dict]:
+        where = "j.batch_id = ?" if kind == "b" else "i.job_id = ?"
+        return self.db.rows(f"{IMAGE_ROWS} WHERE i.status = 'done' AND {where} ORDER BY i.job_id, i.idx", (number,))
 
     async def delete(self, key: str) -> int:
         """Delete every finished image of a folder (files to the Recycle Bin, then rows and thumbnails). The jobs stay.
-        Returns how many."""
-        images = self.get(key)["images"]
+        Returns how many. Work still going on for the folder is the caller's to stop first (removal.stop_folder)."""
+        images = self._finished(*parse_key(key))        # not get(): a job that made no image may be gone with its work
         await self.store.delete_images(images)
         return len(images)
 
