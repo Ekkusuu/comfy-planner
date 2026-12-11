@@ -24,7 +24,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 
 - **Plan from a sentence:** a request is split into jobs, each with its LoRAs, settings, a scene plan and one prompt per image, every choice with a one-line reason.
 - **You stay in charge:** you choose the workflow, never the model. Any value you change is locked, and a re-plan redoes everything else.
-- **Job queue:** live progress and previews; reorder, pause, cancel and retry.
+- **Job queue:** live progress and previews; reorder, pause, stop, remove and retry.
 - **Cards for workflows and LoRAs:** a short description the local model drafts and you approve, so the planner knows what each one is good for. LoRA details and preview pictures come from Civitai by file hash.
 - **Gallery:** every image keeps its full recipe and can be reused as a new job.
 - **Image editing:** upload pictures and run them through an image-edit workflow.

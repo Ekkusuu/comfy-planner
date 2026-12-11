@@ -7,7 +7,7 @@
     { n: 2, icon: 'plan', name: 'Plan', route: 'plan', lead: 'Decide what to make.',
       lines: ['Choose the workflow, describe what you want and press Plan (Ctrl+Enter).', 'The LLM makes the jobs on your workflow: LoRAs, settings and a different prompt per image, with its reasons.', 'Change anything, lock what you like, Re-plan the rest. Or add a job by hand.'] },
     { n: 3, icon: 'queue', name: 'Queue', route: 'queue', lead: 'ComfyUI draws.',
-      lines: ['Jobs run one at a time, in order.', 'Reorder or cancel them, pause the queue, retry the ones that failed.', 'The running job shows its picture as it forms.'] },
+      lines: ['Jobs run one at a time, in order.', 'Reorder or remove them, pause the queue, retry the ones that failed.', 'The running job shows its picture as it forms.'] },
     { n: 4, icon: 'gallery', name: 'Gallery', route: 'gallery', lead: 'Keep it and reuse it.',
       lines: ['Every image keeps its full recipe.', 'Search your images and mark favourites.', 'Reuse a recipe as a new job, pick a cover for its workflow, or delete what you don’t want.'] },
   ]

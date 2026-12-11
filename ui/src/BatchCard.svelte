@@ -9,7 +9,8 @@
   import { displayName } from './names.js'
   import { takeFocus } from './motion.js'
 
-  let { batch, wfs, oncancelplan, onrunall, onreplanmany, ondeleteall, ...cardHandlers } = $props()
+  // onremoveall(batch, byKeyboard) removes the cards with a way back; onabortall(batch) removes them while planning, at once
+  let { batch, wfs, oncancelplan, onrunall, onreplanmany, onremoveall, onabortall, ...cardHandlers } = $props()
 
   const jobs = $derived(batch.jobs)
   const total = $derived(jobs.length)
@@ -24,13 +25,21 @@
 
   let open = $state(false)
   let opened = $state({}) // job id -> its card is shown
+  const inProgress = $derived(working || !!oncancelplan)
   let confirming = $state(false)
-  let deleteBtn = $state()
+  let removeBtn = $state()
+  function pressRemove(e) {
+    if (inProgress) confirming = true
+    else onremoveall(batch, e.detail === 0)
+  }
   async function keepJobs() {
     confirming = false
     await tick()
-    deleteBtn?.focus()
+    removeBtn?.focus()
   }
+  $effect(() => {
+    if (!inProgress) confirming = false // planning ended while the question was open
+  })
   const esc = (e) => e.key === 'Escape' && (e.preventDefault(), keepJobs())
   const anyOpen = $derived(jobs.some((j) => opened[j.id]))
   const mixed = $derived(jobs.some((j) => j.workflow_id !== jobs[0].workflow_id)) // else the line above the rows names it
@@ -68,12 +77,12 @@
       <button class="btn sm" onclick={() => onreplanmany(failed)} title="Plan the jobs that failed or were not reached again. Everything you locked stays as it is."><Icon name="retry" />Re-plan failed ({failed.length})</button>
     {/if}
     <button class="btn sm" onclick={() => onrunall(batch, ready)} disabled={!ready.length || working}><Icon name="play" />Run all{ready.length ? ` (${readyImages} ${readyImages === 1 ? 'image' : 'images'})` : ''}</button>
-    {#if confirming}
-      <span class="bx-ask">Delete {total === 1 ? 'this job' : `these ${total} jobs`}?</span>
-      <button class="btn sm" use:takeFocus onclick={keepJobs} onkeydown={esc}>Cancel</button>
-      <button class="btn sm danger armed" onclick={() => { confirming = false; ondeleteall(batch) }} onkeydown={esc}><Icon name="trash" />Delete</button>
+    {#if confirming && inProgress}
+      <span class="bx-ask">Stop planning and remove {total === 1 ? 'this job' : `these ${total} jobs`}?</span>
+      <button class="btn sm" use:takeFocus onclick={keepJobs} onkeydown={esc}>Keep planning</button>
+      <button class="btn sm danger armed" onclick={() => { confirming = false; onabortall(batch) }} onkeydown={esc}><Icon name="x" />Remove</button>
     {:else}
-      <button class="btn sm danger" bind:this={deleteBtn} onclick={() => (confirming = true)} disabled={working} title="Delete these jobs. Nothing has been queued yet."><Icon name="trash" />Delete</button>
+      <button class="btn sm danger" bind:this={removeBtn} onclick={pressRemove} title="Remove these jobs from Plan"><Icon name="x" />Remove</button>
     {/if}
     </div>
   </div>

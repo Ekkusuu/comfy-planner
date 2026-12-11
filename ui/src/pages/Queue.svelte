@@ -6,11 +6,11 @@
   import QueueRow from '../QueueRow.svelte'
   import BatchRow from '../BatchRow.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, upsertJob, refreshJobs, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
+  import { live, go, toast, toastError, upsertJob, refreshJobs, removeNow, comfyUp, startComfy, ui, queueEntries, entryState } from '../store.svelte.js'
 
   // Rows: a single job, or one row for the jobs of a batch (a request that gave several jobs). A batch sits in the section its
   // state belongs to: running if any job runs, queued if any waits, otherwise done (all done) or failed/cancelled.
-  // finished jobs you cleared with X stay out of the list (their images stay in the Gallery)
+  // finished jobs you removed or cleared stay out of the list (their images stay in the Gallery)
   const entries = $derived(queueEntries())
   const jobsOf = (e) => (e.batch ? e.jobs : [e.job])
   const newest = (e) => Math.max(...jobsOf(e).map((j) => j.id))
@@ -24,7 +24,7 @@
   const paused = $derived(live.health?.queue?.paused)
   const held = $derived(live.health?.queue?.held)
 
-  async function cancel(e) {
+  async function stop(e) {
     try {
       if (e.batch) { await api.cancelBatch(e.id); await refreshJobs() } else upsertJob(await api.cancelJob(e.job.id))
     } catch (err) { toastError(err) }
@@ -37,11 +37,8 @@
       } else upsertJob(await api.retryJob(e.job.id, e.job.status === 'done' ? 'all' : 'failed'))
     } catch (err) { toastError(err); refreshJobs() }
   }
-  async function clear(e) {
-    try {
-      if (e.batch) { await api.clearBatch(e.id); await refreshJobs() } else upsertJob(await api.clearJob(e.job.id))
-    } catch (err) { toastError(err) }
-  }
+  const remove = (e) => removeNow(() => (e.batch ? api.removeBatch(e.id, 'queue') : api.removeJob(e.job.id)))
+  const removeOne = (job) => removeNow(() => api.removeJob(job.id)) // one job of a batch row
 
   // ----- the section heads: clear every done row, retry every job that failed (cancelled ones were your choice) -----
   const failedJobs = $derived(problems.flatMap(jobsOf).filter((j) => j.status === 'failed'))
@@ -178,9 +175,9 @@
         {#each running as entry (entry.key)}
           <div class="q-stage">
             {#if entry.batch}
-              <BatchRow batch={entry} full stage oncancel={cancel} onopen={openInGallery} />
+              <BatchRow batch={entry} full stage oncancel={stop} onremove={remove} onremovejob={removeOne} onopen={openInGallery} />
             {:else}
-              <QueueRow job={entry.job} full stage oncancel={() => cancel(entry)} onopen={openInGallery} />
+              <QueueRow job={entry.job} full stage oncancel={() => stop(entry)} onremove={() => remove(entry)} onopen={openInGallery} />
             {/if}
           </div>
         {/each}
@@ -189,12 +186,12 @@
 
     {#if queued.length}
       <section class="q-full">
-        <div class="section-head"><h2>Queued</h2><span class="n">{queued.length}</span><InfoTip text="Jobs run from the top down. Drag a row, or use the arrows, to change the order. The × takes a job out. A batch (the jobs of one request) is one row and moves as a whole." label="About the queue order" /></div>
+        <div class="section-head"><h2>Queued</h2><span class="n">{queued.length}</span><InfoTip text="Jobs run from the top down. Drag a row, or use the arrows, to change the order. The × removes a job or batch; images it already made stay in the Gallery. A batch (the jobs of one request) is one row and moves as a whole." label="About the queue order" /></div>
         {#each queued as entry, i (entry.key)}
           {#if entry.batch}
-            <BatchRow batch={entry} full grip first={i === 0} last={i === queued.length - 1} oncancel={cancel} onmove={(d) => move(entry, d)} onopen={openInGallery} {...dragProps(entry)} />
+            <BatchRow batch={entry} full grip first={i === 0} last={i === queued.length - 1} onremove={remove} onremovejob={removeOne} onmove={(d) => move(entry, d)} onopen={openInGallery} {...dragProps(entry)} />
           {:else}
-            <QueueRow job={entry.job} full grip first={i === 0} last={i === queued.length - 1} oncancel={() => cancel(entry)} onmove={(d) => move(entry, d)} {...dragProps(entry)} />
+            <QueueRow job={entry.job} full grip first={i === 0} last={i === queued.length - 1} onremove={() => remove(entry)} onmove={(d) => move(entry, d)} {...dragProps(entry)} />
           {/if}
         {/each}
       </section>
@@ -209,9 +206,9 @@
         </div>
         {#each done as entry (entry.key)}
           {#if entry.batch}
-            <BatchRow batch={entry} full onclear={clear} onopen={openInGallery} />
+            <BatchRow batch={entry} full onremove={remove} onremovejob={removeOne} onopen={openInGallery} />
           {:else}
-            <QueueRow job={entry.job} full onopen={openInGallery} onclear={() => clear(entry)} />
+            <QueueRow job={entry.job} full onopen={openInGallery} onremove={() => remove(entry)} />
           {/if}
         {/each}
       </section>
@@ -220,7 +217,7 @@
     {#if problems.length}
       <section class="q-full">
         <div class="section-head">
-          <h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that are missing. Retry all failed does that for every failed job and leaves the cancelled ones. X clears a job or batch from this list; any images it made stay in the Gallery." label="About retry and clear" />
+          <h2>Failed and cancelled</h2><span class="n">{problems.length}</span><InfoTip text="Retry puts a job back in the queue and makes only the images that are missing. Retry all failed does that for every failed job and leaves the cancelled ones. × removes a job or batch; any images it made stay in the Gallery." label="About retry and remove" />
           <span class="spacer"></span>
           {#if failedJobs.length}
             <button class="btn" onclick={retryFailed} disabled={sweeping}><Icon name="retry" />Retry all failed</button>
@@ -228,9 +225,9 @@
         </div>
         {#each problems as entry (entry.key)}
           {#if entry.batch}
-            <BatchRow batch={entry} full onretry={retry} onclear={clear} onopen={openInGallery} />
+            <BatchRow batch={entry} full onretry={retry} onremove={remove} onremovejob={removeOne} onopen={openInGallery} />
           {:else}
-            <QueueRow job={entry.job} full onretry={() => retry(entry)} onopen={openInGallery} onclear={() => clear(entry)} />
+            <QueueRow job={entry.job} full onretry={() => retry(entry)} onopen={openInGallery} onremove={() => remove(entry)} />
           {/if}
         {/each}
       </section>

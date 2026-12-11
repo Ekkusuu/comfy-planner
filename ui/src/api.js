@@ -66,7 +66,7 @@ export const api = {
   job: (id) => req('GET', `/api/jobs/${id}`),
   createJob: (body) => req('POST', '/api/jobs', body),
   patchJob: (id, patch) => req('PATCH', `/api/jobs/${id}`, patch),
-  deleteJob: (id) => req('DELETE', `/api/jobs/${id}`),
+  removeJob: (id) => req('POST', `/api/jobs/${id}/remove`), // any state; stops planning or generating first
   clearJob: (id) => req('POST', `/api/jobs/${id}/clear`),
   plan: (request, workflowId, inputImages = []) => req('POST', '/api/plan', { request, workflow_id: workflowId, input_images: inputImages }),
   plans: (limit = 5) => req('GET', `/api/plans?limit=${limit}`),
@@ -81,7 +81,8 @@ export const api = {
   cancelPlan: (id) => req('POST', `/api/plans/${id}/cancel`),
   cancelBatch: (id) => req('POST', `/api/batches/${id}/cancel`),
   clearBatch: (id) => req('POST', `/api/batches/${id}/clear`),
-  deleteBatch: (id) => req('DELETE', `/api/batches/${id}`),
+  removeBatch: (id, part) => req('POST', `/api/batches/${id}/remove?part=${part}`), // part: 'plan' (cards) or 'queue' (rows)
+  removePlan: (id) => req('POST', `/api/plans/${id}/remove`),
   // filters: { q, workflows, favourites }; with any of them the answer lists matching images, without folders
   gallery: (limit = 200, offset = 0, { q = '', workflows = [], favourites = false } = {}) => {
     const query = new URLSearchParams({ limit, offset, ...(q && { q }), ...(favourites && { favourites }) })
