@@ -243,27 +243,31 @@ class Embedder:
         try:
             if query:
                 return await self._embed_queries(texts)
-            have = self.cached(texts)
-            todo = list(dict.fromkeys(t for t, v in zip(texts, have) if v is None))
+            found = dict(zip(texts, self.cached(texts)))       # held here: another job may empty the memory while we wait
+            todo = [t for t, v in found.items() if v is None]
             if todo:
                 fresh = await self._request([self.config.embeddings_doc_prefix + t[:MAX_CHARS] for t in todo])
-                items = {self._key(t): unit(v) for t, v in zip(todo, fresh)}
+                found.update((t, unit(v)) for t, v in zip(todo, fresh))
+                items = {self._key(t): found[t] for t in todo}
                 self._mem.update(items)
                 self._disk().put_many(items)
-            return [self._mem[self._key(t)] for t in texts]
+            if any(found[t] is None for t in texts):
+                raise EmbeddingError("the embedding server returned the wrong number of vectors")
+            return [found[t] for t in texts]
         except (EmbeddingError, httpx.HTTPError, OSError, ValueError, KeyError, sqlite3.Error) as e:
             self._fail(e)
             return None
 
     async def _embed_queries(self, texts: list[str]) -> list[array]:
-        todo = [t for t in dict.fromkeys(texts) if t not in self._queries]
+        found = {t: self._queries[t] for t in texts if t in self._queries}     # held here: other jobs push old ones out while we wait
+        todo = [t for t in dict.fromkeys(texts) if t not in found]
         if todo:
             fresh = await self._request([self.config.embeddings_query_prefix + t[:MAX_CHARS] for t in todo])
             for t, v in zip(todo, fresh):
                 if len(self._queries) >= QUERY_MEMORY:
                     self._queries.pop(next(iter(self._queries)))
-                self._queries[t] = unit(v)
-        return [self._queries[t] for t in texts]
+                self._queries[t] = found[t] = unit(v)
+        return [found[t] for t in texts]
 
     async def _request(self, texts: list[str]) -> list[list[float]]:
         async with self._lock:
