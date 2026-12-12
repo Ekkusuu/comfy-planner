@@ -14,7 +14,7 @@ See [Development](docs/development.md) for [building from source](docs/developme
 
 - Branch from `main`; changes reach `main` through a pull request.
 - Keep a pull request to one change, and say what it changes and why.
-- Run `scripts\check.ps1` (the tests and the UI build) and make sure it passes. Add tests for new behaviour.
+- Run `scripts\check.ps1` (the tests and the UI build) and make sure it passes. Add tests for new behaviour and for every bug you fix; see [Testing](docs/testing.md).
 - For interface changes, follow `DESIGN.md` and include a screenshot.
 - Keep the code plain and readable; prefer a small, clear change over a clever one.
 - Never commit keys, tokens or your own `config/app.toml`.

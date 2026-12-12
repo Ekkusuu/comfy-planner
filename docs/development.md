@@ -29,7 +29,7 @@ uv run pytest -q              # pytest alone
 
 The tests are in `tests/`. Shared fixtures replace ComfyUI with a fake client, so no GPU or running ComfyUI is needed. Each test has a 60 second time limit.
 
-GitHub Actions runs the same checks on Windows for every push to `main` (`.github/workflows/check.yml`); the result shows next to the commit on GitHub. Run `scripts\check.ps1` before pushing so a failure shows up locally first.
+GitHub Actions runs the same checks on Windows for every push to `main` (`.github/workflows/check.yml`); the result shows next to the commit on GitHub. Run `scripts\check.ps1` before pushing so a failure shows up locally first. [Testing](testing.md) covers what the tests stand in for and what deserves a test.
 
 ## The interface
 

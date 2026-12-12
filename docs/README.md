@@ -17,5 +17,6 @@
 | --- | --- |
 | [Architecture](architecture.md) | What the parts are, how they talk and where state lives. |
 | [Development](development.md) | How to build and test from source, and where things are in the repository. |
+| [Testing](testing.md) | What the checks run and when, what the tests stand in for, and what deserves a test. |
 | [Releasing](releasing.md) | How a new version is released and how the app finds it. |
 | [Design system](../DESIGN.md) | The visual rules of the interface. |
