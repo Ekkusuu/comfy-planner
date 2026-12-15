@@ -46,7 +46,7 @@ $uvUrl = "https://github.com/astral-sh/uv/releases/download/$uvVersion/$uvZipNam
 $excluded = @(
     '^tests/', '^\.github/', '^\.impeccable/', '^\.gitignore$',
     '^DESIGN\.md$', '^start\.ps1$', '^assets/', '^docs/',
-    '^installer/', '^scripts/build_release\.ps1$',
+    '^installer/', '^scripts/build_release\.ps1$', '^scripts/check\.ps1$',
     '^launcher/(?!icon\.ico$)',
     '^ui/'
 )
