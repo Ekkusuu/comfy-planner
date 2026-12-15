@@ -27,7 +27,7 @@ In opencode (`opencode.json`):
 
 ## Starting and stopping
 
-If the app is not running, the first call waits until it is up, about 10 seconds. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout.
+Opening an agent does not start the app: the bridge answers the agent's start-up messages from `data\mcp-cache.json`, the app's answers saved the last time it ran. The first tool call starts the app if it is not running and waits until it is up, about 10 seconds. The very first time, and after an update, there are no saved answers yet, so the app starts as soon as the agent opens. Agents wait for a server to start for a limited time: opencode waits 30 seconds by default (`"timeout": { "startup": 30000 }` on the server, in milliseconds), and other agents have a similar setting. The very first start after installing sets up the Python environment and takes a few minutes, so open Comfy Planner once yourself first, or raise that timeout.
 
 The bridge writes its log to `data\logs\mcp-bridge.log`. Closing the agent does not stop the app. **Update now** closes the bridge by itself, so start the agent's MCP server again afterwards. Before running a setup yourself, close the agent, because it keeps the exe open.
 

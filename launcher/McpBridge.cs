@@ -3,16 +3,19 @@
 // A small console program that an AI agent starts as a "local" (stdio) MCP server. It reads JSON-RPC messages from
 // its standard input, forwards them to the Comfy Planner app (http://127.0.0.1:8765/mcp) and writes the answers to
 // its standard output, one JSON message per line. The point of it: the agent always manages to start this program,
-// and the program starts the app first if the app is not running. A remote (http) MCP server cannot do that: when the
+// and the program starts the app when a tool is called and the app is not running. A remote (http) MCP server cannot do that: when the
 // app is down the agent just gets "connection refused" and never tries again.
 //
 // Agent configuration (the exe sits next to "Comfy Planner.exe"):
 //   { "mcpServers": { "comfy-planner": { "command": "C:\\...\\Comfy Planner\\comfy-planner-mcp.exe" } } }
 //
 // What it does:
-//   * On start it checks GET /api/health. If the app is down it starts "Comfy Planner.exe --background" (tray icon
-//     and server, no window; a copy that is already running is left alone) and waits for the server to answer.
-//     Messages from the agent wait for that, so the agent's own start-up timeout is what limits a cold start.
+//   * Opening an agent does not start the app. The handshake ("initialize"), "ping" and the lists ("tools/list" and
+//     the like) are answered from data\mcp-cache.json while the app is down: the app's last answers to them, saved
+//     whenever they pass through the bridge. The cache is used only by the same build of the bridge and of
+//     app\mcp_server.py; when it has no answer (the very first start), the app is started for it as below.
+//   * Anything else (a tool call) starts "Comfy Planner.exe --background" if the app is down (tray icon and server,
+//     no window; a copy that is already running is left alone) and waits for the server to answer.
 //   * Every message from the agent is POSTed on its own thread, so a slow tool call (wait_for_results) never holds
 //     up a ping or a cancellation. A "notifications/cancelled" also drops the HTTP request of the call it names.
 //   * The answer may be plain JSON or a server-sent-event stream; both come out as one line per message.
@@ -103,6 +106,13 @@ namespace ComfyPlanner
         private static DateTime _startFailedAt;             // when the last start of the app failed (default = never)
         private static string _startError;                  // why
         private static Mutex _running;                      // open for as long as this bridge runs
+        private static bool _handshakeFromCache;            // "initialize" was answered from the cache: the app has not seen it
+
+        // The cache of answers that let an agent start without the app (see the top of this file).
+        private static readonly object CacheLock = new object();
+        private static string _cachePath;
+        private static string _cacheStamp;                  // the build the cached answers belong to
+        private static Dictionary<string, object> _cache = new Dictionary<string, object>();    // key -> result JSON text
         private static EventWaitHandle _quit;
 
         private static int Main(string[] args)
@@ -132,9 +142,7 @@ namespace ComfyPlanner
             StreamReader input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
 
             Log("bridge started (pid " + Process.GetCurrentProcess().Id + ") in " + _root);
-
-            // Start the app at once, while the agent is still setting up, so its start overlaps the handshake.
-            Task startup = Task.Factory.StartNew(delegate { EnsureAppUp("at start"); }, TaskCreationOptions.LongRunning);
+            LoadCache();
 
             List<Task> pending = new List<Task>();
             string line;
@@ -146,7 +154,7 @@ namespace ComfyPlanner
                     continue;
                 }
                 Message message = Parse(line);
-                Task task = Task.Factory.StartNew(delegate { Handle(message, startup); }, TaskCreationOptions.LongRunning);
+                Task task = Task.Factory.StartNew(delegate { Handle(message); }, TaskCreationOptions.LongRunning);
                 pending.RemoveAll(delegate (Task t) { return t.IsCompleted; });
                 pending.Add(task);
             }
@@ -214,18 +222,10 @@ namespace ComfyPlanner
 
         // ---------- one message ----------
 
-        private static void Handle(Message message, Task startup)
+        private static void Handle(Message message)
         {
             try
             {
-                try
-                {
-                    startup.Wait();         // the app is started (or was found running) before anything is sent
-                }
-                catch (Exception)
-                {
-                }
-
                 lock (StateLock)
                 {
                     if (message.Method == "initialize")
@@ -236,6 +236,15 @@ namespace ComfyPlanner
                     {
                         _initialized = message;
                     }
+                }
+
+                if (AnswerWithoutApp(message))
+                {
+                    return;
+                }
+                if (message.Method == "initialize")
+                {
+                    EnsureAppUp("for the handshake");      // no saved answer: the app answers it, before anything else is sent
                 }
 
                 CancellationTokenSource source = new CancellationTokenSource();
@@ -502,6 +511,7 @@ namespace ComfyPlanner
             {
                 RememberProtocol(json);
             }
+            SaveToCache(message, json);
             if (write)
             {
                 WriteLine(OneLine(json));
@@ -528,6 +538,178 @@ namespace ComfyPlanner
             }
         }
 
+        // ---------- answers without the app ----------
+
+        // The handshake, "ping" and the lists, while the app is down: answered from the cache so that opening an
+        // agent does not start the app. True when the message was dealt with here.
+        private static bool AnswerWithoutApp(Message message)
+        {
+            bool notification = message.Method == "notifications/initialized";
+            bool ping = message.Method == "ping" && message.IsRequest;
+            string key = message.IsRequest ? CacheKey(message) : null;
+            string result = null;
+            if (key != null)
+            {
+                lock (CacheLock)
+                {
+                    object value;
+                    if (_cache.TryGetValue(key, out value))
+                    {
+                        result = value as string;
+                    }
+                }
+            }
+            if (!notification && !ping && result == null)
+            {
+                return false;
+            }
+            if (AppIsUp())
+            {
+                return false;       // the app answers itself, and its answer refreshes the cache
+            }
+
+            if (notification)
+            {
+                return true;        // kept in _initialized; it is sent along with "initialize" when the app starts
+            }
+            string json = "{\"jsonrpc\":\"2.0\",\"id\":" + message.IdJson + ",\"result\":" + (ping ? "{}" : result) + "}";
+            if (message.Method == "initialize")
+            {
+                RememberProtocol(json);
+                lock (StateLock)
+                {
+                    _handshakeFromCache = true;
+                }
+                Log("answered initialize from the cache; the app starts with the first tool call");
+            }
+            WriteLine(json);
+            message.Replied = true;
+            return true;
+        }
+
+        // Which answers are kept, and under what name: "initialize" by the protocol version the agent asks for,
+        // a list by its method and page. null for anything else.
+        private static string CacheKey(Message message)
+        {
+            string method = message.Method;
+            bool list = method == "tools/list" || method == "prompts/list" || method == "resources/list" || method == "resources/templates/list";
+            if (method != "initialize" && !list)
+            {
+                return null;
+            }
+            try
+            {
+                Dictionary<string, object> body = Json.DeserializeObject(message.Line) as Dictionary<string, object>;
+                object raw;
+                Dictionary<string, object> parameters = body != null && body.TryGetValue("params", out raw) ? raw as Dictionary<string, object> : null;
+                object value = null;
+                if (parameters != null)
+                {
+                    parameters.TryGetValue(method == "initialize" ? "protocolVersion" : "cursor", out value);
+                }
+                if (method == "initialize" && !(value is string))
+                {
+                    return null;
+                }
+                return method + "|" + (value as string ?? "");
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // A successful answer to a message the cache keeps: remember its result for the next time the app is down.
+        private static void SaveToCache(Message message, string json)
+        {
+            string key = message.IsRequest ? CacheKey(message) : null;
+            if (key == null)
+            {
+                return;
+            }
+            try
+            {
+                Dictionary<string, object> answer = Json.DeserializeObject(json) as Dictionary<string, object>;
+                object result;
+                if (answer == null || !answer.TryGetValue("result", out result) || result == null)
+                {
+                    return;         // an error is not kept
+                }
+                string text = Json.Serialize(result);
+                lock (CacheLock)
+                {
+                    object old;
+                    if (_cache.TryGetValue(key, out old) && (old as string) == text)
+                    {
+                        return;
+                    }
+                    _cache[key] = text;
+                    Dictionary<string, object> file = new Dictionary<string, object>();
+                    file["stamp"] = _cacheStamp;
+                    file["answers"] = _cache;
+                    string temp = _cachePath + ".tmp";
+                    File.WriteAllText(temp, Json.Serialize(file), new UTF8Encoding(false));
+                    if (File.Exists(_cachePath))
+                    {
+                        File.Replace(temp, _cachePath, null);
+                    }
+                    else
+                    {
+                        File.Move(temp, _cachePath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("could not save the answer cache (ignored): " + ex.Message);
+            }
+        }
+
+        // Read data\mcp-cache.json. Answers saved by another build (an update, or a change to the tools) are dropped.
+        private static void LoadCache()
+        {
+            _cachePath = Path.Combine(_root, "data\\mcp-cache.json");
+            _cacheStamp = Stamp(Process.GetCurrentProcess().MainModule.FileName) + "/" + Stamp(Path.Combine(_root, "app\\mcp_server.py"));
+            try
+            {
+                if (!File.Exists(_cachePath))
+                {
+                    return;
+                }
+                Dictionary<string, object> file = Json.DeserializeObject(File.ReadAllText(_cachePath, Encoding.UTF8)) as Dictionary<string, object>;
+                object stamp;
+                object answers;
+                if (file == null || !file.TryGetValue("stamp", out stamp) || (stamp as string) != _cacheStamp
+                    || !file.TryGetValue("answers", out answers) || !(answers is Dictionary<string, object>))
+                {
+                    Log("the answer cache belongs to another build; it is filled again when the app runs");
+                    return;
+                }
+                lock (CacheLock)
+                {
+                    _cache = (Dictionary<string, object>)answers;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("could not read the answer cache (ignored): " + ex.Message);
+            }
+        }
+
+        // A file's size and time of last change, or "-" when it is missing.
+        private static string Stamp(string path)
+        {
+            try
+            {
+                FileInfo info = new FileInfo(path);
+                return info.Exists ? info.Length + ":" + info.LastWriteTimeUtc.Ticks : "-";
+            }
+            catch (Exception)
+            {
+                return "-";
+            }
+        }
+
         // ---------- the app is gone or lost the session ----------
 
         // Get the app running again and, if the server uses sessions, a new session. generation is the value
@@ -550,7 +732,8 @@ namespace ComfyPlanner
                 bool hadSession;
                 lock (StateLock)
                 {
-                    hadSession = _sessionId != null;
+                    hadSession = _sessionId != null || _handshakeFromCache;
+                    _handshakeFromCache = false;
                     _sessionId = null;
                     _protocolVersion = null;
                 }
@@ -582,7 +765,7 @@ namespace ComfyPlanner
                 return true;        // the agent has not started a session yet: nothing to repeat
             }
 
-            Log("the app lost the session; repeating the initialize handshake");
+            Log("repeating the agent's initialize handshake for the app");
             Outcome outcome = Post(initialize, false, CancellationToken.None, out error);
             if (outcome == Outcome.Ok && initialized != null)
             {
