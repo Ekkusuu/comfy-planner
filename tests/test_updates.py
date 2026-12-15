@@ -134,6 +134,17 @@ def test_a_malformed_repo_is_refused_without_any_request(make_client):
     assert "owner/name" in answer["error"] and handler.seen == []
 
 
+def test_a_check_the_user_starts_always_asks_github(make_client):
+    """The Settings button sends fresh=1: a release published minutes ago must show, whatever was kept from earlier."""
+    handler = github()
+    client = make_client(handler)
+    client.get("/api/update-check")
+    client.get("/api/update-check?fresh=1")
+    assert len(handler.seen) == 2
+    client.get("/api/update-check")
+    assert len(handler.seen) == 2                                  # the fresh answer is kept for the automatic check
+
+
 def test_the_answer_is_kept_for_an_hour_and_errors_are_not(make_client, monkeypatch):
     handler = github()
     client = make_client(handler)

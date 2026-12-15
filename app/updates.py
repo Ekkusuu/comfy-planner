@@ -46,15 +46,16 @@ class UpdateChecker:
         self._transport = transport                 # tests pass httpx.MockTransport; the app uses the real network
         self._cache: dict[str, tuple[float, dict]] = {}   # repo -> (time stored, the release facts)
 
-    async def check(self, repo: str, current: str) -> dict:
-        """{current, latest, tag, newer, url, notes, checked_at} or {current, error}. Never raises."""
+    async def check(self, repo: str, current: str, fresh: bool = False) -> dict:
+        """{current, latest, tag, newer, url, notes, checked_at} or {current, error}. Never raises. `fresh` asks GitHub even when
+        an answer of the last hour is kept: a check the user starts must see a release published minutes ago."""
         repo = (repo or "").strip()
         if not repo:
             return {"current": current, "error": "Update checking is turned off (update_repo is empty in config/app.toml)."}
         if not REPO_PATTERN.match(repo):
             return {"current": current, "error": "update_repo in config/app.toml must look like owner/name."}
         hit = self._cache.get(repo)
-        if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        if hit and not fresh and time.monotonic() - hit[0] < CACHE_SECONDS:
             release = hit[1]
         else:
             release = await self._fetch(repo)

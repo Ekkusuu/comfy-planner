@@ -274,7 +274,7 @@ class Updater:
                 self._discard()
                 self.url = ""
             self.version, self.when_idle, self.error, self.waiting_for = version, when_idle, "", ""
-            found = await self.checker.check(self.config.update_repo, self.current)
+            found = await self.checker.check(self.config.update_repo, self.current, fresh=True)   # Update now: never a stale answer
             if "error" in found:
                 self._fail(found["error"])
             elif not found["newer"]:

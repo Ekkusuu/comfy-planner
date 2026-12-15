@@ -141,7 +141,7 @@
   async function checkUpdates() {
     checking = true
     try {
-      update = await api.updateCheck()
+      update = await api.updateCheck(true)
     } catch (e) {
       update = { error: e.message || 'The check failed.' }
     } finally {

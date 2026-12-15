@@ -256,12 +256,12 @@ def register_routes(app: FastAPI):
         return {"app": "ok", "version": __version__, "comfy": comfy, "queue": st.worker.state()}
 
     @app.get("/api/update-check")
-    async def update_check(request: Request):
+    async def update_check(request: Request, fresh: bool = False):
         """Ask GitHub for the latest release (once an hour at most; the answer is kept in memory). Only runs when the user
-        asks: the Settings button, or the UI's check at start when `check_updates_at_start` is on. A problem comes back as
+        asks: the Settings button (`fresh`: always asks GitHub), or the UI's check at start when `check_updates_at_start` is on. A problem comes back as
         {current, error} with status 200, so the UI can show it as text."""
         st = S(request)
-        return await st.updates.check(st.config.update_repo, __version__)
+        return await st.updates.check(st.config.update_repo, __version__, fresh=fresh)
 
     @app.post("/api/comfy/start")
     async def start_comfy(request: Request):
