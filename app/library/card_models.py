@@ -84,7 +84,7 @@ class WorkflowCard(BaseModel):
     examples: list[str] = Field(default_factory=list)
     use_full_notes: bool = False
     # read by code
-    kind: Literal["t2i", "edit"] = "t2i"
+    kind: Literal["t2i", "edit", "tool"] = "t2i"
     models: list[str] = Field(default_factory=list)          # model files the workflow loads
     input_images: list[str] = Field(default_factory=list)    # what each input image is for (edit workflows)
     default_loras: list[LoraRef] = Field(default_factory=list)

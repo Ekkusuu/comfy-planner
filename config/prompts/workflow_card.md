@@ -15,6 +15,7 @@ Rules:
 - warnings: hard limits and pitfalls from the notes (for example "CFG must stay at 1"). Leave the list empty if there are none.
 - examples: 2 or 3 complete prompts in this workflow's prompt style, ready to use, on different subjects. Base them on the notes and the default prompt.
 - use_full_notes: true only if the notes are long and hold details (tag lists, step-by-step rules) that this card cannot carry.
+- If the facts say kind is "tool", the workflow takes one picture and writes no text prompt: it changes the picture or splits it into several (for example removes the background, enlarges it, cuts it into layers). Then write only purpose and best_for, about what it does to a picture and what comes out; leave the prompt style rules, quality prefix, warnings and examples empty.
 Reply with JSON that matches the schema and nothing else.
 ---
 ## Workflow facts

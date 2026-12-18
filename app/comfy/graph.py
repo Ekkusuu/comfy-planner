@@ -133,7 +133,7 @@ def build_graph(api_graph: dict, slots: dict, recipe: dict, safety_negative: lis
     # brackets that are only brackets are escaped as the last step, and only where the encoder parses weights
     protect = protect_literal_brackets if parses_weights(graph, slots) else (lambda text: text)
 
-    if recipe.get("prompt") is not None:
+    if recipe.get("prompt") is not None and slots.get("kind") != "tool":      # an image tool is run with no prompt
         if not slots.get("positive"):
             raise GraphError("No positive prompt slot is set for this workflow.")
         set_slot(graph, slots["positive"], protect(recipe["prompt"]))
@@ -144,6 +144,6 @@ def build_graph(api_graph: dict, slots: dict, recipe: dict, safety_negative: lis
         set_slot(graph, slots["negative"], protect(negative_text(slots, recipe, safety_negative)))
 
     apply_hires(graph, slots, recipe)
-    if slots.get("kind") == "edit":
+    if slots.get("kind") in ("edit", "tool"):
         apply_input_images(graph, slots, recipe.get("input_images") or [])
     return graph

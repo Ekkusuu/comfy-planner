@@ -6,10 +6,12 @@ from datetime import date
 
 from app.comfy.client import ComfyBusy, ComfyError, ComfyInterrupted, ComfyLost, ComfyUnreachable, backoff
 from app.comfy.graph import GraphError, as_listed, build_graph, negative_text
+from app.comfy.slots import IMAGE_TOOL
 from app.config import Config
 from app.events import EventBus
 from app.library.workflows import WorkflowLibrary
 from app.queue.jobs import JobStore
+from app.queue.tools import add_output, output_label
 from app.thumbs import BadImage, make_thumbs
 
 log = logging.getLogger("worker")
@@ -200,13 +202,19 @@ class QueueWorker:
             outputs = await self._run_task
             if not outputs:
                 raise ComfyError("ComfyUI finished but returned no saved image.")
-            data = await self.comfy.view(outputs[0])
+            tool = wf["kind"] == IMAGE_TOOL        # an image tool keeps every picture the run saved; any other workflow, the first
+            kept = outputs if tool else outputs[:1]
+            pictures = [await self.comfy.view(output) for output in kept]      # all of them first: a failure here leaves no half-kept run
             if not store.has_image(image["id"]):
                 return True     # its Gallery folder was deleted while the picture was on its way (removal.stop_folder)
-            path = self._save(job_id, image["idx"], data)
-            self._cut_thumbs(image["id"], path)
-            store.set_image(image["id"], "done", file_path=path, recipe=recipe, prompt_id=(self.current or {}).get("prompt_id"))
-            self._emit("image", job_id=job_id, image_id=image["id"], idx=image["idx"], status="done", file=path)
+            for n, (output, data) in enumerate(zip(kept, pictures)):
+                label = output_label(output.filename) if tool else None
+                row = image if n == 0 else add_output(store, job_id, recipe, label)
+                path = self._save(job_id, row["idx"], data)
+                self._cut_thumbs(row["id"], path)
+                store.set_image(row["id"], "done", file_path=path, recipe={**recipe, "index": row["idx"]} if n else recipe,
+                                prompt_id=(self.current or {}).get("prompt_id"), **({"label": label} if tool else {}))
+                self._emit("image", job_id=job_id, image_id=row["id"], idx=row["idx"], status="done", file=path)
         except ComfyUnreachable:
             if not store.is_running(job_id):         # cancelled meanwhile: nothing to try again
                 self._image_cancelled(job_id, image)

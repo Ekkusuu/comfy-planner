@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS workflows (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     source_path TEXT NOT NULL UNIQUE,
-    kind TEXT NOT NULL,                 -- t2i | edit
+    kind TEXT NOT NULL,                 -- t2i | edit | tool (one picture in, no prompt: an image tool)
     runnable INTEGER NOT NULL,
     missing TEXT NOT NULL,              -- JSON list of missing files/nodes
     warnings TEXT NOT NULL,             -- JSON list (conversion warnings + slot problems)
@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS images (
     recipe TEXT NOT NULL,               -- JSON: everything needed to reproduce this image
     error TEXT,
     rating INTEGER,                     -- reserved for feedback (+1 / -1)
+    label TEXT,                         -- an image tool's output name taken from ComfyUI's file name (NULL for other images)
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT,
@@ -151,6 +152,9 @@ class Database:
             self.conn.commit()
         if "error_kind" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(plans)")}:
             self.conn.execute("ALTER TABLE plans ADD COLUMN error_kind TEXT")
+            self.conn.commit()
+        if "label" not in {r["name"] for r in self.conn.execute("PRAGMA table_info(images)")}:
+            self.conn.execute("ALTER TABLE images ADD COLUMN label TEXT")
             self.conn.commit()
         self.conn.execute("CREATE INDEX IF NOT EXISTS jobs_batch ON jobs(batch_id)")
         self.conn.commit()
