@@ -28,6 +28,7 @@ Comfy Planner makes your [ComfyUI](https://github.com/comfyanonymous/ComfyUI) wo
 - **Cards for workflows and LoRAs:** a short description the local model drafts and you approve, so the planner knows what each one is good for. LoRA details and preview pictures come from Civitai by file hash.
 - **Gallery:** every image keeps its full recipe and can be reused as a new job.
 - **Image editing:** upload pictures and run them through an image-edit workflow.
+- **Image tools:** run a workflow that needs no request, such as splitting a picture into transparent layers, on any Gallery picture. Every output is kept in one folder you can download as a ZIP.
 - **Word lists and tag library:** your wildcard lists and a Danbooru tag library give the planner ideas and catch invalid tags; an optional small embeddings model adds search by meaning.
 - **Local or hosted language model:** plan with the model on your PC, or with a hosted provider through an API key or a subscription sign-in. Providers are connected under **Settings**, **Language model**, and the model is chosen there or from the Plan page. With a hosted model the requests, workflow notes and card text are sent to that provider, which the app says wherever it applies; images are still made locally.
 - **One graphics card for both:** the language model and ComfyUI take turns. The queue pauses between two images while planning runs, then continues.

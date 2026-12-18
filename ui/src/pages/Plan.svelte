@@ -22,7 +22,7 @@
   import { displayName } from '../names.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
-  const runnable = $derived(live.workflows.filter((w) => w.runnable))
+  const runnable = $derived(live.workflows.filter((w) => w.runnable && w.kind !== 'tool')) // an image tool takes no request
   const cards = $derived(groupJobs(drafts)) // a request that gave several jobs is one batch card
   const sideJobs = $derived(queueEntries().filter((e) => ['running', 'queued'].includes(entryState(e))).slice(0, 6))
   const plannable = $derived(planWorkflows().length > 0) // without one, the page shows the next step instead of the request box

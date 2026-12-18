@@ -43,13 +43,18 @@ The endpoint only answers requests from this computer.
 | --- | --- | --- |
 | State | `get_status`, `start_comfyui`, `list_workflows`, `list_loras` | Check the app and ComfyUI, and see what can be used. |
 | Making images | `upload_image`, `generate_images`, `plan_images`, `wait_for_results`, `get_plan`, `cancel_plan` | `generate_images` plans and queues. `plan_images` only plans. |
+| Image tools | `run_image_tool` | Runs a workflow of kind `image-tool` on one picture, with no request text. See below. |
 | Jobs | `list_jobs`, `get_job`, `create_job`, `queue_job`, `queue_batch`, `cancel_job`, `remove_job`, `retry_job`, `tweak_job`, `replan_job` | Manage jobs. `create_job` does not use the language model. |
 | Queue | `get_queue`, `pause_queue`, `resume_queue` | Control the queue. |
 | Images | `list_images`, `get_image` | Find and view results. |
 | Settings and models | `get_settings`, `update_settings`, `list_language_models`, `switch_language_model` | Read and change settings, and choose the language model. |
 | Cards | `list_cards`, `get_card`, `update_card`, `build_card`, `approve_card`, `accept_card`, `reject_card` | Manage workflow and LoRA cards. |
 
-`wait_for_results` returns after less than a minute. The agent calls it again until it reports that the work is finished.
+`wait_for_results` returns after less than a minute. The agent calls it again until it reports that the work is finished. Give it `plan_id` for a plan, or `job_id` for an image tool's job.
+
+### Image tools
+
+`list_workflows` marks workflows that take one picture and no request as `"kind": "image-tool"` (see [Image tools](library.md#image-tools)). `generate_images` and `plan_images` refuse them. `run_image_tool(workflow_id, image_id)` runs one on a finished Gallery image, or `run_image_tool(workflow_id, input_image)` on a name returned by `upload_image`. It queues one job and returns `job_id`; `wait_for_results(job_id=...)` reports on it. Every picture the tool makes is a finished image of that job, listed in order with its `label` and file path, and the app shows them as one Gallery folder.
 
 The tools follow the same rules as the app window.
 

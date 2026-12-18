@@ -3,6 +3,7 @@ import asyncio
 import base64
 import io
 import json
+import re
 import socket
 import tempfile
 import time
@@ -21,8 +22,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from tests.conftest import FIXTURES, KREA, TAGWF_LORA, FakeComfy
 from tests.test_cards import STYLE_LORA
 from tests.test_gpu import FakeServer, Recorder
+from tests.test_image_tools import alpha_png, outputs_of, tool_file
 from tests.test_planning_flow import FakeLlama, anima_card, krea_card
-from app.library.card_models import LoraCard, Range
+from app.library.card_models import LoraCard, Range, WorkflowCard
 
 
 def free_port() -> int:
@@ -104,7 +106,7 @@ async def test_tool_list_has_expected_tools_and_no_delete(mcp_env):
         assert not [n for n in names if any(b in n for b in banned) and n != "remove_job"], names      # a job record only, never a file
         wanted = {"upload_image", "get_settings", "update_settings", "list_cards", "get_card",
                   "update_card", "build_card", "approve_card", "accept_card", "reject_card",
-                  "generate_images", "plan_images", "wait_for_results", "get_plan", "cancel_plan"}
+                  "generate_images", "plan_images", "run_image_tool", "wait_for_results", "get_plan", "cancel_plan"}
         assert wanted <= set(names), wanted - set(names)
         by = {t.name: t for t in tools}
         assert by["update_settings"].annotations.destructive_hint is True
@@ -339,6 +341,115 @@ async def test_approve_card_works(mcp_env):
         await api.close()
 
 
+def add_image_tool(env, tmp_path):
+    client = env["client"]
+    wf = client.post("/api/workflows/import", json={"path": tool_file(tmp_path)}).json()
+    st = client.app.state
+    st.cards.save_built("workflow", wf["id"], WorkflowCard(kind="tool", purpose="Splits a picture into layers.",
+                                                           best_for="cutting out parts"))
+    st.cards.approve("workflow", wf["id"])
+    return wf
+
+
+async def test_list_workflows_marks_an_image_tool(mcp_env, tmp_path):
+    env = mcp_env
+    wf = add_image_tool(env, tmp_path)
+    api, server = make_server(env["client"].app)
+    try:
+        listed = await call_ok(server, "list_workflows", {})
+        entry = next(w for w in listed["workflows"] if w["id"] == wf["id"])
+        assert entry["kind"] == "image-tool" and entry["name"] == "Split into layers"
+        assert entry["purpose"] == "Splits a picture into layers." and entry["best_for"] == "cutting out parts"
+        assert entry["input_images"] == {"required": 1, "accepted": 1, "labels": ["Picture"]}
+        assert "run_image_tool" in entry["use"]
+        assert not {"defaults", "has_negative_prompt", "supports_hires"} & set(entry)
+        other = next(w for w in listed["workflows"] if w["id"] == env["wf_id"])
+        assert other["kind"] == "text-to-image"
+    finally:
+        await api.close()
+
+
+async def test_run_image_tool_queues_reports_labels_and_runs_on_a_gallery_picture(mcp_env, tmp_path):
+    env = mcp_env
+    client, comfy = env["client"], env["comfy"]
+    wf = add_image_tool(env, tmp_path)
+    comfy.run = outputs_of("layers/hair_back_00001_.png", "layers/hair_front_00001_.png")
+    valid_png = alpha_png(7)
+
+    async def view(image):
+        return valid_png
+    comfy.view = view
+    worker = client.app.state.worker
+    worker.start()
+    api, server = make_server(client.app)
+    try:
+        started = await call_ok(server, "run_image_tool", {"workflow_id": wf["id"], "input_image": "cp_ab12cd34_my photo.png"})
+        job_id = started["id"]
+        assert started["status"] == "queued" and started["description"] == "Split into layers – my photo"
+        assert started["next"] == f"Call wait_for_results(job_id={job_id}) until it says finished."
+        report = await call_ok(server, "wait_for_results", {"job_id": job_id, "wait_seconds": 30})
+        assert report["status"] == "done" and report["finished"] and report["job_id"] == job_id
+        assert report["counts"]["images"].get("done") == 2
+        assert [(i["idx"], i["label"]) for i in report["images"]] == [(1, "hair_back"), (2, "hair_front")]
+        assert all(Path(i["path"]).is_file() for i in report["images"])
+        assert "get_image" in report["next"] and "ZIP" in report["next"]
+        got = await call_ok(server, "get_job", {"job_id": job_id})
+        assert got["status"] == "done" and got["description"] == "Split into layers – my photo"
+        assert [(i["idx"], i["label"], i["status"]) for i in got["images"]] == [(1, "hair_back", "done"), (2, "hair_front", "done")]
+        first = await call_ok(server, "get_image", {"image_id": report["images"][0]["id"]})
+        assert first["label"] == "hair_back" and Path(first["path"]).is_file()
+
+        uploads = []
+
+        async def upload(name, data):
+            uploads.append((name, data))
+            return name
+        comfy.upload_image = upload
+        comfy.run = outputs_of("layers/face_00001_.png")
+        second = await call_ok(server, "run_image_tool", {"workflow_id": wf["id"], "image_id": report["images"][0]["id"]})
+        report2 = await call_ok(server, "wait_for_results", {"job_id": second["id"], "wait_seconds": 30})
+        assert report2["status"] == "done" and [i["label"] for i in report2["images"]] == ["face"]
+        assert len(uploads) == 1 and re.match(r"^cp_[0-9a-f]{8}_1-1\.png$", uploads[0][0]) and uploads[0][1] == valid_png
+        job2 = client.get(f"/api/jobs/{second['id']}").json()
+        assert job2["description"] == "Split into layers – hair_back" and job2["meta"]["source_image_id"] == report["images"][0]["id"]
+
+        assert "exactly one" in await call_err(server, "run_image_tool", {"workflow_id": wf["id"]})
+        assert "exactly one" in await call_err(server, "run_image_tool", {"workflow_id": wf["id"], "image_id": 1, "input_image": "x.png"})
+        assert "not an image tool" in await call_err(server, "run_image_tool", {"workflow_id": env["wf_id"], "input_image": "x.png"})
+        assert "exactly one" in await call_err(server, "wait_for_results", {})
+        assert "exactly one" in await call_err(server, "wait_for_results", {"plan_id": 1, "job_id": 2})
+    finally:
+        await worker.finish_thumbs()
+        await api.close()
+        await worker.stop()
+
+
+async def test_wait_for_results_for_a_queued_tool_job_says_it_is_not_finished_yet(mcp_env, tmp_path):
+    env = mcp_env
+    wf = add_image_tool(env, tmp_path)
+    api, server = make_server(env["client"].app)
+    try:
+        started = await call_ok(server, "run_image_tool", {"workflow_id": wf["id"], "input_image": "cp_ab12cd34_my photo.png"})
+        report = await call_ok(server, "wait_for_results", {"job_id": started["id"], "wait_seconds": 0})
+        assert report["job_id"] == started["id"] and report["status"] == "queued" and report["finished"] is False
+        assert report["counts"]["images"] == {"pending": 1} and report["images"] == []
+        assert report["next"].startswith("Not finished yet (queued)") and f"job_id={started['id']}" in report["next"]
+        assert report["jobs"][0]["id"] == started["id"]
+    finally:
+        await api.close()
+
+
+async def test_run_image_tool_returns_job_id_like_its_description_says(mcp_env, tmp_path):
+    env = mcp_env
+    wf = add_image_tool(env, tmp_path)
+    api, server = make_server(env["client"].app)
+    try:
+        started = await call_ok(server, "run_image_tool", {"workflow_id": wf["id"], "input_image": "cp_ab12cd34_photo.png"})
+        assert started.get("job_id") == started["id"]
+    finally:
+        await api.close()
+
+
 def test_foreign_host_header_is_refused_at_mcp(mcp_env):
     env = mcp_env
     client, port = env["client"], env["port"]
@@ -348,4 +459,4 @@ def test_foreign_host_header_is_refused_at_mcp(mcp_env):
     assert r.status_code == 421, (r.status_code, r.text[:120])
     r = client.post("/mcp", json=body, headers={**base, "Host": f"127.0.0.1:{port}"})
     assert r.status_code == 200, (r.status_code, r.text[:120])
-    assert len(r.json()["result"]["tools"]) == 36
+    assert len(r.json()["result"]["tools"]) == 37

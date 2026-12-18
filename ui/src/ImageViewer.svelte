@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte'
   import Menu from './Menu.svelte'
   import LoraCoverPicker from './LoraCoverPicker.svelte'
+  import ToolPicker from './ToolPicker.svelte'
   import { api } from './api.js'
   import { copyText } from './clipboard.js'
   import { live, go, toast, toastError, prefill, refreshWorkflows } from './store.svelte.js'
@@ -108,7 +109,7 @@
   let busy = $state(false)
   /** Ask, and put the focus on the answer, so deleting takes a second, separate press. */
   async function ask() {
-    pickingLora = false
+    pickingLora = pickingTool = false
     confirming = true
     askedAt = performance.now()
     await tick()
@@ -140,7 +141,7 @@
     id
     confirming = false
     zoomed = false
-    pickingLora = false
+    pickingLora = pickingTool = false
   })
 
   // ----- favourite, covers, folder -----
@@ -172,19 +173,28 @@
     }
   }
   let pickingLora = $state(false)
+  let pickingTool = $state(false) // the image tools to run on this picture
   let picker = $state()
   async function openPicker() {
+    pickingTool = false
     pickingLora = true
     await tick()
     picker?.querySelector('input, button')?.focus()
   }
-  function closePicker(refocus) {
-    if (!pickingLora) return
+  async function openTools() {
     pickingLora = false
+    pickingTool = true
+    await tick()
+    picker?.querySelector('button')?.focus()
+  }
+  function closePicker(refocus) {
+    if (!pickingLora && !pickingTool) return
+    pickingLora = pickingTool = false
     if (refocus) menu?.focus()
   }
   const more = $derived(
     [
+      { label: 'Run an image tool', icon: 'wand', moves: true, run: openTools },
       coverOf && { label: isCover ? 'Workflow cover' : 'Use as workflow cover', icon: isCover ? 'check' : 'image', disabled: isCover, run: makeCover },
       { label: 'Use as LoRA cover', icon: 'palette', moves: true, run: openPicker },
       { label: 'Open folder', icon: 'folder', run: openFolder },
@@ -194,7 +204,7 @@
 
   // ----- keys; Esc withdraws the innermost thing first (modal.js sends it here) -----
   function escape() {
-    if (pickingLora) closePicker(true)
+    if (pickingLora || pickingTool) closePicker(true)
     else if (confirming) withdraw()
     else if (zoomed) zoomed = false
     else close()
@@ -238,7 +248,7 @@
     <div class="vframe" transition:pop={{ y: 10, scale: 0.98, duration: 320 }}>
       <div class="stage" onwheel={onwheel}>
         <!-- a shortcut for the pointer: the Fit and 100% buttons under the picture do the same from the keyboard -->
-        <div class="canvas" class:zoomed bind:this={canvas} role="presentation" onclick={press} onpointerdown={grab} onpointermove={pull} onpointerup={drop} onpointercancel={drop}>
+        <div class="canvas" class:zoomed class:alpha={cur.tool} bind:this={canvas} role="presentation" onclick={press} onpointerdown={grab} onpointermove={pull} onpointerup={drop} onpointercancel={drop}>
           {#key cur.id}
             <img class="big fade-in" src={api.imageUrl(cur.id)} alt={r.prompt ?? 'Generated image'} draggable="false" style:width={zoomed ? `${actualWidth}px` : null} onload={(e) => onload(cur, e)} />
           {/key}
@@ -258,7 +268,7 @@
           <div class="grow">
             <h2 title={r.workflow_title}>{made.name}</h2>
             {#if made.variant}<p class="variant">{made.variant}</p>{/if}
-            <p class="muted">{when(cur.finished_at)} · Job {cur.job_id}, image {cur.idx}</p>
+            <p class="muted">{cur.label ? `${cur.label} · ` : ''}{when(cur.finished_at)} · Job {cur.job_id}, image {cur.idx}</p>
           </div>
           <button class="icon-btn star" class:on={favourite} aria-pressed={favourite} aria-label="Favourite" onclick={toggleFavourite}
             title={favourite ? 'A favourite. Click to take the mark off.' : 'Mark as a favourite: it leads its folder’s cover, and the planner learns what you like from its prompt.'}>
@@ -268,7 +278,7 @@
         </div>
         <div class="rbody">
           {#if asked}<section><h4>You asked</h4><p class="prompt">{asked}</p></section>{/if}
-          <section><h4>Prompt</h4><p class="prompt">{r.prompt}</p></section>
+          {#if r.prompt}<section><h4>Prompt</h4><p class="prompt">{r.prompt}</p></section>{/if}
           {#if r.prompt_template && r.prompt_template !== r.prompt}<section><h4>Template</h4><p class="prompt dim">{r.prompt_template}</p></section>{/if}
           {#if r.negative}<section><h4>Negative</h4><p class="prompt dim">{r.negative}</p></section>{/if}
           {#if r.loras?.length}
@@ -285,13 +295,17 @@
             <button class="btn sm" onclick={withdraw} disabled={busy}>Cancel</button>
             <button class="btn sm danger armed" bind:this={yesBtn} onclick={removeCurrent} disabled={busy}><Icon name="trash" />Delete</button>
           {:else}
-            <button class="btn primary use" onclick={useAsJob} title="Make a new job on Plan with this image’s workflow and settings"><Icon name="plus" />Use as new job</button>
+            {#if !cur.tool}<button class="btn primary use" onclick={useAsJob} title="Make a new job on Plan with this image’s workflow and settings"><Icon name="plus" />Use as new job</button>{/if}
             <button class="btn" onclick={copyRecipe} title="Copy everything used to make this image (prompt, seed, size, LoRAs and the rest) as text"><Icon name="copy" />Copy recipe</button>
             <Menu bind:this={menu} label="More actions" items={more} up buttonClass="btn square" />
           {/if}
           {#if pickingLora}
             <div class="pop lora-pop" bind:this={picker} role="dialog" aria-label="Use as LoRA cover" use:dismissable={(e) => closePicker(e.type === 'keydown')} transition:pop={{ y: 4 }}>
               <LoraCoverPicker imageId={cur.id} used={(r.loras ?? []).map((l) => l.name)} ondone={() => closePicker(true)} />
+            </div>
+          {:else if pickingTool}
+            <div class="pop lora-pop" bind:this={picker} role="dialog" aria-label="Run an image tool" use:dismissable={(e) => closePicker(e.type === 'keydown')} transition:pop={{ y: 4 }}>
+              <ToolPicker imageId={cur.id} ondone={() => closePicker(true)} />
             </div>
           {/if}
         </div>
@@ -308,6 +322,7 @@
   .canvas { position: absolute; inset: 0; overflow: hidden; }
   /* fitted: the picture keeps clear of the counter and the zoom switch under it */
   .big { position: absolute; left: 20px; top: 20px; width: calc(100% - 40px); height: calc(100% - 80px); object-fit: contain; border-radius: var(--r-md); cursor: zoom-in; }
+  .canvas.alpha .big { background: var(--checker); } /* a tool's pictures often have transparent parts */
   .canvas.zoomed { display: grid; overflow: auto; cursor: grab; touch-action: pan-x pan-y; }
   .canvas.zoomed:active { cursor: grabbing; }
   .canvas.zoomed .big { position: static; height: auto; max-width: none; margin: auto; border-radius: 0; cursor: inherit; }

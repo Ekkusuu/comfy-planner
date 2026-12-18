@@ -23,6 +23,7 @@ from app.card_routes import register_card_routes
 from app.delete_routes import register_delete_routes
 from app.mcp_server import mount_mcp, serve_mcp
 from app.plan_routes import register_plan_routes
+from app.tool_routes import register_tool_routes
 from app.wildcard_routes import register_wildcard_routes
 from app.setup.routes import make_setup_manager, register_setup_routes
 from app import settings
@@ -190,6 +191,7 @@ def create_app(config: Config | None = None, comfy=None, start_worker: bool = Tr
     register_card_routes(app)
     register_plan_routes(app)
     register_batch_routes(app)
+    register_tool_routes(app)
     register_delete_routes(app)       # before the wildcard routes: their {name:path} would swallow .../delete-plan
     register_wildcard_routes(app)
     register_setup_routes(app)

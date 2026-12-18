@@ -279,7 +279,7 @@ def convert(workflow: dict, object_info: dict) -> Converted:
     if "nodes" not in workflow:
         raise ConvertError("This file is neither a ComfyUI UI-format nor API-format workflow.")
 
-    defs = {sg["id"]: sg for sg in workflow.get("definitions", {}).get("subgraphs", [])}
+    defs = {sg["id"]: sg for sg in (workflow.get("definitions") or {}).get("subgraphs", [])}
     top = Scope(workflow["nodes"], workflow.get("links", []), defs)
     flat: dict[str, Flat] = {}
     _collect(top, flat)

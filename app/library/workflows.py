@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.comfy.client import ComfyClient
 from app.comfy.convert import ConvertError, check_runnable, convert, extract_notes
-from app.comfy.slots import detect_slots
+from app.comfy.slots import IMAGE_TOOL, detect_slots
 from app.config import Config
 from app.db import Database, dumps, now
 from app.fields import remove_tags
@@ -148,7 +148,8 @@ class WorkflowLibrary:
         """Replace the slot map (after the user edited it) and mark it confirmed."""
         graph = self.get_graph(wf_id)
         _check_slot_refs(slots, graph)
-        slots = {**slots, "kind": "edit" if slots.get("input_images") else "t2i"}
+        tool = slots.get("kind") == IMAGE_TOOL and len(slots.get("input_images") or []) == 1     # the user may mark one picture in, no prompt, as a tool
+        slots = {**slots, "kind": IMAGE_TOOL if tool else "edit" if slots.get("input_images") else "t2i"}
         self.db.execute("UPDATE workflows SET slots = ?, slots_confirmed = 1, kind = ?, updated_at = ? WHERE id = ?",
                         (dumps(slots), slots["kind"], now(), wf_id))
         return self.get(wf_id)

@@ -111,8 +111,9 @@ def merge_workflow(base: WorkflowCard, fill: dict | None, wf: dict) -> WorkflowC
     """Put the LLM's answer on top of the pre-filled card; keep what code knows for certain."""
     card = base.model_copy(deep=True)
     d = wf["slots"].get("defaults") or {}
+    tool = wf["kind"] == "tool"        # an image tool has no prompt: its card is the purpose and what it is best for
     if fill is None:   # the LLM gave nothing usable: keep the pre-filled card and say what is empty
-        card.needs_attention = list(WORKFLOW_LLM_FIELDS)
+        card.needs_attention = ["purpose", "best_for"] if tool else list(WORKFLOW_LLM_FIELDS)
         if d.get("positive"):
             card.examples = [d["positive"]]
         return card
@@ -120,6 +121,8 @@ def merge_workflow(base: WorkflowCard, fill: dict | None, wf: dict) -> WorkflowC
     card.family, card.purpose, card.best_for = fill["family"], fill["purpose"], fill["best_for"]
     card.prompt_style, card.warnings, card.examples = type(card.prompt_style).model_validate(fill["prompt_style"]), fill["warnings"], fill["examples"]
     card.use_full_notes = fill["use_full_notes"]
+    if tool:
+        card.prompt_style, card.warnings, card.examples, card.use_full_notes = type(card.prompt_style)(), [], [], False
 
     def keep_current(rng: Range, current) -> Range:
         """The range the LLM gave, widened to include the value the workflow uses now."""

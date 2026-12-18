@@ -142,3 +142,8 @@ def test_converted_graph_equals_comfyui_export(graphs, name):
 def test_slots_same_on_export_and_converted(graphs, oi, name):
     exported = convert(load_export(name), oi).graph      # API format passes straight through
     assert detect_slots(exported) == detect_slots(graphs[name])
+
+
+def test_a_workflow_with_empty_definitions_converts(oi):
+    workflow = load_workflow(TAGWF)
+    assert convert({**workflow, "definitions": None}, oi).graph == convert(workflow, oi).graph

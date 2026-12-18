@@ -14,6 +14,7 @@ LORA_CLASSES = {"LoraLoader", "LoraLoaderModelOnly"}
 OUTPUT_CLASSES = {"SaveImage", "SaveImageAdvanced"}
 # text encode node class -> (positive input, negative input or None)
 TEXT_NODES = {"CLIPTextEncode": ("text", None), "TextEncodeQwenImage21": ("prompt", "negative_prompt")}
+IMAGE_TOOL = "tool"    # workflow kind: one input picture and no prompt; it only needs to be run on a picture (every output is kept)
 SETTING_NAMES = ("seed", "steps", "cfg", "sampler", "scheduler", "denoise")
 
 
@@ -175,10 +176,14 @@ def detect_slots(graph: dict) -> dict:
     """Auto-detect all slots. `problems` lists anything the user must fix by hand."""
     problems: list[str] = []
     main, hires_ids = find_samplers(graph)
+    ordered = sorted(graph, key=id_key)
+    loads = [n for n in ordered if graph[n]["class_type"] == "LoadImage"]
+    is_tool = len(loads) == 1 and main is None      # one picture in, no sampler and so no prompt: an image tool (see IMAGE_TOOL)
     slots: dict = {"version": 1, "positive": None, "negative": None, "width": None, "height": None, "hires": None,
                    "model": None, **{k: None for k in SETTING_NAMES}}
     if main is None:
-        problems.append("no KSampler found")
+        if not is_tool:
+            problems.append("no KSampler found")
     else:
         slots.update(sampler_slots(graph, main))
         slots["positive"], slots["negative"] = find_prompts(graph, main)
@@ -197,14 +202,12 @@ def detect_slots(graph: dict) -> dict:
 
     slots["lora_loaders"] = sorted((n for n, d in graph.items() if d["class_type"] in LORA_CLASSES), key=id_key)
     slots["switches"] = find_switches(graph)
-    ordered = sorted(graph, key=id_key)
     slots["outputs"] = [ref(n, "images") for n in ordered if graph[n]["class_type"] in OUTPUT_CLASSES]
     if not slots["outputs"]:
         problems.append("no SaveImage node found")
-    loads = [n for n in ordered if graph[n]["class_type"] == "LoadImage"]
     slots["input_images"] = [{**ref(n, "image"), "label": title_of(graph[n]) if graph[n].get("_meta") else f"input image {i + 1}"}
                              for i, n in enumerate(loads)]
-    slots["kind"] = "edit" if loads else "t2i"
+    slots["kind"] = IMAGE_TOOL if is_tool else "edit" if loads else "t2i"
     slots["problems"] = problems
     slots["defaults"] = _defaults(graph, slots)
     return slots

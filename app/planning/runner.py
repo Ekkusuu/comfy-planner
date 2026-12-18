@@ -235,6 +235,8 @@ class PlanRunner:
             raise JobError("That workflow doesn't exist. Choose another one.", "workflow") from None
         if not wf["runnable"]:
             raise JobError(f"'{wf['title']}' can't run yet: {why_not(wf)}. Choose another workflow, or fix it in the Library.", "workflow")
+        if wf["kind"] == "tool":
+            raise JobError(f"'{wf['title']}' is an image tool: it takes no request. Run it on a picture from the Gallery.", "workflow")
         card = self.ctx.workflow_card(wf["id"])
         if card is None:
             raise JobError(f"'{wf['title']}' has no approved card. Approve it in the Library, or allow draft cards in Settings.", "workflow")

@@ -409,7 +409,7 @@
   {#if groupKey && folder}
     <section class="gfolder" aria-label="Folder">
       <div class="gfolder-text">
-        <h2 class="gfolder-label">{groupKey.startsWith('b') ? 'Batch' : 'Job'} · {folder.count} {folder.count === 1 ? 'image' : 'images'}</h2>
+        <h2 class="gfolder-label">{groupKey.startsWith('b') ? 'Batch' : folder.tool ? 'Image tool' : 'Job'} · {folder.count} {folder.count === 1 ? 'image' : 'images'}</h2>
         <p class="gfolder-request"><q>{folder.request}</q></p>
       </div>
       <div class="gfolder-acts">
@@ -420,6 +420,7 @@
           <button class="btn sm" use:takeFocus onclick={cancelFolder} disabled={busy}>Cancel</button>
           <button class="btn sm danger armed" onclick={removeFolder} disabled={busy}><Icon name="trash" />Delete</button>
         {:else if folder.count}
+          <a class="btn sm" href={api.zipUrl(groupKey)} download title="All the pictures of this folder in one ZIP file, in order"><Icon name="import" />Download ZIP</a>
           <button class="btn sm danger" bind:this={folderBtn} onclick={() => (folderConfirm = true)} disabled={busy}><Icon name="trash" />Delete folder</button>
         {/if}
       </div>
@@ -472,7 +473,7 @@
               {#if im.type === 'group'}
                 {@const far = im.cover_ratio ?? ratios[`c${im.key}`] ?? 0.8}
                 {@const onFolder = pickedFolders.includes(im.key)}
-                <button class="tile folder" class:picked={onFolder} style="--ar:{far};--w:{Math.round(far * 220)}" out:collapse
+                <button class="tile folder" class:alpha={im.tool} class:picked={onFolder} style="--ar:{far};--w:{Math.round(far * 220)}" out:collapse
                   onclick={() => (selecting ? toggleFolder(im) : go('gallery', { group: im.key }))}
                   aria-pressed={selecting ? onFolder : undefined}
                   aria-label="{selecting ? 'Select' : 'Open'} folder, {im.count} images: {im.title}">
@@ -485,11 +486,12 @@
               {:else}
                 {@const ar = ratio(im)}
                 {@const on = picked.includes(im.id)}
-                <button class="tile" class:picked={on} style="--ar:{ar};--w:{Math.round(ar * 220)}" out:collapse
+                <button class="tile" class:alpha={im.tool} class:picked={on} style="--ar:{ar};--w:{Math.round(ar * 220)}" out:collapse
                   onclick={() => (selecting ? toggleTile(im) : (sel = im.id))}
                   aria-pressed={selecting ? on : undefined}
-                  aria-label="{selecting ? 'Select' : 'Open'} {im.rating === 1 ? 'favourite ' : ''}image {im.id}: {im.recipe.prompt?.slice(0, 80) ?? ''}">
+                  aria-label="{selecting ? 'Select' : 'Open'} {im.rating === 1 ? 'favourite ' : ''}image {im.id}: {im.label ?? im.recipe.prompt?.slice(0, 80) ?? ''}">
                   <img src={api.thumbUrl(im.id)} alt="" loading="lazy" decoding="async" onload={(e) => onThumb(im, e)} />
+                  {#if im.label && groupKey}<span class="layer" title={im.label}>{im.label}</span>{/if}
                   {#if im.rating === 1}<CoverBadge at="tr" tone="ok" round><Icon name="starred" /></CoverBadge>{/if}
                   {#if selecting}<SelectMark at="tl" {on} />{/if}
                 </button>
@@ -527,6 +529,8 @@
   .tile { position: relative; display: block; flex: calc(var(--ar) * 100) 1 calc(var(--w) * 1px); aspect-ratio: var(--ar); min-width: 0; max-width: 100%; border-radius: var(--r-xl); overflow: hidden; background: var(--surface); outline-offset: 2px; content-visibility: auto; }
   .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease), opacity 0.4s var(--ease), border-radius 0.3s var(--ease); }
   .tile:hover img { transform: scale(1.03); }
+  .tile.alpha { background: var(--checker); } /* an image tool's pictures: the clear parts show */
+  .layer { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 1; padding: 2px 8px; border-radius: var(--r-sm); background: var(--overlay); color: var(--text-soft); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .tile.picked img, .tile.picked:hover img { transform: scale(0.94); border-radius: var(--r-md); }
   .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; transition: box-shadow 0.25s var(--ease); }
   .tile:hover::after, .tile:focus-visible::after { box-shadow: inset 0 0 0 1px var(--mint-line); }

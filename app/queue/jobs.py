@@ -70,6 +70,8 @@ class JobStore:
             wf = self.library.get(workflow_id)
         except KeyError:
             raise JobError(f"Unknown workflow '{workflow_id}'.") from None
+        if wf["kind"] == "tool":
+            raise JobError(f"'{wf['title']}' is an image tool: it has no prompts. Run it on a picture instead.", "workflow")
         if not wf["runnable"]:
             raise JobError(f"Workflow '{wf['title']}' is not runnable: {why_not(wf)}")
         fields = self.prepare_fields(wf, count, raw_fields, object_info)
@@ -229,7 +231,7 @@ class JobStore:
                 "gone": [] if after is None else self._changes.deleted(after)}
 
     def get_image(self, image_id: int) -> dict:
-        image = self.db.row("SELECT i.*, j.workflow_id FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.id = ?", (image_id,))
+        image = self.db.row("SELECT i.*, j.workflow_id, json_extract(j.meta, '$.image_tool') AS tool FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.id = ?", (image_id,))
         if image is None:
             raise KeyError(image_id)
         return image
@@ -239,7 +241,7 @@ class JobStore:
         where, params = "i.status = 'done'", []
         if job_id is not None:
             where, params = where + " AND i.job_id = ?", [job_id]
-        return self.db.rows(f"""SELECT i.*, j.workflow_id FROM images i JOIN jobs j ON j.id = i.job_id
+        return self.db.rows(f"""SELECT i.*, j.workflow_id, json_extract(j.meta, '$.image_tool') AS tool FROM images i JOIN jobs j ON j.id = i.job_id
                                 WHERE {where} ORDER BY i.finished_at DESC, i.id DESC LIMIT ? OFFSET ?""",
                             (*params, limit, offset))
 
@@ -362,6 +364,8 @@ class JobStore:
         if mode not in ("failed", "all"):
             raise JobError("mode must be 'failed' or 'all'.")
         statuses = "('failed','cancelled')" if mode == "failed" else "('failed','cancelled','done','pending')"
+        if mode == "all" and (job["meta"] or {}).get("image_tool"):
+            self._forget_images(self.db.rows("SELECT id FROM images WHERE job_id = ? AND idx > 1", (job_id,)))      # a tool's run makes them all again
         reset = self.db.execute(
             f"UPDATE images SET status = 'pending', error = NULL, started_at = NULL, finished_at = NULL WHERE job_id = ? AND status IN {statuses}",
             (job_id,)).rowcount
@@ -388,7 +392,9 @@ class JobStore:
         description = patch.pop("description", job["description"])
         meta = dict(job["meta"])
         if workflow_id != job["workflow_id"] and workflow_id is not None:
-            self.library.get(workflow_id)       # KeyError (404) for an unknown one
+            chosen = self.library.get(workflow_id)      # KeyError (404) for an unknown one
+            if chosen["kind"] == "tool":
+                raise JobError(f"'{chosen['title']}' is an image tool: it has no prompts. Run it on a picture instead.", "workflow")
             meta["workflow"] = {"source": "locked", "reason": "You chose this workflow"}
         wf = self.library.get(workflow_id) if workflow_id else None
         if isinstance(patch.get("prompts"), dict):

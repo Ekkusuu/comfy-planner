@@ -2,14 +2,15 @@
 
 A batch is one request that gave 2 or more images: its jobs carry the plan's id in `jobs.batch_id`. The Gallery shows a batch as
 one folder, and also a hand-made job with more than one image. The folder's key is "b<plan id>" for a batch and "j<job id>"
-for a single job; images of any other job are shown on their own."""
+for a single job; images of any other job are shown on their own. An image tool's run is a single job that kept several pictures
+(app/queue/tools.py): it is a folder too, as soon as it has more than one."""
 from collections import Counter
 
 from app.config import Config
 from app.db import Database
 from app.queue.jobs import JobError, JobStore
 
-IMAGE_ROWS = "SELECT i.*, j.workflow_id FROM images i JOIN jobs j ON j.id = i.job_id"
+IMAGE_ROWS = "SELECT i.*, j.workflow_id, json_extract(j.meta, '$.image_tool') AS tool FROM images i JOIN jobs j ON j.id = i.job_id"
 
 
 def parse_key(key: str) -> tuple[str, int]:
@@ -37,7 +38,8 @@ class Groups:
         cover_image_id, cover_ratio, newest}); the cover is the first favourite of the folder, else its first image.
         With a filter (words in `q`, `workflows`, `favourites`) there are no folders: every image that passes all of them is an
         entry of its own."""
-        rows = self.db.rows("""SELECT i.id, i.job_id, i.idx, i.rating, i.finished_at, j.batch_id, j.count AS job_count, j.workflow_id
+        rows = self.db.rows("""SELECT i.id, i.job_id, i.idx, i.rating, i.finished_at, j.batch_id, j.count AS job_count, j.workflow_id,
+                                      json_extract(j.meta, '$.image_tool') AS tool
                                FROM images i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'done'""")
         about = {"images": len(rows), "workflows": dict(Counter(r["workflow_id"] for r in rows if r["workflow_id"]))}
         order = lambda r: (r["finished_at"] or "", r["id"])
@@ -49,8 +51,10 @@ class Groups:
             return {"entries": [{"type": "image", **full[i]} for i in page], "total": len(found), "singles": len(found), **about}
         folders: dict[str, list[dict]] = {}
         singles = []
+        made = Counter(r["job_id"] for r in rows)
         for r in rows:
-            key = f"b{r['batch_id']}" if r["batch_id"] is not None else f"j{r['job_id']}" if r["job_count"] > 1 else None
+            key = (f"b{r['batch_id']}" if r["batch_id"] is not None
+                   else f"j{r['job_id']}" if r["job_count"] > 1 or made[r["job_id"]] > 1 else None)
             (folders.setdefault(key, []) if key else singles).append(r)
         entries = [(max(map(order, members)), "group", key, members) for key, members in folders.items()]
         entries += [(order(r), "image", r["id"], r) for r in singles]
@@ -72,7 +76,7 @@ class Groups:
             recipe = shapes[covers[key]["id"]]
             ratio = recipe["width"] / recipe["height"] if recipe.get("width") and recipe.get("height") else None
             out.append({"type": "group", "key": key, "count": len(data), "cover_image_id": covers[key]["id"], "cover_ratio": ratio,
-                        "newest": newest[0], **titles[key]})
+                        "newest": newest[0], "tool": bool(covers[key]["tool"]), **titles[key]})
         return {"entries": out, "total": len(entries), "singles": len(singles), **about}
 
     def _saying(self, rows: list[dict], q: str) -> list[dict]:
@@ -92,7 +96,7 @@ class Groups:
         kind, number = parse_key(key)
         titles = self._titles([key])
         images = self._finished(kind, number)
-        return {"key": key, "count": len(images), "images": images, **titles[key]}
+        return {"key": key, "count": len(images), "images": images, "tool": any(i["tool"] for i in images), **titles[key]}
 
     def _finished(self, kind: str, number: int) -> list[dict]:
         where = "j.batch_id = ?" if kind == "b" else "i.job_id = ?"
