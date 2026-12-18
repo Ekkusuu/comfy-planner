@@ -37,7 +37,7 @@
 | `app/library/` | Workflows, cards, LoRAs, Civitai and deleting. |
 | `app/llm/` | Local server, hosted providers, schemas, secrets. |
 | `app/comfy/` | ComfyUI client, workflow conversion, slot detection, graph filling. |
-| `app/queue/` | Jobs and the queue worker. |
+| `app/queue/` | Jobs, the queue worker, Gallery folders, image tools (`tools.py`) and ZIP downloads (`archive.py`). |
 | `app/wildcards/` | Importing and expanding wildcard lists. |
 | `app/setup/` | First-run setup and downloads. |
 | `app/gpu.py` | The lease that decides who has the graphics card. |
