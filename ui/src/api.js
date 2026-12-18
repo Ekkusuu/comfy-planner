@@ -89,6 +89,9 @@ export const api = {
     for (const id of workflows) query.append('workflow', id)
     return req('GET', `/api/gallery?${query}`)
   },
+  imageTools: () => req('GET', '/api/image-tools'),
+  runImageTool: (workflowId, imageId) => req('POST', '/api/image-tools/run', { workflow_id: workflowId, image_id: imageId }), // queues one job; no request text
+  zipUrl: (key) => `/api/gallery/groups/${key}/zip`,
   galleryGroup: (key) => req('GET', `/api/gallery/groups/${key}`),
   deleteGalleryGroup: (key) => req('DELETE', `/api/gallery/groups/${key}`),
   setOrder: (ids) => req('PUT', '/api/queue/order', { job_ids: ids }),

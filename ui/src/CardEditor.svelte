@@ -28,6 +28,7 @@
   const dirty = $derived(!!draft && !!data?.card && !same(draft, data.card))
   const hasCard = $derived(!!data?.card)
   const hasHires = $derived(!!draft?.settings?.hires)
+  const tool = $derived(data?.workflow?.kind === 'tool') // an image tool: one picture in, no prompt, so no prompt guidance on its card
   const sizeLine = { format: (z) => `${z.w}x${z.h}${z.label ? ' ' + z.label : ''}`, parse: (l) => { const m = l.match(/^(\d+)\s*[x×]\s*(\d+)\s*(.*)$/i); return m ? { w: +m[1], h: +m[2], label: m[3].trim() } : null } }
 
   let stashAs = '' // the card the draft belongs to, for cardDrafts
@@ -197,20 +198,23 @@
     {/if}
 
     <div class="cf">
-      <p class="cf-note">The planner reads this card to decide when to use the workflow and how to prompt it.</p>
+      <p class="cf-note">{tool ? 'An image tool: it takes one picture and no request. Run it from a picture in the Gallery. This card says what it does.' : 'The planner reads this card to decide when to use the workflow and how to prompt it.'}</p>
       <section class="cf-sec">
         <div class="cf-grid">
           <span class="lb"><label for="c-purpose">Purpose</label></span>
           <textarea id="c-purpose" class="textarea" rows="2" bind:value={draft.purpose} use:grow></textarea>
           <span class="lb"><label for="c-best">Best for</label></span>
           <input id="c-best" class="field" bind:value={draft.best_for} />
-          <span class="lb"><label for="c-family">Family</label><InfoTip text="The kind of base model the workflow uses. A LoRA only works with workflows of the same family." /></span>
-          <select id="c-family" class="select field-short" bind:value={draft.family}>
-            {#each live.config.card_families as f}<option value={f}>{f}</option>{/each}
-          </select>
+          {#if !tool}
+            <span class="lb"><label for="c-family">Family</label><InfoTip text="The kind of base model the workflow uses. A LoRA only works with workflows of the same family." /></span>
+            <select id="c-family" class="select field-short" bind:value={draft.family}>
+              {#each live.config.card_families as f}<option value={f}>{f}</option>{/each}
+            </select>
+          {/if}
         </div>
       </section>
 
+      {#if !tool}
       <section class="cf-sec">
         <h4 class="hx">Prompt style</h4>
         <div class="cf-grid">
@@ -273,6 +277,7 @@
           <button class="switch" role="switch" aria-checked={draft.use_full_notes} aria-label="Use full notes" onclick={() => (draft.use_full_notes = !draft.use_full_notes)}></button>
         </div>
       </section>
+      {/if}
 
       <section class="cf-sec">
         <h4 class="hx">Read from the workflow</h4>

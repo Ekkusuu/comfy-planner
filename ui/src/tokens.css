@@ -38,6 +38,7 @@
   --ring: rgba(255, 255, 255, 0.55);
   --veil: linear-gradient(180deg, rgba(10, 10, 11, 0.35) 0%, rgba(10, 10, 11, 0.88) 55%, rgba(10, 10, 11, 0.94) 100%);
   --veil-foot: linear-gradient(to top, rgba(10, 10, 11, 0.86) 0%, rgba(10, 10, 11, 0.3) 42%, rgba(10, 10, 11, 0) 68%);
+  --checker: repeating-conic-gradient(#202024 0% 25%, #17171a 0% 50%) 50% / 16px 16px; /* behind transparent pictures, so the clear parts show */
   --ph-glow: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.06), transparent 70%);
 
   /* behind a side sheet or a dialog, and behind the image viewer */

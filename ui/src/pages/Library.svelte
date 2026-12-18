@@ -40,6 +40,7 @@
     untrack(restorePlace)
   })
 
+  const kindName = { edit: 'Image edit', tool: 'Image tool' }
   const ready = $derived(live.workflows.filter((w) => w.runnable).length)
   const down = $derived(live.health !== null && !comfyUp())
   const wf = $derived(live.workflows.find((w) => w.id === (open ?? shown)))
@@ -248,7 +249,7 @@
                   {#if nm.variant}<span class="wf-variant">{nm.variant}</span>{/if}
                 </span>
                 <span class="sub">
-                  <span class="kind">{w.kind === 'edit' ? 'Image edit' : 'Text to image'}</span>
+                  <span class="kind">{kindName[w.kind] ?? 'Text to image'}</span>
                   <span class="spacer"></span>
                   {#if w.runnable}
                     <span class="state"><span class="dot"></span>Ready</span>

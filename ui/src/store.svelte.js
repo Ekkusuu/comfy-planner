@@ -419,7 +419,13 @@ export const cardUsable = (status) => status === 'approved' || (live.config.allo
 export const planWorkflows = () =>
   live.workflows.flatMap((w) => {
     const c = live.workflowCards.find((c) => c.key === w.id)
-    return w.runnable && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
+    return w.runnable && w.kind !== 'tool' && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
+  })
+/** Image tools you can run on a picture (runnable, with a usable card): workflows that take one picture and no request. */
+export const imageTools = () =>
+  live.workflows.flatMap((w) => {
+    const c = live.workflowCards.find((c) => c.key === w.id)
+    return w.runnable && w.kind === 'tool' && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
   })
 
 // ---------- prompts that are still to be written ----------

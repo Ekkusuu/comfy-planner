@@ -8,7 +8,7 @@
   // primary: its button is the page's mint one. compact: there are job cards under it. onadd: a job by hand is possible too.
   let { primary = true, compact = false, onadd } = $props()
 
-  const runnable = $derived(live.workflows.filter((w) => w.runnable))
+  const runnable = $derived(live.workflows.filter((w) => w.runnable && w.kind !== 'tool'))
   const statusOf = (id) => live.workflowCards.find((c) => c.key === id)?.status
 
   // query: what the Library opens on arrival

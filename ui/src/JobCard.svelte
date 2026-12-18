@@ -146,7 +146,7 @@
   // ----- workflow -----
   // the workflow is always the user's choice: a job made by Plan says so, and changing it here is another choice of yours
   const wfField = $derived(meta.workflow?.source === 'locked' ? { source: 'locked', reason: meta.workflow.reason ?? '' } : null)
-  const choices = $derived(live.workflows.filter((x) => x.runnable || x.id === job.workflow_id))
+  const choices = $derived(live.workflows.filter((x) => (x.runnable && x.kind !== 'tool') || x.id === job.workflow_id))
   async function chooseWorkflow(id) {
     if (!id || id === job.workflow_id) return
     try {
