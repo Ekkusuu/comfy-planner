@@ -415,11 +415,13 @@ export const blockingIssues = (job) => (job.issues ?? []).filter((i) => i.severi
 // ---------- what the planner may use ----------
 /** A card of this status is one the planner reads: approved, or a draft when drafts are allowed. */
 export const cardUsable = (status) => status === 'approved' || (live.config.allow_draft_cards && status === 'draft')
+/** The workflows that take a written request. An image tool takes none, so the Plan page neither lists nor counts it. */
+export const requestWorkflows = () => live.workflows.filter((w) => w.kind !== 'tool')
 /** Workflows the planner can work on (runnable, with a usable card), each with what its card says it is for. */
 export const planWorkflows = () =>
-  live.workflows.flatMap((w) => {
+  requestWorkflows().flatMap((w) => {
     const c = live.workflowCards.find((c) => c.key === w.id)
-    return w.runnable && w.kind !== 'tool' && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
+    return w.runnable && c && cardUsable(c.status) ? [{ ...w, best_for: c.best_for, purpose: c.purpose }] : []
   })
 /** Image tools you can run on a picture (runnable, with a usable card): workflows that take one picture and no request. */
 export const imageTools = () =>

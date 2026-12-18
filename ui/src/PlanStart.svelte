@@ -1,24 +1,24 @@
 <script>
   // Shown on Plan in place of the request box while there is no workflow to plan with: the one next step, by what is missing.
   import Icon from './Icon.svelte'
-  import { live, go } from './store.svelte.js'
+  import { live, requestWorkflows, go } from './store.svelte.js'
   import { isBuilding } from './cards.js'
   import { displayName } from './names.js'
 
   // primary: its button is the page's mint one. compact: there are job cards under it. onadd: a job by hand is possible too.
   let { primary = true, compact = false, onadd } = $props()
 
-  const runnable = $derived(live.workflows.filter((w) => w.runnable && w.kind !== 'tool'))
+  const runnable = $derived(requestWorkflows().filter((w) => w.runnable))
   const statusOf = (id) => live.workflowCards.find((c) => c.key === id)?.status
 
   // query: what the Library opens on arrival
   const step = $derived.by(() => {
-    if (!live.workflows.length) {
+    if (!requestWorkflows().length) {
       return { icon: 'import', title: 'Import your first workflow', action: 'Import a workflow', query: { import: 1 },
         text: 'Planning works on a workflow you saved in ComfyUI. Import one in the Library, then approve its card.' }
     }
     if (!runnable.length) {
-      return { icon: 'alert', title: 'No workflow can run yet', action: 'See what is missing', query: { workflow: live.workflows[0].id },
+      return { icon: 'alert', title: 'No workflow can run yet', action: 'See what is missing', query: { workflow: requestWorkflows()[0].id },
         text: 'ComfyUI lacks files or nodes your workflows need. The Library names them.' }
     }
     const draft = runnable.find((w) => statusOf(w.id) === 'draft')
