@@ -154,6 +154,8 @@ def test_the_app_keeps_running_without_rules(app, tmp_path):
                        (f"/api/jobs/{ok['id']}/queue", None)):
         answer = app.client.post(path, json=body) if body is not None else app.client.post(path)
         assert answer.status_code == 200, (path, answer.status_code)
+        if path.endswith(("/plan", "/replan", "/tweak")):
+            assert app.wait(answer.json()["id"])["status"] == "done"      # planning runs in the background; the next step needs it finished
     assert app.job(ok["id"])["status"] == "queued"          # replanned, tweaked and queued with no rules active
 
 
