@@ -12,7 +12,7 @@
   import SpellCheck from './SpellCheck.svelte'
   import WorkflowPicker from './WorkflowPicker.svelte'
   import { api } from './api.js'
-  import { live, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
+  import { live, requestWorkflows, previews, toastError, toastLoadError, getWorkflow, refreshLoras, cardUsable, planWorkflows } from './store.svelte.js'
   import { autogrow } from './motion.js'
   import { mentioned, scan, stem, typing, withoutMention } from './mentions.js'
   import { displayName } from './names.js'
@@ -46,7 +46,7 @@
   let broken = $state(false) // the chosen workflow's cover failed to load
 
   const usable = $derived(planWorkflows())
-  const skipped = $derived(live.workflows.length - usable.length)
+  const skipped = $derived(requestWorkflows().length - usable.length)
   const current = $derived(usable.find((w) => w.id === chosen) ?? null)
   const currentName = $derived(current ? displayName(current.title) : null)
   const edits = $derived(current?.kind === 'edit')

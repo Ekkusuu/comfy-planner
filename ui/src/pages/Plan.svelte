@@ -17,12 +17,12 @@
   import LlmSwitcher from '../LlmSwitcher.svelte'
   import LlmNotice from '../LlmNotice.svelte'
   import { api } from '../api.js'
-  import { live, go, toast, toastError, toastLoadError, upsertJob, removeWithUndo, removeNow, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
+  import { live, requestWorkflows, go, toast, toastError, toastLoadError, upsertJob, removeWithUndo, removeNow, leaving, getWorkflow, refreshJobs, refreshPlans, prefill, activePlans, isActivePlan, blockingIssues, unwrittenAt, qualityPrefix, planWorkflows, groupJobs, queueEntries, entryState } from '../store.svelte.js'
   import { leave, intoView, arriveAgain } from '../motion.js'
   import { displayName } from '../names.js'
 
   const drafts = $derived(live.jobs.filter((j) => (j.status === 'ready' || j.status === 'draft' || j.status === 'planning') && !leaving.includes(j.id)))
-  const runnable = $derived(live.workflows.filter((w) => w.runnable && w.kind !== 'tool')) // an image tool takes no request
+  const runnable = $derived(requestWorkflows().filter((w) => w.runnable))
   const cards = $derived(groupJobs(drafts)) // a request that gave several jobs is one batch card
   const sideJobs = $derived(queueEntries().filter((e) => ['running', 'queued'].includes(entryState(e))).slice(0, 6))
   const plannable = $derived(planWorkflows().length > 0) // without one, the page shows the next step instead of the request box
@@ -42,7 +42,7 @@
   let count = $state(1)
   let images = $state([])
   let busy = $state(false)
-  const notReady = $derived(live.workflows.length - runnable.length)
+  const notReady = $derived(requestWorkflows().length - runnable.length)
   const pickedWf = $derived(runnable.find((w) => w.id === pick))
   const pickedFull = $derived(pick ? wfs[pick] : null)
   $effect(() => {
