@@ -439,7 +439,6 @@ async def test_wait_for_results_for_a_queued_tool_job_says_it_is_not_finished_ye
         await api.close()
 
 
-@pytest.mark.xfail(strict=True, reason="run_image_tool returns job_summary, whose key is 'id', while its docstring and docs say it returns job_id (app/mcp_server.py:636)")
 async def test_run_image_tool_returns_job_id_like_its_description_says(mcp_env, tmp_path):
     env = mcp_env
     wf = add_image_tool(env, tmp_path)

@@ -47,6 +47,8 @@ def register_tool_routes(app):
         st = S(request)
         if (body.image_id is None) == (body.input_image is None):
             raise JobError("Give exactly one of image_id and input_image.", "input_images")
+        if body.input_image is not None and not body.input_image.strip():
+            raise JobError("input_image is empty: give the name /api/comfy/upload returned.", "input_images")
         if body.input_image is not None:
             name, source, source_id = body.input_image, source_name(body.input_image), None
         else:

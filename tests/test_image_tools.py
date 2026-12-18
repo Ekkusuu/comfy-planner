@@ -622,7 +622,6 @@ def test_run_tool_rejects_missing_both_and_unknown_ids(app, tmp_path):
     assert res.status_code == 400 and "not an image tool" in res.json()["detail"]
 
 
-@pytest.mark.xfail(strict=True, reason="POST /api/image-tools/run accepts input_image='' and queues a job with an empty picture name (app/tool_routes.py:48,50 check only for None)")
 def test_run_tool_refuses_an_empty_input_image(app, tmp_path):
     client = app.client
     wf = add_tool(app, tmp_path)
@@ -691,7 +690,6 @@ def test_planning_and_manual_job_creation_refuse_an_image_tool(app, tmp_path):
     assert res.status_code == 400 and "image tool" in res.json()["detail"] and client.get("/api/jobs").json() == []
 
 
-@pytest.mark.xfail(strict=True, reason="PATCH /api/jobs/{id} can switch a ready job to an image tool workflow; update_fields has no kind check (app/queue/jobs.py:397-404), so it stores a prompt job on a tool that fails at run")
 def test_changing_a_job_to_a_tool_workflow_is_refused(app, tmp_path):
     client = app.client
     wf = add_tool(app, tmp_path)

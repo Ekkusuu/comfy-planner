@@ -633,7 +633,7 @@ def register_tools(server: MCPServer, api: AgentApi):
         Gallery folder, "<tool name> - <picture>". Returns job_id: call wait_for_results(job_id=...) until it says finished, then
         get_image(image_id) for each picture (`label` names it). Needs ComfyUI running when image_id is used, because the picture is sent to it."""
         job = await api.post("/api/image-tools/run", {"workflow_id": workflow_id, "image_id": image_id, "input_image": input_image})
-        return {**job_summary(job), "next": f"Call wait_for_results(job_id={job['id']}) until it says finished."}
+        return {"job_id": job["id"], **job_summary(job), "next": f"Call wait_for_results(job_id={job['id']}) until it says finished."}
 
     @tool(annotations=READ)
     async def wait_for_results(plan_id: int | None = None, wait_seconds: int = WAIT_DEFAULT, job_id: int | None = None) -> dict:

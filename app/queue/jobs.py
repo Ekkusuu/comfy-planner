@@ -392,7 +392,9 @@ class JobStore:
         description = patch.pop("description", job["description"])
         meta = dict(job["meta"])
         if workflow_id != job["workflow_id"] and workflow_id is not None:
-            self.library.get(workflow_id)       # KeyError (404) for an unknown one
+            chosen = self.library.get(workflow_id)      # KeyError (404) for an unknown one
+            if chosen["kind"] == "tool":
+                raise JobError(f"'{chosen['title']}' is an image tool: it has no prompts. Run it on a picture instead.", "workflow")
             meta["workflow"] = {"source": "locked", "reason": "You chose this workflow"}
         wf = self.library.get(workflow_id) if workflow_id else None
         if isinstance(patch.get("prompts"), dict):
