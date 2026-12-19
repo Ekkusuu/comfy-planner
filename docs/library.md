@@ -16,11 +16,11 @@ If a workflow cannot be converted, export it in ComfyUI in API format (**Export 
 
 ## Image tools
 
-An **image tool** is a workflow that takes one picture and needs no request text: it removes a background, enlarges a picture, splits it into transparent layers and so on. The app recognises one by its shape: exactly one **Load Image** node and no sampler, so no prompt. The Library marks it **Image tool**. A workflow that does not fit this can be marked as a tool by sending its slot map back with `"kind": "tool"` to `PUT /api/workflows/{id}/slots`.
+An **image tool** is a workflow that takes one picture and needs no request text: it removes a background, enlarges a picture, splits it into transparent layers and so on. The app recognises one by its shape: exactly one **Load Image** node and no sampler, so no prompt. The Library marks it **Image tool**. The app includes no image tools: you import your own, and the custom nodes and models it needs are installed in ComfyUI. A workflow that does not fit this can be marked as a tool by sending its slot map back with `"kind": "tool"` to `PUT /api/workflows/{id}/slots`.
 
 - A tool needs an approved card like any workflow (or a draft, when **Planner may use draft cards** is on). Its card holds only **Purpose** and **Best for**; there is nothing to write prompts for.
 - A tool is never offered on **Plan**, and planning refuses it.
-- In the **Gallery**, open a picture, choose **More actions**, **Run an image tool**, then the tool. The picture is sent to ComfyUI and the job is queued.
+- In the **Gallery**, open a picture, choose **More actions**, **Run an image tool**, then the tool. The entry appears once there is a tool that can run and has a usable card. The picture is sent to ComfyUI and the job is queued.
 - Every picture the run saves is kept, in ComfyUI's order and named after its file, for example `hair_front` from `hair_front_00001_.png`. Transparency is kept. The pictures appear together as one Gallery folder named like `Split into layers – <picture>`, with a checkerboard behind them, and **Download ZIP** saves them in order (`01_hair_back.png`, `02_hair_front.png`). Any Gallery folder can be downloaded this way.
 - The job is queued like any other: it can be stopped, retried and removed, and it waits for the graphics card under the same rules.
 
