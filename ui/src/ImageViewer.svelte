@@ -8,7 +8,7 @@
   import ToolPicker from './ToolPicker.svelte'
   import { api } from './api.js'
   import { copyText } from './clipboard.js'
-  import { live, go, toast, toastError, prefill, refreshWorkflows } from './store.svelte.js'
+  import { live, go, toast, toastError, prefill, refreshWorkflows, imageTools } from './store.svelte.js'
   import { displayName } from './names.js'
   import { pop, fade, dismissable } from './motion.js'
   import { modal } from './modal.js'
@@ -194,7 +194,7 @@
   }
   const more = $derived(
     [
-      { label: 'Run an image tool', icon: 'wand', moves: true, run: openTools },
+      imageTools().length > 0 && { label: 'Run an image tool', icon: 'wand', moves: true, run: openTools },
       coverOf && { label: isCover ? 'Workflow cover' : 'Use as workflow cover', icon: isCover ? 'check' : 'image', disabled: isCover, run: makeCover },
       { label: 'Use as LoRA cover', icon: 'palette', moves: true, run: openPicker },
       { label: 'Open folder', icon: 'folder', run: openFolder },

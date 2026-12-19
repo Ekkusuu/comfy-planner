@@ -1,5 +1,5 @@
 <script>
-  // In the Gallery viewer: choose an image tool to run on this picture. The picture goes to ComfyUI as the tool's input, and the
+  // In the Gallery viewer: choose an image tool to run on this picture (the menu offers it only when there is one). The picture goes to ComfyUI as the tool's input, and the
   // result becomes its own folder in the Gallery.
   import Icon from './Icon.svelte'
   import { api } from './api.js'
@@ -26,25 +26,21 @@
 </script>
 
 <div class="tp" role="group" aria-label="Choose an image tool">
-  {#if !tools.length}
-    <p class="muted tp-empty">No image tools yet. Import a workflow that takes one picture and approve its card in the Library.</p>
-  {:else}
-    <h4 class="tp-h">Run on this picture</h4>
-    <ul class="tp-list">
-      {#each tools as w (w.id)}
-        {@const nm = displayName(w.title)}
-        <li>
-          <button type="button" class="tp-row" disabled={busy} onclick={() => run(w)} title={w.purpose || w.title}>
-            <span class="tp-icon"><Icon name="wand" /></span>
-            <span class="tp-text">
-              <span class="tp-name">{nm.name}{#if nm.variant} <span class="muted">{nm.variant}</span>{/if}</span>
-              {#if w.best_for}<span class="tp-use muted">{w.best_for}</span>{/if}
-            </span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+  <h4 class="tp-h">Run on this picture</h4>
+  <ul class="tp-list">
+    {#each tools as w (w.id)}
+      {@const nm = displayName(w.title)}
+      <li>
+        <button type="button" class="tp-row" disabled={busy} onclick={() => run(w)} title={w.purpose || w.title}>
+          <span class="tp-icon"><Icon name="wand" /></span>
+          <span class="tp-text">
+            <span class="tp-name">{nm.name}{#if nm.variant} <span class="muted">{nm.variant}</span>{/if}</span>
+            {#if w.best_for}<span class="tp-use muted">{w.best_for}</span>{/if}
+          </span>
+        </button>
+      </li>
+    {/each}
+  </ul>
 </div>
 
 <style>
@@ -59,5 +55,4 @@
   .tp-text { min-width: 0; display: grid; gap: 1px; }
   .tp-name { font-size: var(--fs-md); overflow-wrap: anywhere; }
   .tp-use { font-size: var(--fs-xs); overflow-wrap: anywhere; }
-  .tp-empty { font-size: var(--fs-sm); padding: 2px; }
 </style>
